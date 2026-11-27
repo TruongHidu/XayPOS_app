@@ -1,89 +1,87 @@
 import 'package:flutter/material.dart';
 
-import '../../domain/entities/report_overview.dart';
-import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../domain/entities/report_money.dart';
+import '../../domain/entities/report_overview.dart';
 
+/// How completed sales add up, read like a bill: label left, amount right,
+/// the total under a rule.
 class CompletedOrdersBreakdownCard extends StatelessWidget {
   final ReportOrdersSummary ordersSummary;
 
   const CompletedOrdersBreakdownCard({super.key, required this.ordersSummary});
 
+  /// "-12.000" for a discount, "+5.000" for a charge; a zero carries no sign.
+  static String _signed(ReportMoney money, String sign) =>
+      money.minorUnits == BigInt.zero
+      ? money.formatted
+      : '$sign${money.formatted}';
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final discount = ordersSummary.completedDiscountAmount;
 
     return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.mdAll,
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ),
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.receipt_outlined,
-                  size: 22,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
+                Icon(Icons.receipt_outlined, color: theme.colorScheme.primary),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     'Cấu thành doanh số đơn hoàn tất',
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            _buildRow(
+            const SizedBox(height: AppSpacing.md),
+            _row(
               context,
-              'Tiền hàng (Subtotal)',
+              'Tiền hàng',
               ordersSummary.completedSubtotalAmount.formatted,
             ),
-            const Divider(height: 16),
-            _buildRow(
+            _row(
               context,
-              'Tổng giảm giá (Discount)',
-              '-${ordersSummary.completedDiscountAmount.formatted}',
-              valueColor: AppColors.danger,
+              'Giảm giá',
+              _signed(discount, '-'),
+              valueColor: discount.minorUnits == BigInt.zero
+                  ? null
+                  : context.tone(AppTone.danger).foreground,
             ),
-            const Divider(height: 16),
-            _buildRow(
+            _row(
               context,
-              'Tổng thuế (Tax)',
-              '+${ordersSummary.completedTaxAmount.formatted}',
+              'Thuế',
+              _signed(ordersSummary.completedTaxAmount, '+'),
             ),
-            const Divider(height: 16),
-            _buildRow(
+            _row(
               context,
-              'Phí dịch vụ (Service Charge)',
-              '+${ordersSummary.completedServiceChargeAmount.formatted}',
+              'Phí dịch vụ',
+              _signed(ordersSummary.completedServiceChargeAmount, '+'),
             ),
-            const Divider(height: 24, thickness: 1.5),
-            _buildRow(
+            const Divider(height: AppSpacing.xl, thickness: 1.5),
+            _row(
               context,
               'Doanh số đơn hoàn tất',
               ordersSummary.completedOrderSalesAmount.formatted,
               isBold: true,
-              valueColor: AppColors.accentOrange,
             ),
-            const SizedBox(height: 8),
-            _buildRow(
+            const SizedBox(height: AppSpacing.sm),
+            _row(
               context,
               'Giá trị trung bình / đơn hoàn tất',
               ordersSummary.averageCompletedOrderValue.formatted,
               subtitle:
-                  'Backend tính từ tổng doanh số / ${ordersSummary.completedOrderCount} đơn',
+                  '= Doanh số đơn hoàn tất ÷ ${ordersSummary.completedOrderCount} đơn',
             ),
           ],
         ),
@@ -91,7 +89,7 @@ class CompletedOrdersBreakdownCard extends StatelessWidget {
     );
   }
 
-  Widget _buildRow(
+  Widget _row(
     BuildContext context,
     String label,
     String value, {
@@ -100,61 +98,47 @@ class CompletedOrdersBreakdownCard extends StatelessWidget {
     String? subtitle,
   }) {
     final theme = Theme.of(context);
-
+    final colors = theme.colorScheme;
     final labelContent = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label,
           style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
-            color: isBold
-                ? theme.colorScheme.onSurface
-                : theme.colorScheme.onSurfaceVariant,
+            fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
+            color: isBold ? colors.onSurface : colors.onSurfaceVariant,
           ),
         ),
-        if (subtitle != null) ...[
-          const SizedBox(height: 2),
+        if (subtitle != null)
           Text(
             subtitle,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
+              color: colors.onSurfaceVariant,
             ),
           ),
-        ],
       ],
     );
     final valueContent = Text(
       value,
-      style: theme.textTheme.bodyMedium?.copyWith(
-        fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
-        color:
-            valueColor ??
-            (isBold
-                ? theme.colorScheme.onSurface
-                : theme.colorScheme.onSurfaceVariant),
-      ),
+      textAlign: TextAlign.end,
+      style: (isBold ? theme.textTheme.titleMedium : theme.textTheme.bodyMedium)
+          ?.copyWith(
+            fontWeight: isBold ? FontWeight.w700 : FontWeight.w600,
+            color: valueColor ?? colors.onSurface,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
     );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        if (constraints.maxWidth < 480 * textScale) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [labelContent, const SizedBox(height: 6), valueContent],
-          );
-        }
-
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(child: labelContent),
-            const SizedBox(width: 16),
-            Flexible(child: valueContent),
-          ],
-        );
-      },
+    // Side by side; with large text the amount drops under its label and
+    // stays on the right.
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        overflowAlignment: OverflowBarAlignment.end,
+        spacing: AppSpacing.lg,
+        children: [labelContent, valueContent],
+      ),
     );
   }
 }

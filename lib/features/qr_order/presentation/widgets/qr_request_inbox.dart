@@ -14,25 +14,49 @@ Future<void> showQrRequestInbox(
   WidgetRef ref, {
   String? tableId,
   Map<String, String> tableNames = const {},
+  QrEntryType entryType = QrEntryType.table,
 }) => showOrderDialog<void>(
   context,
   ref,
   permission: 'ORDER_VIEW',
-  child: QrRequestInbox(tableId: tableId, tableNames: tableNames),
+  child: QrRequestInbox(
+    tableId: tableId,
+    tableNames: tableNames,
+    entryType: entryType,
+  ),
 );
 
 class QrRequestInbox extends ConsumerWidget {
-  const QrRequestInbox({super.key, this.tableId, this.tableNames = const {}});
+  const QrRequestInbox({
+    super.key,
+    this.tableId,
+    this.tableNames = const {},
+    this.entryType = QrEntryType.table,
+  });
   final String? tableId;
   final Map<String, String> tableNames;
+
+  /// Table QR requests, or those from the takeaway menu QR.
+  final QrEntryType entryType;
+
+  bool get _takeaway => entryType == QrEntryType.restaurant;
+
+  /// Who a request is for: its table, or the guest picking it up.
+  String _title(QrRequest row) => _takeaway
+      ? (row.customerName?.trim().isNotEmpty == true
+            ? row.customerName!.trim()
+            : 'Khách · ${shortQrId(row.id)}')
+      : tableNames[row.tableId] ?? 'Bàn ${shortQrId(row.tableId)}';
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final inbox = ref.watch(qrInboxProvider);
+    final inbox = ref.watch(qrInboxFor(entryType));
     final rows = inbox.pending
         .where((r) => tableId == null || r.tableId == tableId)
         .toList();
     final selectedName = tableNames[tableId];
     return QrInboxVisibility(
+      entryType: entryType,
       child: Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
         child: ConstrainedBox(
@@ -48,7 +72,9 @@ class QrRequestInbox extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        selectedName == null
+                        _takeaway
+                            ? 'Yêu cầu QR mang đi'
+                            : selectedName == null
                             ? 'Yêu cầu QR tại bàn'
                             : 'Yêu cầu QR · $selectedName',
                         style: Theme.of(context).textTheme.titleLarge,
@@ -69,8 +95,10 @@ class QrRequestInbox extends ConsumerWidget {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     children: [
-                      const Text(
-                        'Khách đang chờ nhà hàng duyệt. Món chưa được tính vào hóa đơn hoặc gửi bếp.',
+                      Text(
+                        _takeaway
+                            ? 'Khách đang chờ nhà hàng duyệt. Món chưa gửi bếp.'
+                            : 'Khách đang chờ nhà hàng duyệt. Món chưa được tính vào hóa đơn hoặc gửi bếp.',
                       ),
                       const SizedBox(height: 8),
                       Wrap(
@@ -101,9 +129,7 @@ class QrRequestInbox extends ConsumerWidget {
                       for (final row in rows)
                         _RequestCard(
                           request: row,
-                          tableName:
-                              tableNames[row.tableId] ??
-                              'Bàn ${shortQrId(row.tableId)}',
+                          tableName: _title(row),
                           onTap: () async {
                             await showOrderDialog<void>(
                               context,
@@ -111,13 +137,20 @@ class QrRequestInbox extends ConsumerWidget {
                               permission: 'ORDER_VIEW',
                               child: QrRequestReviewDialog(
                                 id: row.id,
-                                tableName:
-                                    tableNames[row.tableId] ??
-                                    'Bàn ${shortQrId(row.tableId)}',
+                                tableName: _takeaway ? 'Mang đi' : _title(row),
                               ),
                             );
                             if (context.mounted && inbox.current) {
                               await inbox.refresh();
+                              // Nothing left to handle: close, so the takeaway
+                              // board (and the "Xem đơn" shortcut of the
+                              // approval message) is reachable at once.
+                              if (_takeaway &&
+                                  inbox.pending.isEmpty &&
+                                  inbox.failure == null &&
+                                  context.mounted) {
+                                Navigator.of(context).pop();
+                              }
                             }
                           },
                         ),
@@ -167,7 +200,13 @@ class _RequestCard extends StatelessWidget {
                 Text('Gửi lúc ${qrRequestTime(request.createdAt)}'),
               ],
             ),
-            if (request.customerName?.isNotEmpty == true)
+            if (request.entryType == QrEntryType.restaurant)
+              Text(
+                request.customerPhone?.isNotEmpty == true
+                    ? 'Mang đi · SĐT ${request.customerPhone}'
+                    : 'Mang đi',
+              )
+            else if (request.customerName?.isNotEmpty == true)
               Text('Khách: ${request.customerName}'),
             Text(
               request.items

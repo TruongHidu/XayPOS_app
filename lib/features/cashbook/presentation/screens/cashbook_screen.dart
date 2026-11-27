@@ -8,7 +8,10 @@ import '../providers/cashbook_providers.dart';
 import '../widgets/cashbook_common.dart';
 import '../widgets/cashbook_flow_tab.dart';
 import '../widgets/cashbook_format.dart';
+import '../widgets/cashbook_filter_panel.dart';
 import '../widgets/expense_form_dialog.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../app/theme/app_tokens.dart';
 
 class CashbookScreen extends ConsumerWidget {
   const CashbookScreen({super.key});
@@ -52,12 +55,12 @@ class _CashbookWorkspaceState extends ConsumerState<_CashbookWorkspace> {
     final range = ref.watch(cashbookRangeProvider.select((c) => c.applied));
     return Scaffold(
       floatingActionButton: AccessPolicy.canCashbook(session, 'CASHBOOK_CREATE')
-          ? FloatingActionButton.extended(
+          // Icon-only "+" like the other screens; the tooltip names it.
+          ? FloatingActionButton(
               key: const ValueKey('cashbook-create-action'),
               tooltip: 'Ghi nhận khoản chi',
               onPressed: () => showExpenseFormDialog(context),
-              icon: const Icon(Icons.add),
-              label: const Text('Ghi nhận chi'),
+              child: const Icon(Icons.add),
             )
           : null,
       body: LayoutBuilder(
@@ -109,9 +112,9 @@ class _CashbookWorkspaceState extends ConsumerState<_CashbookWorkspace> {
   }
 }
 
-/// What the figures below describe: the applied range, the restaurant's
-/// timezone and the currency the server answered in.
-class _ScopeHeader extends StatelessWidget {
+/// What the figures below describe, in one bar that opens the period
+/// filters: the applied range and currency, then the restaurant's timezone.
+class _ScopeHeader extends ConsumerWidget {
   const _ScopeHeader({
     required this.meta,
     required this.range,
@@ -125,34 +128,106 @@ class _ScopeHeader extends StatelessWidget {
   final Future<void> Function() onRefresh;
 
   @override
-  Widget build(BuildContext context) {
-    Widget chip(IconData icon, String text) => Chip(
-      avatar: Icon(icon, size: 16),
-      label: Text(text),
-      visualDensity: VisualDensity.compact,
-    );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final meta = this.meta;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              chip(Icons.event_outlined, cashbookRangeLabel(range)),
-              if (meta != null) ...[
-                chip(Icons.monetization_on_outlined, meta.currencyCode),
-                chip(Icons.public, 'Giờ ${meta.timezone}'),
-              ],
-            ],
+        Row(
+          children: [
+            Expanded(
+              child: Material(
+                key: const ValueKey('cashbook-filter-summary'),
+                color: colors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: AppRadius.mdAll,
+                  side: BorderSide(color: colors.outline),
+                ),
+                child: InkWell(
+                  borderRadius: AppRadius.mdAll,
+                  onTap: () => openCashbookFilters(context, ref),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 56),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 18,
+                            backgroundColor: context
+                                .tone(AppTone.primary)
+                                .background,
+                            child: Icon(
+                              Icons.event_outlined,
+                              size: 20,
+                              color: colors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(text: cashbookRangeLabel(range)),
+                                      TextSpan(
+                                        text: ' · ${range.daysCount} ngày',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w500,
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                                if (meta != null)
+                                  Text(meta.currencyCode, style: muted),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Icon(Icons.tune, size: 20, color: colors.primary),
+                          const SizedBox(width: AppSpacing.xs),
+                          Text(
+                            'Lọc',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: colors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Tải lại',
+              onPressed: loading ? null : onRefresh,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        if (meta != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Text('Giờ ${meta.timezone}', style: muted),
           ),
-        ),
-        IconButton(
-          tooltip: 'Tải lại',
-          onPressed: loading ? null : onRefresh,
-          icon: const Icon(Icons.refresh),
-        ),
       ],
     );
   }

@@ -89,8 +89,8 @@ class QrRequestRepositoryImpl implements QrRequestRepository {
   }
 
   @override
-  Future<Result<QrRequestPage>> pendingTableRequests(int page) =>
-      _result(() => remote.pending(page));
+  Future<Result<QrRequestPage>> pendingRequests(QrEntryType type, int page) =>
+      _result(() => remote.pending(type, page));
   @override
   Future<Result<QrRequestReview>> review(String id) =>
       _result(() => remote.review(id));

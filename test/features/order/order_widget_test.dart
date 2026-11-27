@@ -695,8 +695,11 @@ void main() {
           isEmpty,
         );
         expect(find.textContaining('Tổng tiền'), findsNothing);
-        final grid = tester.widget<GridView>(
-          find.byKey(const ValueKey('order-table-grid')),
+        final grid = tester.widget<SliverGrid>(
+          find.descendant(
+            of: find.byKey(const ValueKey('order-table-grid')),
+            matching: find.byType(SliverGrid),
+          ),
         );
         final delegate =
             grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
@@ -716,6 +719,28 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await pumpOrder(tester, scale: 2);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('filters scroll away with the tables and float back', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 420);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pumpOrder(tester, scale: 2);
+    final filter = find
+        .byKey(const ValueKey('table-filter-null'))
+        .hitTestable();
+    final grid = find.byKey(const ValueKey('order-table-grid'));
+    expect(filter, findsOneWidget);
+    await tester.drag(grid, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(filter, findsNothing);
+    // A short scroll back up brings the filters back without the top.
+    await tester.drag(grid, const Offset(0, 60));
+    await tester.pumpAndSettle();
+    expect(filter, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets(

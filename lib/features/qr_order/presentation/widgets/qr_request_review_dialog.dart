@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../order/presentation/widgets/order_widgets.dart';
 import '../../domain/entities/qr_request.dart';
 import '../../domain/entities/qr_request_messages.dart';
 import '../providers/qr_request_providers.dart';
 import '../controllers/qr_review_controller.dart';
+import 'qr_line_selection_card.dart';
 import 'qr_request_format.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../../app/theme/app_status_colors.dart';
@@ -35,6 +37,19 @@ class _QrRequestReviewDialogState extends ConsumerState<QrRequestReviewDialog> {
     super.dispose();
   }
 
+  /// No dish can or will be taken, so the request can only be rejected.
+  bool _nothingTaken(QrReviewController c) =>
+      c.selection?.noneAccepted == true ||
+      (c.review?.canApprove == false && c.suggestedRejectReason != null);
+
+  void _startReject(QrReviewController c) {
+    final suggestion = c.suggestedRejectReason;
+    if (_reason.text.trim().isEmpty && suggestion != null) {
+      _reason.text = suggestion;
+    }
+    setState(() => _rejecting = true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = ref.watch(qrReviewProvider(widget.id));
@@ -46,6 +61,8 @@ class _QrRequestReviewDialogState extends ConsumerState<QrRequestReviewDialog> {
       _rejecting = false;
     }
     final row = review?.request;
+    // Takeaway menu QR: no table or seating, approval makes a new order.
+    final takeaway = row?.entryType == QrEntryType.restaurant;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return PopScope(
@@ -74,7 +91,9 @@ class _QrRequestReviewDialogState extends ConsumerState<QrRequestReviewDialog> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'QR · ${widget.tableName}',
+                          takeaway
+                              ? 'QR mang đi${row?.customerName?.trim().isNotEmpty == true ? ' · ${row!.customerName!.trim()}' : ''}'
+                              : 'QR · ${widget.tableName}',
                           style: theme.textTheme.titleLarge,
                         ),
                         if (row != null) _StatusChip(status: row.status),
@@ -96,7 +115,7 @@ class _QrRequestReviewDialogState extends ConsumerState<QrRequestReviewDialog> {
 
             // ── Body ──
             body: [
-              if (row != null) ...[
+              if (review != null && row != null) ...[
                 // ── Info card ──
                 _SectionCard(
                   icon: Icons.info_outline,
@@ -120,7 +139,7 @@ class _QrRequestReviewDialogState extends ConsumerState<QrRequestReviewDialog> {
                     if (row.customerName?.isNotEmpty == true)
                       _InfoRow(
                         icon: Icons.person_outline,
-                        label: 'Khách',
+                        label: takeaway ? 'Tên nhận' : 'Khách',
                         value: row.customerName!,
                       ),
                     if (row.customerPhone?.isNotEmpty == true)
@@ -139,62 +158,62 @@ class _QrRequestReviewDialogState extends ConsumerState<QrRequestReviewDialog> {
                 ),
                 const SizedBox(height: 12),
 
-                // ── Items card ──
-                _SectionCard(
-                  icon: Icons.restaurant_menu,
-                  title: 'Món khách yêu cầu (${row.items.length})',
-                  children: [
-                    for (final line in row.items)
-                      _ItemTile(line: line, currency: row.currency),
-                    const Divider(height: 1),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: _TotalRow(
-                        label: 'Giá lúc gửi',
-                        value: _money(
-                          row.estimatedAmount.minorUnits,
-                          row.currency,
-                        ),
-                      ),
+                // ── Dishes ──
+                // While pending, one list where staff tick what they take
+                // (current price, dishes run out, reasons for the guest).
+                // Afterwards, the dishes as sent and which were left out.
+                if (row.status == QrRequestStatus.pending &&
+                    review.quote != null &&
+                    c.selection != null) ...[
+                  QrLineSelectionCard(
+                    key: ObjectKey(review),
+                    review: review,
+                    selection: c.selection!,
+                    enabled: c.canApprove,
+                    onAccepted: c.setLineAccepted,
+                    onReason: c.setLineReason,
+                    onAcceptAll: c.acceptAllAvailable,
+                  ),
+                  if (review.quoteChanged) ...[
+                    const SizedBox(height: 8),
+                    const _WarningBanner(
+                      icon: Icons.price_change,
+                      message:
+                          'Giá đã thay đổi so với lúc khách gửi. Hãy đối chiếu với khách trước khi duyệt.',
                     ),
                   ],
-                ),
-
-                // ── Quote card (current price) ──
-                if (review!.quote != null) ...[
-                  const SizedBox(height: 12),
+                ] else
                   _SectionCard(
-                    icon: Icons.receipt_long,
-                    title: 'Giá hiện tại khi duyệt',
-                    borderColor: review.quoteChanged
-                        ? colors.error.withValues(alpha: .5)
-                        : null,
+                    icon: Icons.restaurant_menu,
+                    title: 'Món khách yêu cầu (${row.items.length})',
                     children: [
-                      for (final line in review.quote!.lines)
-                        _ItemTile(line: line, currency: review.quote!.currency),
+                      for (final line in row.items)
+                        _ItemTile(line: line, currency: row.currency),
                       const Divider(height: 1),
                       Padding(
                         padding: const EdgeInsets.only(top: 10),
                         child: _TotalRow(
-                          label: 'Tổng duyệt',
+                          label: 'Giá lúc gửi',
                           value: _money(
-                            review.quote!.amount.minorUnits,
-                            review.quote!.currency,
+                            row.estimatedAmount.minorUnits,
+                            row.currency,
                           ),
-                          color: review.quoteChanged ? colors.error : null,
                         ),
                       ),
-                      if (review.quoteChanged) ...[
-                        const SizedBox(height: 8),
-                        const _WarningBanner(
-                          icon: Icons.price_change,
-                          message:
-                              'Giá đã thay đổi so với lúc khách gửi. Hãy đối chiếu với khách trước khi duyệt.',
+                      if (row.approvedAmount != null &&
+                          row.items.any((line) => line.excluded))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: _TotalRow(
+                            label: 'Đã duyệt',
+                            value: _money(
+                              row.approvedAmount!.minorUnits,
+                              row.currency,
+                            ),
+                          ),
                         ),
-                      ],
                     ],
                   ),
-                ],
 
                 // ── Pending-specific actions ──
                 if (row.status == QrRequestStatus.pending) ...[
@@ -208,7 +227,9 @@ class _QrRequestReviewDialogState extends ConsumerState<QrRequestReviewDialog> {
                       _InfoRow(
                         icon: Icons.play_circle_outline,
                         label: 'Hành động',
-                        value: review.context?.sessionId == null
+                        value: takeaway
+                            ? 'Tạo đơn mang đi mới và gửi bếp'
+                            : review.context?.sessionId == null
                             ? 'Mở phiên bàn mới và tạo đơn'
                             : review.context?.order == null
                             ? 'Tạo đơn cho phiên bàn hiện tại'
@@ -282,7 +303,7 @@ class _QrRequestReviewDialogState extends ConsumerState<QrRequestReviewDialog> {
                   ],
 
                   // ── Confirm switch (replaces checkbox) ──
-                  if (!_rejecting) ...[
+                  if (!_rejecting && !_nothingTaken(c)) ...[
                     const SizedBox(height: 12),
                     Card(
                       color: _confirmed
@@ -314,9 +335,11 @@ class _QrRequestReviewDialogState extends ConsumerState<QrRequestReviewDialog> {
                           color: _confirmed ? colors.primary : colors.outline,
                         ),
                         title: Text(
-                          review.context?.sessionId == null
-                              ? 'Đã kiểm tra món, giá và đúng khách; đồng ý mở phiên'
-                              : 'Đã kiểm tra món, giá và đúng phiên bàn',
+                          '${c.selection?.isPartial == true ? 'Đã kiểm tra món nhận' : 'Đã kiểm tra món'}, giá và ${takeaway
+                              ? 'tên khách nhận'
+                              : review.context?.sessionId == null
+                              ? 'đúng khách; đồng ý mở phiên'
+                              : 'đúng phiên bàn'}',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -336,7 +359,8 @@ class _QrRequestReviewDialogState extends ConsumerState<QrRequestReviewDialog> {
                       maxLength: 1000,
                       decoration: const InputDecoration(
                         labelText: 'Lý do từ chối',
-                        hintText: 'Ví dụ: món đã hết, khách đổi ý',
+                        helperText: 'Khách sẽ thấy lý do này',
+                        hintText: 'Ví dụ: Nhà hàng tạm hết món, xin lỗi bạn',
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -441,34 +465,79 @@ class _QrRequestReviewDialogState extends ConsumerState<QrRequestReviewDialog> {
                           ),
                         ],
                       ),
+                    ] else if (_nothingTaken(c)) ...[
+                      // Nothing can or will be taken: rejecting is the way.
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: FilledButton.icon(
+                          onPressed: !c.canReject
+                              ? null
+                              : () => _startReject(c),
+                          icon: const Icon(Icons.block, size: 22),
+                          label: const Text('Từ chối yêu cầu'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: colors.error,
+                            foregroundColor: colors.onError,
+                          ),
+                        ),
+                      ),
                     ] else ...[
                       // Approve button (full width, prominent)
                       SizedBox(
                         width: double.infinity,
                         height: 52,
                         child: FilledButton.icon(
-                          onPressed: !c.canApprove || !_confirmed
+                          onPressed:
+                              !c.canApprove || !_confirmed || !c.selectionReady
                               ? null
                               : () async {
+                                  final partial =
+                                      c.selection?.isPartial == true;
                                   final success = await c.approve(
                                     review!,
                                     confirmed: _confirmed,
                                   );
                                   if (success && context.mounted && c.current) {
+                                    // Taken before the dialog closes.
+                                    final messenger = ScaffoldMessenger.of(
+                                      context,
+                                    );
+                                    final router = GoRouter.maybeOf(context);
+                                    final orderId = c.approval?.order.id;
                                     Navigator.of(context).pop();
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
+                                    messenger.showSnackBar(
+                                      SnackBar(
                                         content: Text(
-                                          'Đã duyệt yêu cầu QR và cập nhật đơn.',
+                                          partial
+                                              ? 'Đã duyệt một phần yêu cầu QR; khách sẽ thấy lý do món không nhận.'
+                                              : takeaway
+                                              ? 'Đã duyệt và tạo đơn mang đi.'
+                                              : 'Đã duyệt yêu cầu QR và cập nhật đơn.',
                                         ),
+                                        // A takeaway approval makes a new
+                                        // order staff usually want to open.
+                                        action:
+                                            takeaway &&
+                                                router != null &&
+                                                orderId != null
+                                            ? SnackBarAction(
+                                                label: 'Xem đơn',
+                                                onPressed: () => router.push(
+                                                  '/app/takeaway/${Uri.encodeComponent(orderId)}',
+                                                ),
+                                              )
+                                            : null,
                                       ),
                                     );
                                   }
                                 },
                           icon: const Icon(Icons.check_circle, size: 22),
-                          label: const Text(
-                            'Duyệt yêu cầu',
-                            style: TextStyle(
+                          label: Text(
+                            c.selection?.isPartial == true
+                                ? 'Duyệt ${c.selection!.acceptedCount}/${c.selection!.totalCount} món'
+                                : 'Duyệt yêu cầu',
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
@@ -482,7 +551,7 @@ class _QrRequestReviewDialogState extends ConsumerState<QrRequestReviewDialog> {
                         child: OutlinedButton.icon(
                           onPressed: !c.canReject
                               ? null
-                              : () => setState(() => _rejecting = true),
+                              : () => _startReject(c),
                           icon: Icon(
                             Icons.block,
                             size: 18,
@@ -599,19 +668,16 @@ class _SectionCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.children,
-    this.borderColor,
   });
   final IconData icon;
   final String title;
   final List<Widget> children;
-  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) => AppSectionCard(
     title: title,
     icon: icon,
     compact: true,
-    borderColor: borderColor,
     padding: const EdgeInsets.all(12),
     margin: const EdgeInsets.all(4),
     child: Column(
@@ -623,9 +689,8 @@ class _SectionCard extends StatelessWidget {
 
 /// A label/amount pair that wraps the amount below on narrow widths.
 class _TotalRow extends StatelessWidget {
-  const _TotalRow({required this.label, required this.value, this.color});
+  const _TotalRow({required this.label, required this.value});
   final String label, value;
-  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -638,10 +703,7 @@ class _TotalRow extends StatelessWidget {
         spacing: 12,
         children: [
           Text(label, style: style),
-          Text(
-            value,
-            style: style?.copyWith(fontWeight: FontWeight.w700, color: color),
-          ),
+          Text(value, style: style?.copyWith(fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -725,8 +787,22 @@ class _ItemTile extends StatelessWidget {
               children: [
                 Text(
                   '${line.name} (${line.unit})',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    decoration: line.excluded
+                        ? TextDecoration.lineThrough
+                        : null,
+                  ),
                 ),
+                // Left out of a partial approval; the guest reads the reason.
+                if (line.excluded)
+                  Text(
+                    'Không nhận: ${line.rejectionReason}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colors.error,
+                    ),
+                  ),
                 Text(
                   '${_money(line.unitPrice.minorUnits, currency)} × ${line.quantity} = ${_money(line.total.minorUnits, currency)}',
                   style: TextStyle(
@@ -805,6 +881,9 @@ String qrReviewReason(String? code) =>
     switch (code) {
       'ORDER_HAS_FINANCIAL_OBLIGATIONS' =>
         'Bàn đang thanh toán hoặc đã có nghĩa vụ thanh toán; không nhận thêm món.',
+      // Review reason when every dish is gone: the first line's code.
+      'ITEM_OUT_OF_STOCK' || 'ITEM_NOT_SELLABLE' || 'MENU_ITEM_NOT_FOUND' =>
+        'Tất cả món đều đã hết hoặc ngừng bán, chỉ có thể từ chối.',
       _ =>
         code == null
             ? 'Yêu cầu hiện chưa đủ điều kiện duyệt.'

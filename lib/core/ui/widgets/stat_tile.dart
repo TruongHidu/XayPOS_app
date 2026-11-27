@@ -4,6 +4,10 @@ import '../../../app/theme/app_status_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../app/theme/app_typography.dart';
 
+/// How much room a [StatTile] takes: [large] for the day's headline figure,
+/// [compact] for small figures three to a phone row.
+enum StatTileSize { compact, regular, large }
+
 /// A headline number with its label: revenue today, open orders, low stock.
 /// Put several in a responsive grid for a KPI row.
 class StatTile extends StatelessWidget {
@@ -19,9 +23,11 @@ class StatTile extends StatelessWidget {
     this.minHeight = 0,
     this.onTap,
     this.trailing,
+    this.size = StatTileSize.regular,
   });
 
   final String label, value;
+  final StatTileSize size;
 
   /// A line under the value: a comparison, a period, an explanation.
   final String? hint;
@@ -52,13 +58,28 @@ class StatTile extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
+    final compact = size == StatTileSize.compact;
+    final valueStyle = switch (size) {
+      StatTileSize.compact => theme.textTheme.money.copyWith(
+        fontSize: theme.textTheme.titleLarge?.fontSize,
+        fontWeight: FontWeight.w700,
+      ),
+      StatTileSize.regular => theme.textTheme.moneyLarge,
+      StatTileSize.large => theme.textTheme.moneyLarge.copyWith(
+        fontSize: theme.textTheme.headlineMedium?.fontSize,
+      ),
+    };
     final body = ConstrainedBox(
       constraints: BoxConstraints(minHeight: minHeight),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.md,
-        ),
+        padding: compact
+            ? const EdgeInsets.all(AppSpacing.md)
+            : EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: size == StatTileSize.large
+                    ? AppSpacing.lg
+                    : AppSpacing.md,
+              ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -73,7 +94,11 @@ class StatTile extends StatelessWidget {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(7),
-                      child: Icon(icon, size: 18, color: iconColor),
+                      child: Icon(
+                        icon,
+                        size: compact ? 16 : 18,
+                        color: iconColor,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -81,9 +106,11 @@ class StatTile extends StatelessWidget {
                 Flexible(
                   child: Text(
                     label,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                    style:
+                        (compact
+                                ? theme.textTheme.labelMedium
+                                : theme.textTheme.labelLarge)
+                            ?.copyWith(color: colors.onSurfaceVariant),
                   ),
                 ),
                 if (tooltip != null) ...[
@@ -105,7 +132,8 @@ class StatTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            Text(value, style: theme.textTheme.moneyLarge),
+            // Long amounts wrap rather than run out of a small tile.
+            Text(value, style: valueStyle),
             if (hint != null) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(hint!, style: muted),

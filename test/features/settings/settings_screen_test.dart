@@ -12,8 +12,10 @@ import 'package:pos_saas_app/core/result/result.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/login_credentials.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/user_role.dart';
 import 'package:pos_saas_app/features/settings/domain/entities/public_menu_link.dart';
+import 'package:pos_saas_app/features/settings/domain/entities/qr_ordering_settings.dart';
 import 'package:pos_saas_app/features/settings/domain/entities/restaurant_profile.dart';
 import 'package:pos_saas_app/features/settings/domain/entities/transfer_account.dart';
+import 'package:pos_saas_app/features/settings/domain/repositories/qr_ordering_settings_repository.dart';
 import 'package:pos_saas_app/features/settings/domain/repositories/settings_repository.dart';
 import 'package:pos_saas_app/features/settings/domain/repositories/transfer_account_repository.dart';
 import 'package:pos_saas_app/features/settings/presentation/providers/settings_providers.dart';
@@ -147,6 +149,33 @@ class _FakeTransferAccounts implements TransferAccountRepository {
   }
 }
 
+class _FakeQrOrdering implements QrOrderingSettingsRepository {
+  QrOrderingSettings stored = const QrOrderingSettings(
+    tableEnabled: true,
+    takeawayEnabled: true,
+  );
+  Result<QrOrderingSettings>? getResult;
+  Failure? saveFailure;
+  var gets = 0;
+  final saved = <QrOrderingSettings>[];
+
+  @override
+  Future<Result<QrOrderingSettings>> get() async {
+    gets++;
+    return getResult ?? Success(stored);
+  }
+
+  @override
+  Future<Result<QrOrderingSettings>> save(QrOrderingSettings settings) async {
+    saved.add(settings);
+    if (saveFailure case final failure?) return Error(failure);
+    return Success(stored = settings);
+  }
+}
+
+const _defaultFeatures = ['MENU_MANAGEMENT', 'LOW_STOCK_ALERT', 'NEW_FEATURE'];
+const _qrFeatures = [..._defaultFeatures, 'QR_TABLE_ORDER', 'QR_STATIC_ORDER'];
+
 const _ownerPermissions = {
   'MENU_VIEW',
   'RESTAURANT_PROFILE_VIEW',
@@ -157,6 +186,8 @@ const _ownerPermissions = {
 Future<(ProviderContainer, _FakeSettings)> _pump(
   WidgetTester tester, {
   _FakeTransferAccounts? transferAccounts,
+  _FakeQrOrdering? qrOrdering,
+  List<String> features = _defaultFeatures,
   UserRole role = UserRole.owner,
   Set<String> permissions = _ownerPermissions,
   String location = AppRoutes.settings,
@@ -183,11 +214,7 @@ Future<(ProviderContainer, _FakeSettings)> _pump(
         endAt: DateTime(2026, 12, 1),
         daysRemaining: 26,
         maxStaff: 10,
-        features: const [
-          PackageFeature(code: 'MENU_MANAGEMENT'),
-          PackageFeature(code: 'LOW_STOCK_ALERT'),
-          PackageFeature(code: 'NEW_FEATURE'),
-        ],
+        features: [for (final code in features) PackageFeature(code: code)],
       ),
     );
   final auth = makeController(
@@ -208,6 +235,9 @@ Future<(ProviderContainer, _FakeSettings)> _pump(
       settingsRepositoryProvider.overrideWithValue(settings),
       transferAccountRepositoryProvider.overrideWithValue(
         transferAccounts ?? _FakeTransferAccounts(),
+      ),
+      qrOrderingSettingsRepositoryProvider.overrideWithValue(
+        qrOrdering ?? _FakeQrOrdering(),
       ),
       appVersionProvider.overrideWith((ref) async => '1.0.0 (1)'),
       legalLinksProvider.overrideWithValue(links),
@@ -248,6 +278,11 @@ Future<void> _scrollThrough(WidgetTester tester) async {
     await tester.pumpAndSettle();
   }
 }
+
+Finder _qrSwitch(String title) => find.widgetWithText(SwitchListTile, title);
+
+SwitchListTile _qrTile(WidgetTester tester, String title) =>
+    tester.widget<SwitchListTile>(_qrSwitch(title));
 
 Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
@@ -374,6 +409,184 @@ void main() {
     expect(_inSettings('Nhà hàng'), findsOneWidget);
     expect(_inSettings('QR menu mang đi'), findsNothing);
     expect(settings.calls, isEmpty);
+  });
+
+  testWidgets('owner turns a QR channel off after confirming, on directly', (
+    tester,
+  ) async {
+    final qr = _FakeQrOrdering();
+    await _pump(tester, qrOrdering: qr, features: _qrFeatures);
+
+    expect(_inSettings('Gọi món qua QR'), findsOneWidget);
+    expect(_qrTile(tester, 'Gọi món tại bàn').value, isTrue);
+    expect(_qrTile(tester, 'Gọi món mang đi').value, isTrue);
+    expect(find.text('Bạn chỉ có quyền xem cài đặt này.'), findsNothing);
+
+    // Turning off asks first; cancelling sends nothing.
+    await _tap(tester, _qrSwitch('Gọi món tại bàn'));
+    expect(find.text('Tắt gọi món tại bàn?'), findsOneWidget);
+    expect(
+      find.text('Các yêu cầu QR đang chờ của kênh này sẽ bị huỷ.'),
+      findsOneWidget,
+    );
+    await _tap(tester, find.text('Huỷ'));
+    expect(qr.saved, isEmpty);
+    expect(_qrTile(tester, 'Gọi món tại bàn').value, isTrue);
+
+    await _tap(tester, _qrSwitch('Gọi món tại bàn'));
+    await _tap(tester, find.widgetWithText(FilledButton, 'Tắt'));
+    expect(qr.saved.single.toJson(), {
+      'tableEnabled': false,
+      'takeawayEnabled': true,
+    });
+    expect(find.text('Đã tắt gọi món tại bàn qua QR.'), findsOneWidget);
+    expect(_qrTile(tester, 'Gọi món tại bàn').value, isFalse);
+    expect(
+      find.text('Đang tắt: khách vẫn xem được menu nhưng không gọi món được.'),
+      findsOneWidget,
+    );
+
+    // Turning on needs no confirmation.
+    await _tap(tester, _qrSwitch('Gọi món tại bàn'));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(qr.saved.last.toJson(), {
+      'tableEnabled': true,
+      'takeawayEnabled': true,
+    });
+    expect(find.text('Đã bật gọi món tại bàn qua QR.'), findsOneWidget);
+    expect(_qrTile(tester, 'Gọi món tại bàn').value, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('QR ordering is read-only without RESTAURANT_PROFILE_UPDATE', (
+    tester,
+  ) async {
+    final qr = _FakeQrOrdering()
+      ..stored = const QrOrderingSettings(
+        tableEnabled: false,
+        takeawayEnabled: true,
+      );
+    await _pump(
+      tester,
+      role: UserRole.manager,
+      permissions: const {'MENU_VIEW', 'RESTAURANT_PROFILE_VIEW'},
+      qrOrdering: qr,
+      features: _qrFeatures,
+    );
+
+    expect(_inSettings('Gọi món qua QR'), findsOneWidget);
+    expect(_qrTile(tester, 'Gọi món tại bàn').value, isFalse);
+    expect(_qrTile(tester, 'Gọi món mang đi').value, isTrue);
+    expect(_qrTile(tester, 'Gọi món tại bàn').onChanged, isNull);
+    expect(_qrTile(tester, 'Gọi món mang đi').onChanged, isNull);
+    expect(find.text('Bạn chỉ có quyền xem cài đặt này.'), findsOneWidget);
+    await _tap(tester, _qrSwitch('Gọi món mang đi'));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(qr.saved, isEmpty);
+  });
+
+  testWidgets('a channel the package lacks stays locked', (tester) async {
+    final qr = _FakeQrOrdering();
+    await _pump(
+      tester,
+      qrOrdering: qr,
+      features: [..._defaultFeatures, 'QR_STATIC_ORDER'],
+    );
+
+    expect(_qrTile(tester, 'Gọi món tại bàn').onChanged, isNull);
+    expect(
+      find.text(
+        'Gói dịch vụ hiện tại chưa có tính năng Gọi món qua QR tại bàn.',
+      ),
+      findsOneWidget,
+    );
+    expect(_qrTile(tester, 'Gọi món mang đi').onChanged, isNotNull);
+    await _tap(tester, _qrSwitch('Gọi món mang đi'));
+    expect(find.text('Tắt gọi món mang đi?'), findsOneWidget);
+    await _tap(tester, find.widgetWithText(FilledButton, 'Tắt'));
+    expect(qr.saved.single.toJson(), {
+      'tableEnabled': true,
+      'takeawayEnabled': false,
+    });
+  });
+
+  testWidgets('QR ordering needs RESTAURANT_PROFILE_VIEW', (tester) async {
+    final qr = _FakeQrOrdering();
+    await _pump(
+      tester,
+      role: UserRole.waiter,
+      permissions: const {'MENU_VIEW'},
+      qrOrdering: qr,
+      features: _qrFeatures,
+    );
+
+    expect(_inSettings('Gọi món qua QR'), findsNothing);
+    expect(qr.gets, 0);
+  });
+
+  testWidgets('QR ordering load failure offers a retry', (tester) async {
+    final qr = _FakeQrOrdering()
+      ..getResult = const Error(
+        Failure(
+          type: FailureType.notFound,
+          code: 'RESTAURANT_NOT_FOUND',
+          message: 'Không tìm thấy thông tin nhà hàng.',
+        ),
+      );
+    await _pump(tester, qrOrdering: qr, features: _qrFeatures);
+
+    expect(find.text('Không tìm thấy thông tin nhà hàng.'), findsOneWidget);
+    expect(_qrSwitch('Gọi món tại bàn'), findsNothing);
+    qr.getResult = null;
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.ancestor(
+          of: _inSettings('Gọi món qua QR'),
+          matching: find.byType(Card),
+        ),
+        matching: find.text('Thử lại'),
+      ),
+    );
+    expect(qr.gets, 2);
+    expect(_qrTile(tester, 'Gọi món tại bàn').value, isTrue);
+  });
+
+  testWidgets('a failed QR ordering save keeps the switch and says why', (
+    tester,
+  ) async {
+    final qr = _FakeQrOrdering()
+      ..saveFailure = const Failure(
+        type: FailureType.forbidden,
+        code: 'FORBIDDEN',
+        message: 'Bạn không có quyền thực hiện chức năng này',
+      );
+    await _pump(tester, qrOrdering: qr, features: _qrFeatures);
+
+    await _tap(tester, _qrSwitch('Gọi món mang đi'));
+    await _tap(tester, find.widgetWithText(FilledButton, 'Tắt'));
+    expect(qr.saved, hasLength(1));
+    expect(
+      find.text('Bạn không có quyền thực hiện chức năng này'),
+      findsOneWidget,
+    );
+    expect(_qrTile(tester, 'Gọi món mang đi').value, isTrue);
+    expect(_qrTile(tester, 'Gọi món mang đi').onChanged, isNotNull);
+  });
+
+  testWidgets('QR ordering fits a narrow phone at 200% text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pump(
+      tester,
+      features: [..._defaultFeatures, 'QR_STATIC_ORDER'],
+      size: const Size(320, 1600),
+    );
+
+    await tester.ensureVisible(_qrSwitch('Gọi món mang đi'));
+    await tester.pumpAndSettle();
+    expect(_qrSwitch('Gọi món tại bàn'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('owner adds a transfer account with a normalized body', (

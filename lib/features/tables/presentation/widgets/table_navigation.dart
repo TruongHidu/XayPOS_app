@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/result/result.dart';
+import '../../../../core/ui/widgets/status_badge.dart';
 import '../../domain/entities/table_entities.dart';
 import 'table_dialogs.dart';
 import 'table_actions.dart';
@@ -115,12 +118,34 @@ Future<void> areaAction(
       onSubmit: null,
       showSubmit: false,
       children: [
-        Text(b.description ?? 'Chưa có mô tả'),
-        Text(
-          'Thứ tự: ${b.displayOrder} • ${b.active ? 'Hoạt động' : 'Ngừng hoạt động'}',
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: StatusBadge(
+            label: b.active ? 'Đang hoạt động' : 'Ngừng hoạt động',
+            tone: b.active ? AppTone.success : AppTone.neutral,
+            icon: b.active
+                ? Icons.check_circle_outline
+                : Icons.pause_circle_outline,
+          ),
         ),
-        Text('Tạo: ${tableDate(b.createdAt)}'),
-        Text('Cập nhật: ${tableDate(b.updatedAt)}'),
+        const SizedBox(height: AppSpacing.sm),
+        Text(b.description ?? 'Chưa có mô tả'),
+        const SizedBox(height: AppSpacing.sm),
+        TableInfoRow(
+          icon: Icons.format_list_numbered,
+          label: 'Thứ tự hiển thị',
+          value: '${b.displayOrder}',
+        ),
+        TableInfoRow(
+          icon: Icons.event_outlined,
+          label: 'Tạo',
+          value: tableDate(b.createdAt),
+        ),
+        TableInfoRow(
+          icon: Icons.update,
+          label: 'Cập nhật',
+          value: tableDate(b.updatedAt),
+        ),
       ],
     ),
     'edit' => TableAreaForm(initial: b),
@@ -152,6 +177,8 @@ Future<void> areaAction(
   await showTableDialog(context, ref, permission: permission, child: child);
 }
 
+/// The table's "⋮": a sheet with the actions grouped by what they are for,
+/// serving first and deleting last, instead of a popup over the card.
 class TableActionMenu extends ConsumerStatefulWidget {
   const TableActionMenu({super.key, required this.table});
   final RestaurantTable table;
@@ -161,6 +188,31 @@ class TableActionMenu extends ConsumerStatefulWidget {
 
 class _TableActionMenuState extends ConsumerState<TableActionMenu> {
   bool _opening = false;
+
+  Future<void> _open() async {
+    final t = widget.table;
+    final c = ref.read(restaurantTableControllerProvider);
+    setState(() => _opening = true);
+    try {
+      final action = await showModalBottomSheet<String>(
+        context: context,
+        useSafeArea: true,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (_) => _TableActionSheet(
+          table: t,
+          canOpen: c.can('TABLE_OPEN') && t.canOpen,
+          canUpdate: c.can('TABLE_UPDATE'),
+        ),
+      );
+      if (action != null && mounted) {
+        await tableAction(context, ref, action, t);
+      }
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = widget.table;
@@ -171,42 +223,113 @@ class _TableActionMenuState extends ConsumerState<TableActionMenu> {
         (c) => c.pending('table:${t.id}'),
       ),
     );
+    // Viewers open details by tapping the table and history from there, so
+    // a menu with nothing they can change is left out.
     final c = ref.read(restaurantTableControllerProvider);
-    return PopupMenuButton<String>(
-      tooltip: 'Thao tác bàn',
-      enabled: !_opening && !busy,
-      onSelected: (a) async {
-        setState(() => _opening = true);
-        try {
-          await tableAction(context, ref, a, t);
-        } finally {
-          if (mounted) setState(() => _opening = false);
-        }
-      },
-      itemBuilder: (_) => [
-        const PopupMenuItem(value: 'detail', child: Text('Chi tiết bàn')),
-        const PopupMenuItem(value: 'history', child: Text('Lịch sử phiên')),
-        if (c.can('TABLE_OPEN') && t.canOpen)
-          const PopupMenuItem(value: 'open', child: Text('Mở phiên phục vụ')),
-        if (c.can('TABLE_UPDATE')) ...[
-          const PopupMenuItem(value: 'edit', child: Text('Sửa thông tin')),
-          PopupMenuItem(
-            value: 'area',
-            enabled: !t.occupied,
-            child: const Text('Gán / bỏ khu vực'),
-          ),
-          PopupMenuItem(
-            value: 'status',
-            enabled: !t.occupied,
-            child: Text(
-              t.status == TableStatus.available ? 'Tắt bàn' : 'Bật bàn',
+    if (!c.can('TABLE_OPEN') && !c.can('TABLE_UPDATE')) {
+      return const SizedBox.shrink();
+    }
+    return IconButton(
+      tooltip: 'Thao tác cho ${t.name}',
+      onPressed: _opening || busy ? null : _open,
+      icon: const Icon(Icons.more_vert),
+    );
+  }
+}
+
+class _TableActionSheet extends StatelessWidget {
+  const _TableActionSheet({
+    required this.table,
+    required this.canOpen,
+    required this.canUpdate,
+  });
+  final RestaurantTable table;
+  final bool canOpen, canUpdate;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final t = table;
+    const occupiedReason = 'Không đổi được khi bàn đang có khách';
+    Widget item(
+      String value,
+      IconData icon,
+      String label, {
+      bool enabled = true,
+      bool danger = false,
+    }) {
+      final color = danger && enabled ? colors.error : null;
+      return ListTile(
+        enabled: enabled,
+        leading: Icon(icon, color: color),
+        title: Text(label, style: TextStyle(color: color)),
+        subtitle: enabled ? null : const Text(occupiedReason),
+        onTap: () => Navigator.of(context).pop(value),
+      );
+    }
+
+    Widget heading(String label) => Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.xs,
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: colors.onSurfaceVariant,
+        ),
+      ),
+    );
+
+    final available = t.status == TableStatus.available;
+    return ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      children: [
+        ListTile(
+          title: Text(
+            t.name,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const PopupMenuItem(value: 'qr', child: Text('Quản lý QR')),
-          PopupMenuItem(
-            value: 'delete',
+          subtitle: Text(
+            '${t.code} · ${t.area?.name ?? 'Chưa gán khu vực'} · '
+            '${t.occupied ? 'Có khách' : 'Trống'}',
+          ),
+        ),
+        const Divider(height: 1),
+        heading('Phục vụ'),
+        if (canOpen)
+          item('open', Icons.play_circle_outline, 'Mở phiên phục vụ'),
+        item('history', Icons.history, 'Lịch sử phiên'),
+        heading('Cấu hình'),
+        item('detail', Icons.info_outline, 'Chi tiết bàn'),
+        if (canUpdate) ...[
+          item('edit', Icons.edit_outlined, 'Sửa thông tin'),
+          item(
+            'area',
+            Icons.layers_outlined,
+            'Gán / bỏ khu vực',
             enabled: !t.occupied,
-            child: const Text('Xóa bàn'),
+          ),
+          item('qr', Icons.qr_code_2, 'Quản lý QR'),
+          const Divider(),
+          item(
+            'status',
+            available ? Icons.pause_circle_outline : Icons.play_arrow_outlined,
+            available ? 'Tắt bàn' : 'Bật bàn',
+            enabled: !t.occupied,
+          ),
+          item(
+            'delete',
+            Icons.delete_outline,
+            'Xóa bàn',
+            enabled: !t.occupied,
+            danger: true,
           ),
         ],
       ],

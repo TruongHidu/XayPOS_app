@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/result/result.dart';
+import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../../core/ui/widgets/qr_preview.dart';
 import '../../domain/entities/table_entities.dart';
 import '../controllers/table_controller.dart';
@@ -34,8 +37,9 @@ class _TableDetailsState extends ConsumerState<TableDetails> {
   Widget build(BuildContext context) {
     final c = ref.watch(tableDetailControllerProvider(widget.id)), t = c.value;
     final sessions = ref.watch(tableSessionControllerProvider(widget.id));
+    final theme = Theme.of(context);
     return TableFormLayout(
-      title: t == null ? 'Chi tiết bàn' : '${t.code} • ${t.name}',
+      title: t == null ? 'Chi tiết bàn' : t.name,
       busy: false,
       onSubmit: null,
       showSubmit: false,
@@ -43,23 +47,56 @@ class _TableDetailsState extends ConsumerState<TableDetails> {
         if (c.loading) const LinearProgressIndicator(),
         TableFailurePanel(failure: c.failure, onReload: c.load),
         if (t != null) ...[
+          // The code apart from the title; the actions stay one tap away.
           Row(
             children: [
               Expanded(
-                child: Text('Khu vực: ${t.area?.name ?? 'Chưa gán khu vực'}'),
+                child: Text(
+                  'Mã bàn ${t.code}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
               TableActionMenu(table: t),
             ],
           ),
-          Text('Sức chứa: ${t.capacity} • Thứ tự: ${t.displayOrder}'),
+          const SizedBox(height: AppSpacing.xs),
           TableBadges(table: t),
-          Text('Tạo: ${tableDate(t.createdAt)}'),
-          Text('Cập nhật: ${tableDate(t.updatedAt)}'),
-          const Divider(height: 32),
+          const SizedBox(height: AppSpacing.sm),
+          TableInfoRow(
+            icon: Icons.layers_outlined,
+            label: 'Khu vực',
+            value: t.area?.name ?? 'Chưa gán khu vực',
+          ),
+          TableInfoRow(
+            icon: Icons.event_seat_outlined,
+            label: 'Sức chứa',
+            value: '${t.capacity} người',
+          ),
+          TableInfoRow(
+            icon: Icons.format_list_numbered,
+            label: 'Thứ tự hiển thị',
+            value: '${t.displayOrder}',
+          ),
+          TableInfoRow(
+            icon: Icons.event_outlined,
+            label: 'Tạo',
+            value: tableDate(t.createdAt),
+          ),
+          TableInfoRow(
+            icon: Icons.update,
+            label: 'Cập nhật',
+            value: tableDate(t.updatedAt),
+          ),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             'Phiên hiện tại',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
+          const SizedBox(height: AppSpacing.sm),
           if (sessions.currentLoading) const LinearProgressIndicator(),
           TableFailurePanel(
             failure: sessions.currentFailure,
@@ -71,14 +108,18 @@ class _TableDetailsState extends ConsumerState<TableDetails> {
             const Text('Bàn chưa có phiên đang mở.'),
           if (sessions.current != null)
             TableSessionCard(session: sessions.current!),
-          TextButton(
-            onPressed: () => showTableDialog(
-              context,
-              ref,
-              permission: 'TABLE_VIEW',
-              child: TableSessionHistory(tableId: widget.id),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () => showTableDialog(
+                context,
+                ref,
+                permission: 'TABLE_VIEW',
+                child: TableSessionHistory(tableId: widget.id),
+              ),
+              icon: const Icon(Icons.history),
+              label: const Text('Xem lịch sử phiên'),
             ),
-            child: const Text('Xem lịch sử phiên'),
           ),
         ],
       ],
@@ -86,43 +127,90 @@ class _TableDetailsState extends ConsumerState<TableDetails> {
   }
 }
 
+/// Configured state and service state, each with a word and an icon.
 class TableBadges extends StatelessWidget {
   const TableBadges({super.key, required this.table});
   final RestaurantTable table;
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 4,
-    children: [
-      Chip(
-        avatar: Icon(
-          table.status == TableStatus.available
+  Widget build(BuildContext context) {
+    final available = table.status == TableStatus.available;
+    final guests = table.currentSession?.guestCount;
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
+      children: [
+        StatusBadge(
+          label: available ? 'Hoạt động' : 'Ngừng hoạt động',
+          tone: available ? AppTone.success : AppTone.neutral,
+          icon: available
               ? Icons.check_circle_outline
               : Icons.pause_circle_outline,
-          size: 18,
         ),
-        label: Text(
-          table.status == TableStatus.available
-              ? 'Hoạt động'
-              : 'Ngừng hoạt động',
-        ),
-      ),
-      Chip(
-        backgroundColor: table.occupied
-            ? Theme.of(context).colorScheme.secondaryContainer
-            : null,
-        avatar: Icon(
-          table.occupied ? Icons.people : Icons.event_seat_outlined,
-          size: 18,
-        ),
-        label: Text(
-          table.occupied
-              ? 'Có khách${table.currentSession == null ? '' : ' • ${table.currentSession!.guestCount} người'}'
+        StatusBadge(
+          label: table.occupied
+              ? 'Có khách${guests == null ? '' : ' · $guests người'}'
               : 'Trống',
+          tone: table.occupied ? AppTone.warning : AppTone.info,
+          icon: table.occupied
+              ? Icons.groups_outlined
+              : Icons.event_seat_outlined,
+        ),
+      ],
+    );
+  }
+}
+
+/// A label on the left and its value on the right, on a hairline.
+class TableInfoRow extends StatelessWidget {
+  const TableInfoRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+  final IconData icon;
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: colors.onSurfaceVariant),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ],
-  );
+    );
+  }
 }
 
 class TableSessionCard extends ConsumerStatefulWidget {
@@ -444,47 +532,80 @@ class TableQrDialog extends ConsumerWidget {
             menuUrl: q.menuUrl,
           ),
           const SizedBox(height: 8),
+          // Changing the code voids every printed card, so it waits behind
+          // the technical details and reads as a risky action.
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
             title: const Text('Chi tiết kỹ thuật'),
-            expandedCrossAxisAlignment: CrossAxisAlignment.start,
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text('Mã QR của bàn'),
               SelectableText(q.qrToken),
               const SizedBox(height: 12),
               const Text('Đường dẫn QR'),
               SelectableText(q.qrPath),
+              const SizedBox(height: 12),
+              Text('Phiên bản mã QR: ${q.version}'),
+              const SizedBox(height: 4),
+              Text(
+                'Đổi mã sẽ làm thẻ đã in theo mã cũ không quét được nữa.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _RotateQrButton(
+                  onPressed: c.loading || c.pending('table:$id')
+                      ? null
+                      : () => showTableDialog(
+                          context,
+                          ref,
+                          permission: 'TABLE_UPDATE',
+                          child: TableConfirmation<TableQrPayload>(
+                            title: 'Đổi mã QR?',
+                            permission: 'TABLE_UPDATE',
+                            initial: q,
+                            describe: (_) =>
+                                'Mã QR cũ sẽ ngừng hoạt động. Các thẻ đã in theo mã cũ sẽ không quét được nữa và cần in lại.',
+                            reload: () async {
+                              await c.load();
+                              return c.value != null
+                                  ? Success(c.value!)
+                                  : Error(c.failure ?? TableController.expired);
+                            },
+                            submit: c.rotateCurrent,
+                          ),
+                        ),
+                ),
+              ),
               const SizedBox(height: 8),
             ],
           ),
-          Text('Phiên bản mã QR: ${q.version}'),
-          const SizedBox(height: 8),
-          FilledButton.tonal(
-            onPressed: c.loading || c.pending('table:$id')
-                ? null
-                : () => showTableDialog(
-                    context,
-                    ref,
-                    permission: 'TABLE_UPDATE',
-                    child: TableConfirmation<TableQrPayload>(
-                      title: 'Đổi mã QR?',
-                      permission: 'TABLE_UPDATE',
-                      initial: q,
-                      describe: (_) =>
-                          'Mã QR cũ sẽ ngừng hoạt động. Các thẻ đã in theo mã cũ sẽ không quét được nữa và cần in lại.',
-                      reload: () async {
-                        await c.load();
-                        return c.value != null
-                            ? Success(c.value!)
-                            : Error(c.failure ?? TableController.expired);
-                      },
-                      submit: c.rotateCurrent,
-                    ),
-                  ),
-            child: const Text('Đổi mã QR'),
-          ),
         ],
       ],
+    );
+  }
+}
+
+class _RotateQrButton extends StatelessWidget {
+  const _RotateQrButton({required this.onPressed});
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: colors.error,
+        side: BorderSide(
+          color: onPressed == null ? colors.outlineVariant : colors.error,
+        ),
+      ),
+      onPressed: onPressed,
+      icon: const Icon(Icons.autorenew),
+      label: const Text('Đổi mã QR'),
     );
   }
 }

@@ -483,9 +483,10 @@ class ReportOrdersTable extends StatelessWidget {
     String text;
 
     switch (paymentStatus) {
+      // Warning, as on the takeaway board: money still to collect.
       case OrderPaymentStatus.unpaid:
-        bg = AppColors.grey100;
-        fg = AppColors.grey700;
+        bg = AppColors.warningSoft;
+        fg = AppColors.warning;
         text = 'Chưa thanh toán';
       case OrderPaymentStatus.partiallyPaid:
         bg = AppColors.accentOrangeSoft;

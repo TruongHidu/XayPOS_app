@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../domain/entities/qr_request.dart';
 import '../controllers/qr_inbox_controller.dart';
 import '../providers/qr_request_providers.dart';
 
 /// Each visible route owns its subscription, so closing a dialog cannot stop
 /// polling for the workspace that becomes visible underneath it.
 class QrInboxVisibility extends ConsumerStatefulWidget {
-  const QrInboxVisibility({super.key, required this.child});
+  const QrInboxVisibility({
+    super.key,
+    required this.child,
+    this.entryType = QrEntryType.table,
+  });
   final Widget child;
+
+  /// Which inbox polls while this route is visible.
+  final QrEntryType entryType;
   @override
   ConsumerState<QrInboxVisibility> createState() => _QrInboxVisibilityState();
 }
@@ -50,7 +58,7 @@ class _QrInboxVisibilityState extends ConsumerState<QrInboxVisibility>
       _inbox?.setForeground(state == AppLifecycleState.resumed);
   @override
   Widget build(BuildContext context) {
-    final inbox = ref.watch(qrInboxProvider);
+    final inbox = ref.watch(qrInboxFor(widget.entryType));
     if (!identical(_inbox, inbox)) {
       _inbox?.setVisible(this, false);
       _inbox = inbox;

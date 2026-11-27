@@ -27,6 +27,21 @@ FakeKitchen _repo() => FakeKitchen()
 const _servers = {...kitchenPermissions, 'ORDER_MARK_SERVED'};
 const _features = {'KITCHEN_DISPLAY', 'ORDER_MANAGEMENT'};
 
+/// The serving list sits under the dish summary and the cards: scroll to it.
+Future<void> _revealServing(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.byKey(const ValueKey('kitchen-serving-toggle')),
+    180,
+    scrollable: find
+        .descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   test('waiting time reads in minutes, hours or days', () {
     expect(kitchenWaited(const Duration(seconds: 20)), 'Vừa vào');
@@ -59,8 +74,16 @@ void main() {
   ) async {
     final repo = _repo();
     await pumpKitchen(tester, repo, permissions: _servers, features: _features);
-    expect(find.text('Cần làm (1)'), findsOneWidget);
+    // The to-do filter shows its count in a pill beside the label.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('kitchen-filter-todo')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('kitchen-item-o2/i2')), findsNothing);
+    await _revealServing(tester);
     expect(find.text('Chờ phục vụ · 1 món, 1 đơn'), findsOneWidget);
     expect(find.text('3 lon Coca'), findsOneWidget);
     await tapKitchen(tester, find.byKey(const ValueKey('serve-row-o2')));
@@ -76,6 +99,7 @@ void main() {
   ) async {
     final repo = _repo();
     await pumpKitchen(tester, repo, features: _features);
+    await _revealServing(tester);
     expect(find.text('Chờ phục vụ · 1 món, 1 đơn'), findsOneWidget);
     expect(find.byKey(const ValueKey('serve-row-o2')), findsNothing);
     await tapKitchen(
@@ -91,7 +115,7 @@ void main() {
   ) async {
     final repo = _repo();
     await pumpKitchen(tester, repo, permissions: _servers, features: _features);
-    await tapKitchen(tester, find.text('Tất cả (2)'));
+    await tapKitchen(tester, find.byKey(const ValueKey('kitchen-filter-all')));
     await tapKitchen(tester, find.text('Theo đơn'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('serve-order-o2')), findsOneWidget);

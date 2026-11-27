@@ -5,6 +5,7 @@ import '../../../../app/providers.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/ui/widgets/list_states.dart';
+import '../../../qr_order/presentation/widgets/qr_takeaway_banner.dart';
 import '../../domain/entities/order_entities.dart';
 import '../controllers/takeaway_orders_controller.dart';
 import '../widgets/order_widgets.dart';
@@ -77,6 +78,8 @@ class _TakeawayOrdersScreenState extends ConsumerState<TakeawayOrdersScreen> {
     final canCreate =
         AccessPolicy.canCreateOrder(session, takeaway: true) &&
         AccessPolicy.canMenu(session, 'MENU_VIEW');
+    // Guests' takeaway menu QR requests, for someone who can act on them.
+    final qrAllowed = AccessPolicy.canHandleQrRequests(session);
 
     return LayoutBuilder(
       builder: (context, box) {
@@ -93,6 +96,7 @@ class _TakeawayOrdersScreenState extends ConsumerState<TakeawayOrdersScreen> {
         final status = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (qrAllowed) QrTakeawayBanner(gutter: gutter),
             LoadingStrip(loading: c.loading && c.hasLoaded),
             OrderFailurePanel(
               failure: c.failure,

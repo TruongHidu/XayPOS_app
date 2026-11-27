@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../core/ui/widgets/list_states.dart';
+import '../../../../core/ui/widgets/responsive_columns.dart';
+import '../../../../core/ui/widgets/stat_tile.dart';
+import '../widgets/report_filter_panel.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../controllers/report_orders_controller.dart';
@@ -89,7 +94,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
               ),
               child: TabBar(
                 controller: _tabController,
-                isScrollable: MediaQuery.sizeOf(context).width < 500,
+                // Three equal tabs show every label; very large text scrolls.
+                isScrollable:
+                    MediaQuery.textScalerOf(context).scale(14) >= 14 * 1.5,
                 tabs: const [
                   Tab(icon: Icon(Icons.dashboard_outlined), text: 'Tổng quan'),
                   Tab(
@@ -121,11 +128,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
               },
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(
+                  AppSpacing.pageGutter(MediaQuery.sizeOf(context).width),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Applied filter and meta chips
+                    // Applied period and filters, then the report's meta
                     _buildHeader(context, summaryCtrl, meta),
                     const SizedBox(height: 16),
 
@@ -168,42 +177,115 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     );
   }
 
+  /// The applied period and filters in one bar that opens the filters,
+  /// then the time zone, currency and when the report was built.
   Widget _buildHeader(
     BuildContext context,
     ReportSummaryController summaryCtrl,
     dynamic meta,
   ) {
-    final range = summaryCtrl.appliedFilter.range;
-
-    return Wrap(
-      spacing: 8,
-      runSpacing: 6,
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final filter = summaryCtrl.appliedFilter;
+    final range = filter.range;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Chip(
-          avatar: const Icon(Icons.date_range, size: 16),
-          label: Text(
-            '${range.fromDate.formatDisplay()} - ${range.toDate.formatDisplay()} (${range.daysCount} ngày)',
+        Material(
+          key: const ValueKey('report-filter-summary'),
+          color: colors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.mdAll,
+            side: BorderSide(color: colors.outline),
           ),
-          visualDensity: VisualDensity.compact,
-        ),
-        if (meta != null) ...[
-          Chip(
-            avatar: const Icon(Icons.public, size: 16),
-            label: Text(meta.timezone),
-            visualDensity: VisualDensity.compact,
-          ),
-          Chip(
-            avatar: const Icon(Icons.monetization_on_outlined, size: 16),
-            label: Text(meta.currencyCode),
-            visualDensity: VisualDensity.compact,
-          ),
-          if (meta.generatedAt != null)
-            Chip(
-              avatar: const Icon(Icons.schedule, size: 16),
-              label: Text('Tạo lúc ${_formatTime(meta.generatedAt!)}'),
-              visualDensity: VisualDensity.compact,
+          child: InkWell(
+            borderRadius: AppRadius.mdAll,
+            onTap: () => openReportFilters(context, ref),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: context.tone(AppTone.primary).background,
+                      child: Icon(
+                        Icons.date_range,
+                        size: 20,
+                        color: colors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text:
+                                      '${range.fromDate.formatDisplay()} - ${range.toDate.formatDisplay()}',
+                                ),
+                                TextSpan(
+                                  text: ' · ${range.daysCount} ngày',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w500,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '${filter.serviceType?.label ?? 'Tất cả loại phục vụ'}'
+                            ' · ${filter.sourceChannel?.label ?? 'Tất cả kênh'}',
+                            style: muted,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Icon(Icons.tune, size: 20, color: colors.primary),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      'Lọc',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-        ],
+          ),
+        ),
+        if (meta != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Text(
+              [
+                meta.timezone as String,
+                meta.currencyCode as String,
+                if (meta.generatedAt != null)
+                  'Tạo lúc ${_formatTime(meta.generatedAt! as DateTime)}',
+              ].join(' · '),
+              style: muted,
+            ),
+          ),
       ],
     );
   }
@@ -227,10 +309,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
             onRetry: summaryCtrl.retrySummary,
           )
         else if (summaryCtrl.summaryLoading && summaryCtrl.summaryData == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const ListSkeleton(count: 4, height: 112, minColumnWidth: 150)
         else if (summaryCtrl.summaryData != null) ...[
           _buildKpis(summaryCtrl.summaryData!.data),
           const SizedBox(height: 16),
@@ -273,6 +352,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
   }
 
   Widget _buildKpis(dynamic data) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    final size = phone ? StatTileSize.compact : StatTileSize.regular;
     final kpis = [
       ReportKpiCard.money(
         title: 'Tiền đã thu',
@@ -283,6 +364,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
             'Tổng tiền các giao dịch thanh toán SUCCESS theo thời điểm thu (paidAt) trong khoảng.',
         secondaryText:
             '${data.collections.successfulPaymentCount} giao dịch thành công',
+        size: size,
       ),
       ReportKpiCard.money(
         title: 'Doanh số đơn hoàn tất',
@@ -292,6 +374,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
         tooltip:
             'Tổng giá trị các đơn COMPLETED theo thời điểm hoàn tất (completedAt) trong khoảng.',
         secondaryText: '${data.orders.completedOrderCount} đơn hoàn tất',
+        size: size,
       ),
       ReportKpiCard.count(
         title: 'Đơn hoàn tất',
@@ -301,7 +384,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
         unit: 'đơn',
         tooltip: 'Số lượng đơn COMPLETED theo completedAt.',
         secondaryText:
-            'Khởi tạo: ${data.orders.createdOrderCount} | Đã hủy: ${data.orders.cancelledOrderCount}',
+            'Khởi tạo: ${data.orders.createdOrderCount} · Đã hủy: ${data.orders.cancelledOrderCount}',
+        size: size,
       ),
       ReportKpiCard.money(
         title: 'Giá trị TB / đơn hoàn tất',
@@ -312,10 +396,20 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
             'Giá trị trung bình của mỗi đơn hoàn tất do backend tính toán.',
         secondaryText:
             '${data.collections.paidOrderCount} đơn có phát sinh thu tiền',
+        size: size,
       ),
     ];
 
-    return ReportKpiGrid(children: kpis);
+    if (!phone) return ReportKpiGrid(children: kpis);
+    // Phones read the four figures at a glance, two by two; large text
+    // drops to one per row.
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return ResponsiveColumns(
+      minColumnWidth: 140 * scale.clamp(1.0, 3.0),
+      maxColumns: 2,
+      spacing: 0,
+      children: kpis,
+    );
   }
 
   Widget _buildSeriesPanel(
@@ -331,10 +425,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
       );
     }
     if (summaryCtrl.seriesLoading && summaryCtrl.seriesData == null) {
-      return const SizedBox(
-        height: 320,
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const ListSkeleton(count: 1, height: 320, maxColumns: 1);
     }
     if (summaryCtrl.seriesData == null) return const SizedBox.shrink();
 
@@ -366,10 +457,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
       );
     }
     if (summaryCtrl.paymentsLoading && summaryCtrl.paymentsData == null) {
-      return const SizedBox(
-        height: 320,
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const ListSkeleton(count: 1, height: 200, maxColumns: 1);
     }
     if (summaryCtrl.paymentsData == null) return const SizedBox.shrink();
 
@@ -392,10 +480,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
       );
     }
     if (topItemsCtrl.isLoading && topItemsCtrl.data == null) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 60),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const ListSkeleton(count: 4, height: 88, maxColumns: 1);
     }
     if (topItemsCtrl.data == null) {
       return const SizedBox.shrink();
@@ -427,10 +512,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
       );
     }
     if (ordersCtrl.isLoading && ordersCtrl.data == null) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 60),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const ListSkeleton(count: 4, height: 88, maxColumns: 1);
     }
     if (ordersCtrl.data == null) {
       return const SizedBox.shrink();
@@ -460,37 +542,38 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     required String message,
     required VoidCallback onRetry,
   }) {
-    return Card(
-      color: AppColors.dangerSoft,
-      shape: const RoundedRectangleBorder(
+    final danger = context.tone(AppTone.danger);
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: danger.background,
         borderRadius: AppRadius.mdAll,
-        side: BorderSide(color: AppColors.dangerBorder),
+        border: Border.all(color: danger.border),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           children: [
-            const Icon(Icons.error_outline, size: 36, color: AppColors.danger),
-            const SizedBox(height: 8),
+            Icon(Icons.error_outline, size: 36, color: danger.foreground),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               title,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                color: AppColors.dangerStrong,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: danger.foreground,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.dangerStrong,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: danger.foreground,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             FilledButton.icon(
-              icon: const Icon(Icons.refresh, size: 16),
+              icon: const Icon(Icons.refresh, size: 18),
               label: const Text('Thử lại'),
               onPressed: onRetry,
             ),

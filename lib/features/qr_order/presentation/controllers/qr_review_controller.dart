@@ -5,6 +5,7 @@ import '../../../../core/result/result.dart';
 import '../../../order/presentation/controllers/order_controller.dart';
 import '../../../order/domain/entities/order_entities.dart';
 import '../../../tables/presentation/controllers/table_events.dart';
+import '../../domain/entities/qr_approval_selection.dart';
 import '../../domain/entities/qr_request.dart';
 import '../../domain/use_cases/qr_request_use_cases.dart';
 
@@ -33,6 +34,13 @@ class QrReviewController extends OrderController {
   final void Function(QrApproval)? onApproved;
   final DateTime Function() clock;
   QrRequestReview? review;
+
+  /// The lines staff take; rebuilt from every review read, keeping the
+  /// choices and reasons already made for lines still there.
+  QrApprovalSelection? selection;
+
+  /// The confirmed result of this screen's approval, once it succeeded.
+  QrApproval? approval;
   Failure? failure;
   bool loading = false, busy = false, uncertain = false, needsReload = false;
   bool resolved = false;
@@ -87,6 +95,37 @@ class QrReviewController extends OrderController {
             review!.context?.sessionId == null,
       );
 
+  /// Whether the current choice can be sent: at least one line taken and a
+  /// reason for every line left out.
+  bool get selectionReady =>
+      selection != null && !selection!.noneAccepted && selection!.isValid;
+
+  /// Prefilled when nothing can be taken, so rejecting is one tap.
+  String? get suggestedRejectReason {
+    final lines = review?.quote?.lines;
+    if (lines == null || lines.isEmpty) return null;
+    return lines.every((line) => !line.available)
+        ? QrApprovalSelection.defaultReason
+        : null;
+  }
+
+  void _edit(QrApprovalSelection Function(QrApprovalSelection) change) {
+    final current = selection;
+    if (current == null || busy || resolved) return;
+    final next = change(current);
+    if (identical(next, current)) return;
+    selection = next;
+    changed();
+  }
+
+  void setLineAccepted(String requestItemId, bool accepted) =>
+      _edit((s) => s.setAccepted(requestItemId, accepted));
+
+  void setLineReason(String requestItemId, String reason) =>
+      _edit((s) => s.setReason(requestItemId, reason));
+
+  void acceptAllAvailable() => _edit((s) => s.acceptAllAvailable());
+
   /// Never invalidate a running command's generation or release its locks.
   void invalidate() {
     if (!can('ORDER_VIEW')) return;
@@ -129,6 +168,13 @@ class QrReviewController extends OrderController {
           break;
         }
         review = value;
+        final quote = value.quote;
+        selection = quote == null
+            ? null
+            : QrApprovalSelection.fromQuote(
+                quote,
+                carry: selection?.choices ?? const {},
+              );
         resolved = value.request.status != QrRequestStatus.pending;
         failure = null;
         uncertain = false;
@@ -157,7 +203,14 @@ class QrReviewController extends OrderController {
     QrRequestReview baseline, {
     required bool confirmed,
   }) async {
-    if (!confirmed || !identical(baseline, review) || !canApprove) return false;
+    final chosen = selection;
+    if (!confirmed ||
+        !identical(baseline, review) ||
+        !canApprove ||
+        chosen == null ||
+        !selectionReady) {
+      return false;
+    }
     _lockedOrder = baseline.context?.order?.id;
     _session = baseline.context?.sessionId;
     if (_lockedOrder != null && !events.lock(_lockedOrder!)) {
@@ -177,6 +230,7 @@ class QrReviewController extends OrderController {
           baseline.request.version,
           baseline.hash!,
           baseline.context?.sessionId,
+          excludedItems: chosen.excludedItems,
         ),
       );
       if (!current || generation != _generation || !can('ORDER_VIEW')) {
@@ -194,7 +248,8 @@ class QrReviewController extends OrderController {
                   value.order.id != baseline.context!.order!.id) ||
               (baseline.context?.sessionId != null &&
                   value.sessionId != baseline.context!.sessionId) ||
-              value.itemIds.length != baseline.request.items.length ||
+              // Only the lines taken become order items.
+              value.itemIds.length != chosen.acceptedCount ||
               (baseline.context?.order != null &&
                   value.order.version <= baseline.context!.order!.version)) {
             _failed(_invalid);
@@ -203,6 +258,7 @@ class QrReviewController extends OrderController {
           uncertain = false;
           needsReload = false;
           resolved = true;
+          approval = value;
           _release();
           onApproved?.call(value);
           events.emit(value.order.id, value.sessionId);
@@ -216,7 +272,10 @@ class QrReviewController extends OrderController {
           return true;
         case Error(failure: final error):
           await report(error);
-          if (current) _failed(error);
+          if (current) {
+            _failed(error);
+            _recoverFromRefusal(error);
+          }
           return false;
       }
     } catch (_) {
@@ -273,6 +332,26 @@ class QrReviewController extends OrderController {
       busy = false;
       changed();
       if (_readAgain && current && !uncertain) unawaited(load());
+    }
+  }
+
+  /// Refusals that a fresh review settles are read again right away, so
+  /// staff see which lines ran out instead of a bare error. A stock refusal
+  /// also leaves out the lines it named.
+  void _recoverFromRefusal(Failure error) {
+    if (error.code == 'INSUFFICIENT_AVAILABLE_STOCK') {
+      final shortage = error.stockShortage;
+      if (shortage != null && selection != null) {
+        selection = selection!.excludeItems({
+          for (final line in shortage.lines) line.menuItemId,
+        });
+      }
+      _readAgain = true;
+    } else if (const {
+      'QR_LINE_UNAVAILABLE',
+      'QR_REVIEW_CONTEXT_CHANGED',
+    }.contains(error.code)) {
+      _readAgain = true;
     }
   }
 

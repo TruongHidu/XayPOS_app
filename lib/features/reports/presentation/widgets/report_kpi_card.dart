@@ -11,6 +11,7 @@ class ReportKpiCard extends StatelessWidget {
   final IconData icon;
   final Color? color;
   final String? secondaryText;
+  final StatTileSize size;
 
   const ReportKpiCard({
     super.key,
@@ -21,6 +22,7 @@ class ReportKpiCard extends StatelessWidget {
     this.tooltip,
     this.color,
     this.secondaryText,
+    this.size = StatTileSize.regular,
   });
 
   factory ReportKpiCard.money({
@@ -32,6 +34,7 @@ class ReportKpiCard extends StatelessWidget {
     String? tooltip,
     Color? color,
     String? secondaryText,
+    StatTileSize size = StatTileSize.regular,
   }) {
     return ReportKpiCard(
       key: key,
@@ -42,6 +45,7 @@ class ReportKpiCard extends StatelessWidget {
       icon: icon,
       color: color,
       secondaryText: secondaryText,
+      size: size,
     );
   }
 
@@ -55,6 +59,7 @@ class ReportKpiCard extends StatelessWidget {
     Color? color,
     String? secondaryText,
     String unit = '',
+    StatTileSize size = StatTileSize.regular,
   }) {
     final text = unit.isNotEmpty ? '$count $unit' : '$count';
     return ReportKpiCard(
@@ -66,6 +71,7 @@ class ReportKpiCard extends StatelessWidget {
       icon: icon,
       color: color,
       secondaryText: secondaryText,
+      size: size,
     );
   }
 
@@ -80,7 +86,9 @@ class ReportKpiCard extends StatelessWidget {
       icon: icon,
       color: color ?? Theme.of(context).colorScheme.primary,
       tooltip: tooltip,
-      minHeight: 132,
+      size: size,
+      // Rows of regular tiles keep one height; other sizes size to content.
+      minHeight: size == StatTileSize.regular ? 132 : 0,
     ),
   );
 }

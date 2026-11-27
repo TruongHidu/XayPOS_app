@@ -5,7 +5,6 @@ import '../../../../app/providers.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/result/result.dart';
-import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../../core/ui/widgets/responsive_sliver_columns.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../../../core/ui/widgets/list_states.dart';
@@ -25,6 +24,7 @@ import '../widgets/menu_dialogs.dart';
 import '../widgets/menu_group_form.dart';
 import '../widgets/menu_item_card.dart';
 import '../widgets/menu_item_form.dart';
+import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
 
 class MenuManagementScreen extends ConsumerStatefulWidget {
@@ -409,23 +409,12 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (availableTabs.length > 1) ...[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final tab in availableTabs)
-                          ChoiceChip(
-                            key: ValueKey('menu-tab-${tab.value.name}'),
-                            avatar: tab.icon,
-                            label: tab.label!,
-                            selected: _tab == tab.value,
-                            onSelected: (_) =>
-                                ref
-                                        .read(menuWorkspaceTabProvider.notifier)
-                                        .state =
-                                    tab.value,
-                          ),
-                      ],
+                    _WorkspaceTabs(
+                      tabs: availableTabs,
+                      selected: _tab,
+                      onSelected: (value) =>
+                          ref.read(menuWorkspaceTabProvider.notifier).state =
+                              value,
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -461,7 +450,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
               key: ValueKey(('menu', scope, ingredientScope, _tab)),
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                PinnedHeaderSliver(child: header),
+                SliverFloatingHeader(child: header),
                 // Separate slivers, not a group: the viewport then shares its
                 // cache between them, so the grid builds row by row and the
                 // footer (with its spinner) only once the end is near.
@@ -523,20 +512,27 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                           ),
 
                         // ── Content Grid ──
-                        if (_groups)
-                          ResponsiveColumns(
-                            minColumnWidth: 320,
-                            maxColumns: 3,
-                            children: [
-                              for (final group in groupController!.state.rows)
-                                _groupCard(
-                                  group,
-                                  canMenuUpdate,
-                                  canMenuDelete,
-                                  groupController.isPending(group.id) ||
-                                      _opening.contains(group.id),
-                                ),
-                            ],
+                        // Groups read as one list: a glance covers them all.
+                        if (_groups && groupController!.state.rows.isNotEmpty)
+                          Card(
+                            margin: EdgeInsets.zero,
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (final (i, group)
+                                    in groupController.state.rows.indexed) ...[
+                                  if (i > 0) const Divider(height: 1),
+                                  _groupCard(
+                                    group,
+                                    canMenuUpdate,
+                                    canMenuDelete,
+                                    groupController.isPending(group.id) ||
+                                        _opening.contains(group.id),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                       ],
                     ],
@@ -722,8 +718,11 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
           ),
           const PopupMenuItem(value: 'group', child: Text('Chuyển nhóm')),
         ],
-        if (delete)
-          const PopupMenuItem(value: 'delete', child: Text('Xóa món')),
+        // Kept apart and in red so it is never tapped instead of a neighbour.
+        if (delete) ...[
+          const PopupMenuDivider(),
+          PopupMenuItem(value: 'delete', child: _dangerText('Xóa món')),
+        ],
       ],
     );
   }
@@ -731,94 +730,81 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
   // ══════════════════════════════════════════════════════════════════
   // ── Redesigned Group Card ──
   // ══════════════════════════════════════════════════════════════════
+  /// One row of the group list: name, display order and state open the
+  /// group; the ⋯ actions sit apart on the right.
   Widget _groupCard(MenuGroup group, bool update, bool delete, bool busy) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.mdAll,
-        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.5)),
-      ),
-      child: InkWell(
-        onTap: busy ? null : () => _groupAction(group, 'view'),
-        borderRadius: AppRadius.mdAll,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+    return InkWell(
+      onTap: busy ? null : () => _groupAction(group, 'view'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.xs,
+          AppSpacing.md,
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: context.tone(AppTone.primary).background,
+              child: Icon(Icons.folder_outlined, color: colors.primary),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer.withValues(alpha: 0.5),
-                      borderRadius: AppRadius.buttonAll,
-                    ),
-                    child: Icon(Icons.folder_outlined, color: colors.primary),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          group.name,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Thứ tự: ${group.displayOrder}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    group.name,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  _actions(busy, (action) => _groupAction(group, action), [
-                    if (update) ...[
-                      const PopupMenuItem(
-                        value: 'edit',
-                        child: Text('Sửa thông tin'),
-                      ),
-                      PopupMenuItem(
-                        value: 'status',
-                        child: Text(
-                          group.active ? 'Ngừng hoạt động' : 'Bật nhóm',
-                        ),
-                      ),
-                    ],
-                    if (delete)
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Text('Xóa nhóm'),
-                      ),
-                  ]),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Thứ tự hiển thị: ${group.displayOrder}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  MenuBadge(
+                    label: group.active ? 'Đang hoạt động' : 'Ngừng hoạt động',
+                    positive: group.active,
+                    icon: group.active
+                        ? Icons.check_circle_outline
+                        : Icons.pause_circle_outline,
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: MenuBadge(
-                  label: group.active ? 'Đang hoạt động' : 'Ngừng hoạt động',
-                  positive: group.active,
-                  icon: group.active
-                      ? Icons.check_circle_outline
-                      : Icons.pause_circle_outline,
+            ),
+            _actions(busy, (action) => _groupAction(group, action), [
+              if (update) ...[
+                const PopupMenuItem(
+                  value: 'edit',
+                  child: Text('Sửa thông tin'),
                 ),
-              ),
-            ],
-          ),
+                PopupMenuItem(
+                  value: 'status',
+                  child: Text(group.active ? 'Ngừng hoạt động' : 'Bật nhóm'),
+                ),
+              ],
+              if (delete) ...[
+                const PopupMenuDivider(),
+                PopupMenuItem(value: 'delete', child: _dangerText('Xóa nhóm')),
+              ],
+            ]),
+          ],
         ),
       ),
     );
   }
+
+  Widget _dangerText(String label) =>
+      Text(label, style: TextStyle(color: Theme.of(context).colorScheme.error));
 
   Widget _actions(
     bool busy,
@@ -839,4 +825,112 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
           onSelected: selected,
           itemBuilder: (_) => entries,
         );
+}
+
+/// Món bán / Nhóm món / Nguyên liệu as fixed, equal tabs: every label shows
+/// on one row instead of wrapping like filter chips. Only the tabs the user
+/// may open are passed in.
+class _WorkspaceTabs extends StatelessWidget {
+  const _WorkspaceTabs({
+    required this.tabs,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<ButtonSegment<MenuWorkspaceTab>> tabs;
+  final MenuWorkspaceTab selected;
+  final ValueChanged<MenuWorkspaceTab> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+      ),
+      // Equal heights even when one label wraps.
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final tab in tabs)
+              Expanded(
+                child: Semantics(
+                  selected: tab.value == selected,
+                  button: true,
+                  child: InkWell(
+                    key: ValueKey('menu-tab-${tab.value.name}'),
+                    onTap: () => onSelected(tab.value),
+                    child: _TabLabel(tab: tab, on: tab.value == selected),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TabLabel extends StatelessWidget {
+  const _TabLabel({required this.tab, required this.on});
+  final ButtonSegment<MenuWorkspaceTab> tab;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final color = on ? colors.primary : colors.onSurfaceVariant;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xs,
+              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.md,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconTheme.merge(
+                  data: IconThemeData(color: color, size: 22),
+                  child: tab.icon!,
+                ),
+                const SizedBox(height: 2),
+                DefaultTextStyle.merge(
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: color,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                  child: tab.label!,
+                ),
+              ],
+            ),
+          ),
+          if (on)
+            Positioned(
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              bottom: 0,
+              height: 3,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(AppRadius.xs),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

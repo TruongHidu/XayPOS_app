@@ -204,6 +204,24 @@ abstract final class AccessPolicy {
       session != null &&
       session.permissions.contains('RESTAURANT_PROFILE_UPDATE');
 
+  /// Turning QR ordering off cancels the channel's pending QR requests, so
+  /// switching it takes the profile-edit right; anyone who may view the
+  /// restaurant sees the current state.
+  static bool canManageQrOrdering(AppSession? session) =>
+      session != null &&
+      session.permissions.contains('RESTAURANT_PROFILE_UPDATE');
+
+  /// Whether the current package includes ordering through a QR channel:
+  /// the restaurant-wide menu QR for takeaway, or the table QR.
+  static bool hasQrOrderingFeature(
+    AppSession? session, {
+    required bool takeaway,
+  }) =>
+      session != null &&
+      session.features.contains(
+        takeaway ? 'QR_STATIC_ORDER' : 'QR_TABLE_ORDER',
+      );
+
   static bool canCompleteOrder(AppSession? session, {required bool takeaway}) =>
       canOrders(session, 'ORDER_COMPLETE') &&
       (takeaway || canTables(session, 'TABLE_CLOSE'));

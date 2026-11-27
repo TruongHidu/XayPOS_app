@@ -14,7 +14,8 @@ class QrInboxController extends OrderController {
     this.pollInterval = const Duration(seconds: 12),
     DateTime Function()? clock,
   }) : clock = clock ?? DateTime.now;
-  final GetPendingTableQrRequests getPending;
+  final GetPendingQrRequests getPending;
+  QrEntryType get entryType => getPending.entryType;
   final Duration pollInterval;
   final DateTime Function() clock;
   List<QrRequest> _rows = const [];

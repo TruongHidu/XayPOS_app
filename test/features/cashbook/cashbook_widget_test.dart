@@ -5,6 +5,7 @@ import 'package:pos_saas_app/app/providers.dart';
 import 'package:pos_saas_app/core/result/result.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/login_credentials.dart';
 import 'package:pos_saas_app/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:pos_saas_app/features/cashbook/presentation/widgets/cashbook_common.dart';
 import 'package:pos_saas_app/features/cashbook/presentation/screens/cashbook_screen.dart';
 import 'package:pos_saas_app/features/cashbook/domain/entities/cashbook_enums.dart';
 import 'package:pos_saas_app/features/cashbook/presentation/widgets/cashbook_filter_panel.dart';
@@ -125,6 +126,44 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Tổng thu'), findsOneWidget);
     expect(find.text('Thu bán hàng'), findsWidgets);
+  });
+
+  testWidgets('phones read totals in one card and filter from sheets', (
+    tester,
+  ) async {
+    await pump(tester, await _auth(), size: const Size(375, 812));
+    // Income, expense and difference share one ledger card.
+    final income = find.byKey(const ValueKey('cashbook-kpi-income'));
+    final net = find.byKey(const ValueKey('cashbook-kpi-net'));
+    expect(income, findsOneWidget);
+    expect(
+      find.ancestor(of: income, matching: find.byType(CashbookCard)),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget(
+        find.ancestor(of: income, matching: find.byType(CashbookCard)),
+      ),
+      same(
+        tester.widget(
+          find.ancestor(of: net, matching: find.byType(CashbookCard)),
+        ),
+      ),
+    );
+
+    // The period summary opens the period filters from the bottom.
+    await tester.tap(find.byKey(const ValueKey('cashbook-filter-summary')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Bộ lọc sổ thu chi'), findsWidgets);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    // Category and method sit in their own sheet.
+    await tester.tap(find.byKey(const ValueKey('cashbook-criteria-sheet')));
+    await tester.pumpAndSettle();
+    expect(find.text('Lọc giao dịch'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   test('short codes keep prefix and tail; short ones stay whole', () {

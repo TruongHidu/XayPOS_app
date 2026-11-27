@@ -7,19 +7,31 @@ import 'package:pos_saas_app/core/result/result.dart';
 import 'package:pos_saas_app/core/errors/failure.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/login_credentials.dart';
 import 'package:pos_saas_app/features/overview/presentation/screens/overview_screen.dart';
+import 'package:pos_saas_app/features/qr_order/data/dto/qr_request_dto.dart';
 import 'package:pos_saas_app/features/reports/presentation/widgets/report_kpi_card.dart';
 import '../../helpers/auth_fakes.dart';
 import '../order/order_fakes.dart';
 import '../qr_order/qr_fakes.dart';
 import '../reports/report_fakes.dart';
-import '../tables/table_fakes.dart';
+import '../tables/table_fakes.dart' hide qrJson;
 
 Future<ProviderContainer> _pump(
   WidgetTester tester, {
   required Set<String> permissions,
   required Set<String> features,
   FakeReportRepository? reports,
+  FakeQrRequests? qr,
+  Size? size,
+  double scale = 1,
 }) async {
+  if (size != null) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final auth = makeController(
     authRepository: FakeAuthRepository()
       ..loginResult = Success(makeAuthSession(permissions: permissions)),
@@ -38,7 +50,7 @@ Future<ProviderContainer> _pump(
         reports ?? FakeReportRepository(),
       ),
       orderRepositoryProvider.overrideWithValue(FakeOrders()),
-      qrRequestRepositoryProvider.overrideWithValue(FakeQrRequests()),
+      qrRequestRepositoryProvider.overrideWithValue(qr ?? FakeQrRequests()),
       restaurantTableRepositoryProvider.overrideWithValue(server.tables),
       tableAreaRepositoryProvider.overrideWithValue(server.areas),
       tableSessionRepositoryProvider.overrideWithValue(server.sessions),
@@ -121,4 +133,47 @@ void main() {
     expect(AccessPolicy.canOpenRoute(owner, '/app/overview'), isTrue);
     expect(AccessPolicy.canOpenRoute(cashier, '/app/overview'), isFalse);
   });
+
+  testWidgets('a waiting QR request moves to the top of Đang diễn ra', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      permissions: {...orderPermissions, 'REPORT_DAILY_VIEW'},
+      features: {...orderFeatures, 'DAILY_REVENUE'},
+      qr: FakeQrRequests()..rows = [QrRequestDto.request(qrJson())],
+    );
+    final qr = find.byKey(const ValueKey('overview-qr'));
+    final tables = find.byKey(const ValueKey('overview-tables'));
+    expect(qr, findsOneWidget);
+    expect(tester.getTopLeft(qr).dy, lessThan(tester.getTopLeft(tables).dy));
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (size, scale) in [
+    (const Size(320, 800), 2.0),
+    (const Size(360, 800), 1.0),
+    (const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('fits ${size.width.toInt()}px at ${scale}x text', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        permissions: {...orderPermissions, 'REPORT_DAILY_VIEW'},
+        features: {...orderFeatures, 'DAILY_REVENUE'},
+        size: size,
+        scale: scale,
+      );
+      expect(find.byType(ReportKpiCard), findsNWidgets(4));
+      if (size.width >= 1024) {
+        // Landscape tablets put the live list beside the day's figures.
+        expect(
+          tester.getTopLeft(find.text('Đang diễn ra')).dx,
+          greaterThan(tester.getTopRight(find.text('Tiền đã thu')).dx),
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

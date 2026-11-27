@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../core/ui/widgets/status_badge.dart';
 import '../../domain/entities/menu_item.dart';
 import 'menu_details.dart';
 import 'menu_dialogs.dart';
@@ -103,6 +104,10 @@ class MenuItemCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    const SizedBox(height: 8),
+                    // Under the text, never over the photo: readable on any
+                    // picture and never under the ⋯ button.
+                    _StatusPill(item: item),
                   ],
                 ),
               ),
@@ -120,16 +125,7 @@ class MenuItemCard extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            top: 8,
-            left: 8,
-            right: 44,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: IgnorePointer(child: _StatusPill(item: item)),
-            ),
-          ),
-          Positioned(top: 0, right: 0, child: _menuButton(colors)),
+          Positioned(top: 4, right: 4, child: _menuButton(colors)),
         ],
       ),
     );
@@ -168,10 +164,10 @@ class MenuItemCard extends StatelessWidget {
     final background = colors.surface.withValues(alpha: 0.92);
     if (busy) {
       return Padding(
-        padding: const EdgeInsets.all(7),
+        padding: const EdgeInsets.all(4),
         child: Container(
-          width: 34,
-          height: 34,
+          width: 40,
+          height: 40,
           padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(color: background, shape: BoxShape.circle),
           child: const CircularProgressIndicator(strokeWidth: 2),
@@ -184,63 +180,35 @@ class MenuItemCard extends StatelessWidget {
       onSelected: onAction,
       itemBuilder: (_) => actions,
       padding: EdgeInsets.zero,
-      iconSize: 20,
+      iconSize: 22,
       icon: const Icon(Icons.more_horiz),
       style: IconButton.styleFrom(
         backgroundColor: background,
         foregroundColor: colors.onSurface,
-        fixedSize: const Size.square(34),
-        minimumSize: const Size.square(34),
+        fixedSize: const Size.square(40),
+        minimumSize: const Size.square(40),
         padding: EdgeInsets.zero,
+        // A 40dp disc that still answers taps across 48dp.
+        tapTargetSize: MaterialTapTargetSize.padded,
       ),
     );
   }
 }
 
-/// A single server-driven selling state, readable over any photo.
+/// A single server-driven selling state, with an icon as well as a colour.
 class _StatusPill extends StatelessWidget {
   const _StatusPill({required this.item});
   final MenuItem item;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final (label, color) = item.sellable
-        ? ('Có thể bán', AppColors.success)
+    final (label, tone, icon) = item.sellable
+        ? ('Có thể bán', AppTone.success, Icons.check_circle_outline)
         : !item.active
-        ? ('Ngừng bán', colors.outline)
+        ? ('Ngừng bán', AppTone.neutral, Icons.pause_circle_outline)
         : item.availabilityStatus == AvailabilityStatus.outOfStock
-        ? ('Hết hàng', AppColors.danger)
-        : ('Chưa thể bán', AppColors.warning);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: colors.surface.withValues(alpha: 0.92),
-        borderRadius: AppRadius.pillAll,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colors.onSurface,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+        ? ('Hết hàng', AppTone.warning, Icons.remove_shopping_cart_outlined)
+        : ('Chưa thể bán', AppTone.warning, Icons.error_outline);
+    return StatusBadge(label: label, tone: tone, icon: icon);
   }
 }

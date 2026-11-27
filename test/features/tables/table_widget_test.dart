@@ -98,7 +98,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final s = TableServer()..table = tableJson(occupied: true);
       await pumpTables(tester, s);
-      expect(find.text('Có khách • 6 người'), findsOneWidget);
+      expect(find.text('Có khách · 6 người'), findsOneWidget);
       expect(tester.takeException(), isNull);
       expect(
         s.requests.where((r) => r.path.endsWith('current-session')),
@@ -106,6 +106,119 @@ void main() {
       );
     });
   }
+  testWidgets('table ⋮ opens grouped actions; the card opens details', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final s = TableServer();
+    await pumpTables(tester, s);
+    expect(find.text('Trống'), findsOneWidget);
+    expect(find.text('Sức chứa 4 người'), findsOneWidget);
+    expect(find.byTooltip('Thêm bàn'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Thao tác cho Window table'));
+    await tester.pumpAndSettle();
+    for (final text in [
+      'Phục vụ',
+      'Mở phiên phục vụ',
+      'Lịch sử phiên',
+      'Cấu hình',
+      'Chi tiết bàn',
+      'Sửa thông tin',
+      'Gán / bỏ khu vực',
+      'Quản lý QR',
+      'Tắt bàn',
+      'Xóa bàn',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Window table'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mã bàn B01'), findsOneWidget);
+    expect(find.text('Phiên hiện tại'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('occupied table locks area, status and delete in the sheet', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final s = TableServer()..table = tableJson(occupied: true);
+    await pumpTables(tester, s);
+    await tester.tap(find.byTooltip('Thao tác cho Window table'));
+    await tester.pumpAndSettle();
+    for (final text in ['Gán / bỏ khu vực', 'Tắt bàn', 'Xóa bàn']) {
+      expect(
+        tester.widget<ListTile>(find.widgetWithText(ListTile, text)).enabled,
+        false,
+        reason: text,
+      );
+    }
+    expect(find.text('Không đổi được khi bàn đang có khách'), findsNWidgets(3));
+  });
+  testWidgets('320dp at 200% text: list, sheet and details fit', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpTables(tester, TableServer()..table = tableJson(occupied: true));
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Thao tác cho Window table'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Chi tiết bàn'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mã bàn B01'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('viewer gets no add button and no actions menu', (tester) async {
+    await pumpTables(tester, TableServer(), permissions: {'TABLE_VIEW'});
+    expect(find.text('Window table'), findsOneWidget);
+    expect(find.byTooltip('Thêm bàn'), findsNothing);
+    expect(find.byTooltip('Thao tác cho Window table'), findsNothing);
+  });
+  testWidgets('add button follows the open tab; areas show a status badge', (
+    tester,
+  ) async {
+    await pumpTables(tester, TableServer());
+    await tester.tap(find.text('Khu vực'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Thêm khu vực'), findsOneWidget);
+    expect(find.byTooltip('Thêm bàn'), findsNothing);
+    expect(find.text('Thứ tự hiển thị: 0'), findsOneWidget);
+    expect(find.text('Đang hoạt động'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('no result offers to clear the search and filters', (
+    tester,
+  ) async {
+    final s = TableServer();
+    await pumpTables(tester, s);
+    s.empty = true;
+    await tester.enterText(find.byType(TextField).first, 'B9');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Không có bàn khớp “B9”.'), findsOneWidget);
+    await tester.tap(find.text('Xóa tìm kiếm và bộ lọc'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      isEmpty,
+    );
+    expect(find.text('Chưa có bàn nào.'), findsOneWidget);
+  });
   testWidgets(
     'small keyboard form scrolls, validates, occupied fields locked',
     (tester) async {
@@ -239,10 +352,7 @@ void main() {
   testWidgets('empty, failure and retry', (tester) async {
     final s = TableServer()..empty = true;
     await pumpTables(tester, s);
-    expect(
-      find.text('Chưa có bàn. Thêm bàn để bắt đầu phục vụ.'),
-      findsOneWidget,
-    );
+    expect(find.text('Chưa có bàn nào.'), findsOneWidget);
     s.respond = (r) async => throw DioException(
       requestOptions: r,
       type: DioExceptionType.connectionError,
@@ -266,6 +376,11 @@ void main() {
   ) async {
     final s = TableServer();
     await pumpTables(tester, s, child: const TableQrDialog(id: 't1'));
+    // Rotating voids printed cards: it waits behind the technical details.
+    expect(find.text('Đổi mã QR'), findsNothing);
+    await tester.ensureVisible(find.text('Chi tiết kỹ thuật'));
+    await tester.tap(find.text('Chi tiết kỹ thuật'));
+    await tester.pumpAndSettle();
     expect(find.text('Phiên bản mã QR: 9'), findsOneWidget);
     int cards() => s.requests.where((r) => r.path.endsWith('/qr/card')).length;
     expect(cards(), 1);
@@ -368,8 +483,9 @@ void main() {
         }
         return s.response(r);
       };
-      await tester.ensureVisible(find.text('Lưu thay đổi'));
-      await tester.tap(find.text('Lưu thay đổi'));
+      final submit = find.widgetWithText(FilledButton, 'Thêm bàn');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
       await tester.pumpAndSettle();
       expect(find.text('Draft table'), findsOneWidget);
       expect(

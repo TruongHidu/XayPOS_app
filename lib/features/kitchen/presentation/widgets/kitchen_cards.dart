@@ -1,40 +1,32 @@
-import '../../../../core/ui/formatters/elapsed.dart';
-import '../../../../core/ui/widgets/elapsed_text.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
-import '../../../order/domain/entities/order_entities.dart';
-import '../../domain/entities/kitchen_queue.dart';
-import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../../../core/ui/formatters/elapsed.dart';
+import '../../../../core/ui/widgets/elapsed_text.dart';
+import '../../../../core/ui/widgets/status_badge.dart';
+import '../../../order/domain/entities/order_entities.dart';
+import '../../domain/entities/kitchen_queue.dart';
 
+/// Kitchen colours stay as staff know them: orange waits, blue cooks, green
+/// is ready. Every status also carries an icon and a word.
 abstract final class KitchenStyle {
-  static const background = AppColors.grey100;
-  static const cardBackground = Colors.white;
-  static const borderColor = AppColors.grey200;
-
   static Color color(OrderItemStatus status) => switch (status) {
     OrderItemStatus.pending => AppColors.warning,
     OrderItemStatus.cooking => AppColors.infoStrong,
     _ => AppColors.success,
   };
 
-  static Color bgColor(OrderItemStatus status) => switch (status) {
-    OrderItemStatus.pending => AppColors.warningTint,
-    OrderItemStatus.cooking => AppColors.infoSoft,
-    _ => AppColors.successTint,
-  };
-
-  static Color borderColorFor(OrderItemStatus status) => switch (status) {
-    OrderItemStatus.pending => AppColors.warningBorder,
-    OrderItemStatus.cooking => AppColors.infoBorder,
-    _ => AppColors.successBorder,
-  };
-
   static AppTone tone(OrderItemStatus status) => switch (status) {
     OrderItemStatus.pending => AppTone.warning,
     OrderItemStatus.cooking => AppTone.info,
     _ => AppTone.success,
+  };
+
+  static IconData icon(OrderItemStatus status) => switch (status) {
+    OrderItemStatus.pending => Icons.hourglass_empty,
+    OrderItemStatus.cooking => Icons.local_fire_department_outlined,
+    _ => Icons.check_circle_outline,
   };
 
   static String label(OrderItemStatus status) => switch (status) {
@@ -45,6 +37,22 @@ abstract final class KitchenStyle {
 
   static const warningAfter = Duration(minutes: 20);
 }
+
+/// Larger type and buttons on a landscape tablet read from 1–2 m away.
+class KitchenDensity extends InheritedWidget {
+  const KitchenDensity({super.key, required this.large, required super.child});
+  final bool large;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<KitchenDensity>()?.large ??
+      false;
+
+  @override
+  bool updateShouldNotify(KitchenDensity old) => old.large != large;
+}
+
+double _buttonHeight(BuildContext context) =>
+    KitchenDensity.of(context) ? 56 : 48;
 
 /// How long a dish has waited, in the largest units that read naturally.
 String kitchenWaited(Duration elapsed) => formatElapsed(elapsed);
@@ -57,86 +65,203 @@ class KitchenStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) => StatusBadge(
     label: KitchenStyle.label(status),
     tone: KitchenStyle.tone(status),
-    dot: true,
+    icon: KitchenStyle.icon(status),
   );
 }
 
+/// Where the dish goes (table or takeaway), how long it has waited, when it
+/// was sent and the order code to cross-check.
 class KitchenQueueContext extends StatelessWidget {
   const KitchenQueueContext({
     super.key,
     required this.item,
     required this.clock,
+    this.showSeating = true,
   });
   final KitchenQueueItem item;
 
   /// The board's clock; the waited time below refreshes each minute.
   final DateTime Function() clock;
 
+  /// Order cards already name the seating in their title.
+  final bool showSeating;
+
   @override
   Widget build(BuildContext context) =>
       MinuteTickerBuilder(builder: (context, _) => _build(context, clock()));
 
   Widget _build(BuildContext context, DateTime now) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final large = KitchenDensity.of(context);
     final elapsed = now.difference(item.queuedAt);
     final local = item.queuedAt.toLocal();
     final time =
         '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-    final isDelayed = elapsed >= KitchenStyle.warningAfter;
-    final timerColor = isDelayed ? AppColors.dangerStrong : AppColors.grey700;
-
+    final delayed = elapsed >= KitchenStyle.warningAfter;
+    final danger = context.tone(AppTone.danger).foreground;
+    final timeStyle =
+        (large ? theme.textTheme.titleMedium : theme.textTheme.titleSmall)
+            ?.copyWith(
+              color: delayed ? danger : colors.onSurface,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (showSeating) KitchenSeating(item: item),
+        const SizedBox(height: AppSpacing.xs),
         Wrap(
-          spacing: 8,
-          runSpacing: 6,
+          spacing: AppSpacing.xs,
+          runSpacing: 2,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            // Late dishes get a warning icon, not only a red colour.
             Icon(
-              item.serviceType == ServiceType.takeaway
-                  ? Icons.shopping_bag_outlined
-                  : Icons.table_restaurant_outlined,
-              size: 18,
-              color: AppColors.grey700,
+              delayed ? Icons.warning_amber_rounded : Icons.schedule,
+              size: large ? 20 : 18,
+              color: delayed ? danger : colors.onSurfaceVariant,
             ),
+            Text(kitchenWaited(elapsed), style: timeStyle),
             Text(
-              item.seating.isEmpty ? 'Tại bàn' : item.seating,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-                color: AppColors.grey700,
+              '· đặt $time',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 10,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              item.orderCode,
-              style: const TextStyle(
-                color: AppColors.grey700,
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
-              ),
-            ),
-            Text(
-              '${kitchenWaited(elapsed)} · $time',
-              style: TextStyle(
-                color: timerColor,
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-              ),
-            ),
-          ],
+        const SizedBox(height: 2),
+        Text(
+          item.orderCode,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colors.onSurfaceVariant,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ],
     );
   }
 }
+
+/// "Bàn 1 · B1" or "Mang đi", with its icon.
+class KitchenSeating extends StatelessWidget {
+  const KitchenSeating({super.key, required this.item, this.title = false});
+  final KitchenQueueItem item;
+
+  /// Order cards use it as their heading.
+  final bool title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final large = KitchenDensity.of(context);
+    final takeaway = item.serviceType == ServiceType.takeaway;
+    final style = title
+        ? (large ? theme.textTheme.headlineSmall : theme.textTheme.titleLarge)
+        : (large ? theme.textTheme.titleLarge : theme.textTheme.titleMedium);
+    return Row(
+      children: [
+        Icon(
+          takeaway
+              ? Icons.shopping_bag_outlined
+              : Icons.table_restaurant_outlined,
+          size: large ? 24 : 20,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            item.seating.isEmpty
+                ? (takeaway ? 'Mang đi' : 'Tại bàn')
+                : item.seating,
+            style: style?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A card with a 4px status stripe on top.
+class _KitchenCard extends StatelessWidget {
+  const _KitchenCard({required this.accent, required this.child});
+  final Color accent;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: AppSpacing.xs,
+          child: ColoredBox(color: accent),
+        ),
+        Padding(
+          padding: EdgeInsets.all(
+            KitchenDensity.of(context) ? AppSpacing.xl : AppSpacing.lg,
+          ),
+          child: child,
+        ),
+      ],
+    ),
+  );
+}
+
+/// Full note, never cut: it is what the cook must not miss.
+class _Note extends StatelessWidget {
+  const _Note(this.note);
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    final warning = context.tone(AppTone.warning);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: warning.background,
+        borderRadius: AppRadius.smAll,
+        border: Border.all(color: warning.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.sticky_note_2_outlined,
+              size: 18,
+              color: warning.foreground,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Text(
+                'Ghi chú: $note',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: warning.foreground,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Widget _spinner(Color color) => SizedBox.square(
+  dimension: 18,
+  child: CircularProgressIndicator(strokeWidth: 2.5, color: color),
+);
 
 class KitchenItemCard extends StatelessWidget {
   const KitchenItemCard({
@@ -157,173 +282,133 @@ class KitchenItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final large = KitchenDensity.of(context);
     final statusColor = KitchenStyle.color(item.itemStatus);
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: AppRadius.mdAll,
-        side: BorderSide(color: AppColors.grey200),
-      ),
-      clipBehavior: Clip.antiAlias,
+    final pending = item.itemStatus == OrderItemStatus.pending;
+    final status = context.tone(KitchenStyle.tone(item.itemStatus));
+    return _KitchenCard(
+      accent: statusColor,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(height: 3.5, color: statusColor),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: KitchenStyle.bgColor(item.itemStatus),
-                        borderRadius: AppRadius.smAll,
-                        border: Border.all(
-                          color: KitchenStyle.borderColorFor(item.itemStatus),
-                          width: 0.8,
-                        ),
-                      ),
-                      child: Text(
-                        '${item.quantity} ${item.unit}',
-                        style: TextStyle(
-                          color: statusColor,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                        ),
-                      ),
+          // What to make and how much: the largest text on the card.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: status.background,
+                  borderRadius: AppRadius.buttonAll,
+                  border: Border.all(color: status.border),
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: large ? 72 : 60),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
                     ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${item.quantity}',
+                          style:
+                              (large
+                                      ? theme.textTheme.headlineMedium
+                                      : theme.textTheme.headlineSmall)
+                                  ?.copyWith(
+                                    color: status.foreground,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                        ),
+                        Text(
+                          item.unit,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: status.foreground,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.itemName,
+                      style:
+                          (large
+                                  ? theme.textTheme.headlineSmall
+                                  : theme.textTheme.titleLarge)
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
                     KitchenStatusBadge(status: item.itemStatus),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  item.itemName,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.grey900,
-                    height: 1.25,
-                  ),
-                ),
-                if (item.note?.trim().isNotEmpty == true) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.warningTint,
-                      borderRadius: AppRadius.smAll,
-                      border: Border.all(color: AppColors.warningBorder),
-                    ),
-                    child: Text(
-                      'Ghi chú: ${item.note}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.warning,
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                const Divider(
-                  height: 16,
-                  thickness: 1,
-                  color: AppColors.grey100,
-                ),
-                KitchenQueueContext(item: item, clock: clock),
-                const SizedBox(height: 10),
-                if (item.itemStatus == OrderItemStatus.ready &&
-                    (onServe != null || busy))
-                  KitchenServeButton(
-                    key: ValueKey('kitchen-serve-${item.key}'),
-                    busy: busy,
-                    onPressed: onServe,
-                  )
-                else if (item.itemStatus == OrderItemStatus.ready)
-                  const Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.check_circle_outline,
-                        color: AppColors.success,
-                        size: 18,
-                      ),
-                      Text(
-                        'Sẵn sàng phục vụ',
-                        style: TextStyle(
-                          color: AppColors.success,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  FilledButton.icon(
-                    key: ValueKey('kitchen-action-${item.key}'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 48),
-                      backgroundColor: statusColor,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadius.smAll,
-                      ),
-                      elevation: 0,
-                    ),
-                    onPressed: busy
-                        ? null
-                        : item.itemStatus == OrderItemStatus.pending
-                        ? onStart
-                        : onReady,
-                    icon: busy
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Icon(
-                            item.itemStatus == OrderItemStatus.pending
-                                ? Icons.soup_kitchen_outlined
-                                : Icons.done,
-                            size: 18,
-                          ),
-                    label: Text(
-                      busy
-                          ? 'Đang xử lý…'
-                          : item.itemStatus == OrderItemStatus.pending
-                          ? 'Bắt đầu nấu'
-                          : 'Đã xong',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+              ),
+            ],
           ),
+          if (item.note?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: AppSpacing.md),
+            _Note(item.note!),
+          ],
+          Divider(height: AppSpacing.xxl, color: colors.outlineVariant),
+          KitchenQueueContext(item: item, clock: clock),
+          const SizedBox(height: AppSpacing.md),
+          if (item.itemStatus == OrderItemStatus.ready &&
+              (onServe != null || busy))
+            KitchenServeButton(
+              key: ValueKey('kitchen-serve-${item.key}'),
+              busy: busy,
+              onPressed: onServe,
+            )
+          else if (item.itemStatus == OrderItemStatus.ready)
+            Row(
+              children: [
+                Icon(Icons.check_circle_outline, color: status.foreground),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  'Sẵn sàng phục vụ',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: status.foreground,
+                  ),
+                ),
+              ],
+            )
+          else
+            FilledButton.icon(
+              key: ValueKey('kitchen-action-${item.key}'),
+              style: FilledButton.styleFrom(
+                minimumSize: Size(double.infinity, _buttonHeight(context)),
+                backgroundColor: statusColor,
+                foregroundColor: colors.onPrimary,
+                textStyle: large
+                    ? theme.textTheme.titleMedium
+                    : theme.textTheme.titleSmall,
+              ),
+              onPressed: busy ? null : (pending ? onStart : onReady),
+              icon: busy
+                  ? _spinner(colors.onSurfaceVariant)
+                  : Icon(
+                      pending
+                          ? Icons.local_fire_department_outlined
+                          : Icons.done,
+                    ),
+              label: Text(
+                busy ? 'Đang gửi…' : (pending ? 'Bắt đầu nấu' : 'Đã xong'),
+              ),
+            ),
         ],
       ),
     );
@@ -356,6 +441,10 @@ class KitchenOrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final large = KitchenDensity.of(context);
+    // Progress counts only the lines in the queue, never the order's history.
     final ready = items
         .where((r) => r.itemStatus == OrderItemStatus.ready)
         .length;
@@ -363,173 +452,149 @@ class KitchenOrderCard extends StatelessWidget {
     final hasCooking = items.any(
       (r) => r.itemStatus == OrderItemStatus.cooking,
     );
-    final headerAccentColor = allReady
+    final success = context.tone(AppTone.success);
+    final accent = allReady
         ? AppColors.success
         : hasCooking
         ? AppColors.infoStrong
         : AppColors.warning;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: AppRadius.mdAll,
-        side: BorderSide(color: AppColors.grey200),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return _KitchenCard(
+      accent: accent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(height: 3.5, color: headerAccentColor),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  items.first.orderCode,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.grey900,
+          KitchenSeating(item: items.first, title: true),
+          KitchenQueueContext(
+            item: items.first,
+            clock: clock,
+            showSeating: false,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: AppRadius.pillAll,
+                  child: LinearProgressIndicator(
+                    value: items.isEmpty ? 0 : ready / items.length,
+                    minHeight: 6,
+                    color: success.foreground,
+                    backgroundColor: colors.surfaceContainer,
                   ),
                 ),
-                const SizedBox(height: 8),
-                KitchenQueueContext(item: items.first, clock: clock),
-                const SizedBox(height: 8),
-                Text(
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Flexible(
+                flex: 2,
+                child: Text(
                   '$ready/${items.length} món đã xong${complete ? '' : ' · Chưa đủ dữ liệu'}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.grey700,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
                 ),
-                for (final item in items) ...[
-                  const Divider(
-                    height: 18,
-                    thickness: 1,
-                    color: AppColors.grey100,
-                  ),
-                  Text(
-                    '${item.quantity} ${item.unit} · ${item.itemName}',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.grey800,
-                    ),
-                  ),
-                  if (item.note?.trim().isNotEmpty == true)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'Ghi chú: ${item.note}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.warning,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      KitchenStatusBadge(status: item.itemStatus),
-                      if (item.itemStatus != OrderItemStatus.ready)
-                        OutlinedButton(
-                          key: ValueKey('kitchen-order-action-${item.key}'),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(64, 48),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: AppRadius.smAll,
-                            ),
-                          ),
-                          onPressed: busy ? null : actionFor(item),
-                          child: Text(
-                            item.itemStatus == OrderItemStatus.pending
-                                ? 'Bắt đầu nấu'
-                                : 'Đã xong',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 10),
-                const Divider(
-                  height: 18,
-                  thickness: 1,
-                  color: AppColors.grey100,
-                ),
-                const SizedBox(height: 4),
-                if (orderStatus == OrderStatus.served)
-                  const Text(
-                    'Đơn đã được phục vụ',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.grey600,
-                    ),
-                  )
-                else if ((allReady || orderStatus == OrderStatus.ready) &&
-                    (onServeOrder != null || busy))
-                  KitchenServeButton(
-                    key: ValueKey('serve-order-${items.first.orderId}'),
-                    busy: busy,
-                    onPressed: onServeOrder,
-                  )
-                else if (allReady || orderStatus == OrderStatus.ready)
-                  const Text(
-                    '✓ Chờ phục vụ',
-                    style: TextStyle(
-                      color: AppColors.success,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
-                  )
-                // A button that can't be pressed is noise; it appears once
-                // the whole order can be marked ready.
-                else if (onReadyOrder != null || busy)
-                  FilledButton.icon(
-                    key: ValueKey('ready-order-${items.first.orderId}'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadius.smAll,
-                      ),
-                      elevation: 0,
-                    ),
-                    onPressed: busy ? null : onReadyOrder,
-                    icon: const Icon(Icons.done_all, size: 18),
-                    label: Text(
-                      busy ? 'Đang xử lý…' : 'Ready cả đơn',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
+              ),
+            ],
+          ),
+          for (final item in items) ...[
+            Divider(height: AppSpacing.xl, color: colors.outlineVariant),
+            Text(
+              '${item.quantity} ${item.unit} · ${item.itemName}',
+              style:
+                  (large
+                          ? theme.textTheme.titleLarge
+                          : theme.textTheme.titleMedium)
+                      ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            if (item.note?.trim().isNotEmpty == true) ...[
+              const SizedBox(height: AppSpacing.xs),
+              _Note(item.note!),
+            ],
+            const SizedBox(height: AppSpacing.sm),
+            // Badge left, the dish's button right.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                KitchenStatusBadge(status: item.itemStatus),
+                if (item.itemStatus != OrderItemStatus.ready)
+                  _lineButton(context, item),
               ],
             ),
-          ),
+          ],
+          Divider(height: AppSpacing.xl, color: colors.outlineVariant),
+          if (orderStatus == OrderStatus.served)
+            Text(
+              'Đơn đã được phục vụ',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            )
+          else if ((allReady || orderStatus == OrderStatus.ready) &&
+              (onServeOrder != null || busy))
+            KitchenServeButton(
+              key: ValueKey('serve-order-${items.first.orderId}'),
+              busy: busy,
+              onPressed: onServeOrder,
+            )
+          else if (allReady || orderStatus == OrderStatus.ready)
+            Row(
+              children: [
+                Icon(Icons.check_circle_outline, color: success.foreground),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  'Chờ phục vụ',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: success.foreground,
+                  ),
+                ),
+              ],
+            )
+          // A button that can't be pressed is noise; it appears once
+          // the whole order can be marked ready.
+          else if (onReadyOrder != null || busy)
+            FilledButton.icon(
+              key: ValueKey('ready-order-${items.first.orderId}'),
+              style: FilledButton.styleFrom(
+                minimumSize: Size(double.infinity, _buttonHeight(context)),
+                textStyle: large
+                    ? theme.textTheme.titleMedium
+                    : theme.textTheme.titleSmall,
+              ),
+              onPressed: busy ? null : onReadyOrder,
+              icon: busy
+                  ? _spinner(colors.onSurfaceVariant)
+                  : const Icon(Icons.done_all),
+              label: Text(busy ? 'Đang gửi…' : 'Sẵn sàng cả đơn'),
+            ),
         ],
       ),
+    );
+  }
+
+  /// Outlined in the status colour, with its icon.
+  Widget _lineButton(BuildContext context, KitchenQueueItem item) {
+    final pending = item.itemStatus == OrderItemStatus.pending;
+    final color = KitchenStyle.color(item.itemStatus);
+    final onPressed = busy ? null : actionFor(item);
+    return OutlinedButton.icon(
+      key: ValueKey('kitchen-order-action-${item.key}'),
+      style: OutlinedButton.styleFrom(
+        minimumSize: Size(64, _buttonHeight(context)),
+        foregroundColor: color,
+        side: BorderSide(
+          color: onPressed == null
+              ? Theme.of(context).colorScheme.outlineVariant
+              : color,
+          width: 1.5,
+        ),
+      ),
+      onPressed: onPressed,
+      icon: Icon(pending ? Icons.local_fire_department_outlined : Icons.done),
+      label: Text(pending ? 'Bắt đầu nấu' : 'Đã xong'),
     );
   }
 }
@@ -548,22 +613,14 @@ class KitchenServeButton extends StatelessWidget {
   Widget build(BuildContext context) => FilledButton.icon(
     style: FilledButton.styleFrom(
       backgroundColor: AppColors.success,
-      minimumSize: Size(compact ? 64 : double.infinity, 48),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.smAll),
-      elevation: 0,
+      foregroundColor: Theme.of(context).colorScheme.onPrimary,
+      minimumSize: Size(compact ? 64 : double.infinity, _buttonHeight(context)),
     ),
     onPressed: busy ? null : onPressed,
     icon: busy
-        ? const SizedBox.square(
-            dimension: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : const Icon(Icons.room_service_outlined, size: 18),
-    label: Text(
-      busy ? 'Đang xử lý…' : 'Đã giao',
-      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-    ),
+        ? _spinner(Theme.of(context).colorScheme.onSurfaceVariant)
+        : const Icon(Icons.room_service_outlined),
+    label: Text(busy ? 'Đang gửi…' : 'Đã giao'),
   );
 }
 
@@ -592,49 +649,54 @@ class KitchenServingList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final success = context.tone(AppTone.success);
     final dishes = orders.fold(0, (sum, order) => sum + order.length);
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: AppRadius.mdAll,
-        border: Border.all(color: AppColors.successBorder),
-      ),
+    return Card(
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(color: success.border),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            key: const ValueKey('kitchen-serving-toggle'),
-            onTap: onToggle,
-            child: Container(
-              color: AppColors.successTint,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.check_circle_outline,
-                    color: AppColors.success,
-                    size: 20,
+          Material(
+            color: success.background,
+            child: InkWell(
+              key: const ValueKey('kitchen-serving-toggle'),
+              onTap: onToggle,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.md,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Chờ phục vụ · $dishes món, ${orders.length} đơn',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                        color: AppColors.success,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.check_circle_outline,
+                        color: success.foreground,
                       ),
-                    ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Chờ phục vụ · $dishes món, ${orders.length} đơn',
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(color: success.foreground),
+                        ),
+                      ),
+                      Icon(expanded ? Icons.expand_less : Icons.expand_more),
+                    ],
                   ),
-                  Icon(expanded ? Icons.expand_less : Icons.expand_more),
-                ],
+                ),
               ),
             ),
           ),
           if (expanded)
             for (var i = 0; i < orders.length; i++) ...[
-              if (i > 0) const Divider(height: 1, color: AppColors.grey100),
+              if (i > 0) const Divider(height: 1),
               _ServingRow(
                 key: ValueKey('kitchen-serving-${orders[i].first.orderId}'),
                 items: orders[i],
@@ -665,13 +727,20 @@ class _ServingRow extends StatelessWidget {
   final VoidCallback? onServe;
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final first = items.first;
     // The oldest dish decides how long the order has waited.
     final since = items
         .map((r) => r.queuedAt)
         .reduce((a, b) => a.isBefore(b) ? a : b);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -680,11 +749,7 @@ class _ServingRow extends StatelessWidget {
               children: [
                 Text(
                   first.seating.isEmpty ? first.orderCode : first.seating,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: AppColors.grey900,
-                  ),
+                  style: theme.textTheme.titleSmall,
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -692,9 +757,8 @@ class _ServingRow extends StatelessWidget {
                     for (final r in items)
                       '${r.quantity} ${r.unit} ${r.itemName}',
                   ].join(', '),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.grey700,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -703,12 +767,10 @@ class _ServingRow extends StatelessWidget {
                     final elapsed = clock().difference(since);
                     return Text(
                       'Chờ ${kitchenWaited(elapsed)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                      style: theme.textTheme.labelLarge?.copyWith(
                         color: elapsed >= KitchenStyle.warningAfter
-                            ? AppColors.dangerStrong
-                            : AppColors.grey700,
+                            ? context.tone(AppTone.danger).foreground
+                            : colors.onSurfaceVariant,
                       ),
                     );
                   },
@@ -717,7 +779,7 @@ class _ServingRow extends StatelessWidget {
             ),
           ),
           if (onServe != null || busy) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             KitchenServeButton(
               key: ValueKey('serve-row-${first.orderId}'),
               busy: busy,
@@ -731,6 +793,7 @@ class _ServingRow extends StatelessWidget {
   }
 }
 
+/// What the kitchen still has to cook, dish by dish; read-only.
 class KitchenSummaryBar extends StatelessWidget {
   const KitchenSummaryBar({
     super.key,
@@ -742,56 +805,60 @@ class KitchenSummaryBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final large = KitchenDensity.of(context);
     final summaries = summarizeKitchenDishes(items);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: AppRadius.mdAll,
-        border: Border.all(color: AppColors.grey200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Tổng hợp món cần nấu${complete ? '' : ' · Chưa đủ dữ liệu'}',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
-          if (summaries.isEmpty)
-            const Text(
-              'Không có món chờ nấu hoặc đang nấu.',
-              style: TextStyle(color: AppColors.grey500, fontSize: 13),
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Tổng hợp món cần nấu${complete ? '' : ' · Chưa đủ dữ liệu'}',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final summary in summaries)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: KitchenStyle.background,
-                    borderRadius: AppRadius.smAll,
-                    border: Border.all(color: AppColors.grey200),
-                  ),
-                  child: Text(
-                    '${summary.quantity} ${summary.unit} · ${summary.name}'
-                    '${summary.note?.isNotEmpty == true ? ' · ${summary.note}' : ''}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
+            const SizedBox(height: AppSpacing.sm),
+            if (summaries.isEmpty)
+              Text(
+                'Không có món chờ nấu hoặc đang nấu.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
                 ),
-            ],
-          ),
-        ],
+              ),
+            for (final summary in summaries)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                // Quantities keep their decimals and units are never merged.
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${summary.quantity} ${summary.unit}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: colors.primary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      TextSpan(
+                        text:
+                            ' · ${summary.name}'
+                            '${summary.note?.isNotEmpty == true ? ' · ${summary.note}' : ''}',
+                      ),
+                    ],
+                  ),
+                  style: large
+                      ? theme.textTheme.titleMedium
+                      : theme.textTheme.titleSmall,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

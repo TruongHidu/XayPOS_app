@@ -16,6 +16,11 @@ import 'package:pos_saas_app/features/order/presentation/screens/takeaway_orders
 import 'package:pos_saas_app/features/order/presentation/widgets/order_menu_picker.dart';
 import 'package:pos_saas_app/features/order/presentation/widgets/order_payment_dialog.dart';
 import 'package:pos_saas_app/features/order/presentation/widgets/takeaway_order_card.dart';
+import 'package:pos_saas_app/app/router/app_router.dart';
+import 'package:pos_saas_app/features/qr_order/data/dto/qr_request_dto.dart';
+import 'package:pos_saas_app/features/qr_order/domain/entities/qr_request.dart';
+import 'package:pos_saas_app/features/qr_order/presentation/widgets/qr_request_review_dialog.dart';
+import '../qr_order/qr_fakes.dart';
 import 'order_fakes.dart';
 import 'order_widget_test.dart' show pumpOrder;
 
@@ -26,6 +31,7 @@ const _permissions = {
   'ORDER_COMPLETE',
 };
 const _features = {...orderFeatures, 'PAYMENT_MANAGEMENT'};
+const _qrFeatures = {..._features, 'QR_MENU_VIEW', 'QR_STATIC_ORDER'};
 
 OrderDetail _order(
   String id, {
@@ -69,6 +75,8 @@ Future<void> _pump(
   double width = 1200,
   double scale = 1,
   Set<String> permissions = _permissions,
+  Set<String> features = _features,
+  FakeQrRequests? qr,
 }) async {
   tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1;
@@ -79,8 +87,9 @@ Future<void> _pump(
     child: const TakeawayOrdersScreen(),
     orders: orders,
     permissions: permissions,
-    features: _features,
+    features: features,
     scale: scale,
+    qrRequests: qr,
   );
 }
 
@@ -435,5 +444,138 @@ void main() {
     expect(visible(worker), isTrue);
     expect(visible(reader), isFalse);
     expect(visible(nobody), isFalse);
+  });
+  group('takeaway QR requests', () {
+    FakeQrRequests waiting() => FakeQrRequests()
+      ..rows = [
+        QrRequestDto.request(takeawayQrJson(id: 'qr-t')),
+        // A table request stays in the table inbox.
+        QrRequestDto.request(qrJson(id: 'qr-table')),
+      ]
+      ..reviewData = QrRequestDto.review(
+        takeawayReviewJson(request: takeawayQrJson(id: 'qr-t')),
+      );
+
+    testWidgets('no strip while no guest is waiting', (tester) async {
+      await _pump(tester, _board([]), features: _qrFeatures);
+      expect(find.byKey(const ValueKey('qr-takeaway-banner')), findsNothing);
+      expect(find.textContaining('yêu cầu QR'), findsNothing);
+    });
+
+    testWidgets('the strip opens the takeaway inbox and its review', (
+      tester,
+    ) async {
+      final qr = waiting();
+      await _pump(tester, _board([]), features: _qrFeatures, qr: qr);
+      expect(qr.types, everyElement(QrEntryType.restaurant));
+      expect(find.text('1 yêu cầu QR chờ duyệt'), findsOneWidget);
+      expect(find.text('Khách đang chờ nhà hàng xác nhận'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Xem'));
+      await tester.pumpAndSettle();
+      expect(find.text('Yêu cầu QR mang đi'), findsOneWidget);
+      expect(find.text('Anh Nam'), findsOneWidget);
+      expect(find.text('Mang đi · SĐT 0909000111'), findsOneWidget);
+      expect(find.byKey(const ValueKey('qr-request-qr-table')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('qr-request-qr-t')));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrRequestReviewDialog), findsOneWidget);
+      expect(find.text('QR mang đi · Anh Nam'), findsOneWidget);
+      expect(find.text('Tên nhận'), findsOneWidget);
+      expect(find.text('Tạo đơn mang đi mới và gửi bếp'), findsOneWidget);
+      expect(find.textContaining('phiên bàn'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('approving opens the new order from the confirmation', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final qr = waiting();
+      final container = await pumpOrder(
+        tester,
+        orders: _board([]),
+        permissions: _permissions,
+        features: _qrFeatures,
+        qrRequests: qr,
+        useRouter: true,
+      );
+      container.read(appRouterProvider).go('/app/takeaway');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Xem'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('qr-request-qr-t')));
+      await tester.pumpAndSettle();
+
+      // The review body is a lazy list: scroll the switch into existence.
+      final confirm = find.byType(SwitchListTile);
+      await tester.scrollUntilVisible(
+        confirm,
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(QrRequestReviewDialog),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Đã kiểm tra món, giá và tên khách nhận'),
+        findsOneWidget,
+      );
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      // FilledButton.icon builds a subclass, so match with `is`.
+      final approve = find.ancestor(
+        of: find.text('Duyệt yêu cầu'),
+        matching: find.byWidgetPredicate((w) => w is FilledButton),
+      );
+      await tester.ensureVisible(approve);
+      await tester.tap(approve);
+      await tester.pumpAndSettle();
+
+      expect(qr.approvals.single.$2.targetSessionId, isNull);
+      expect(find.byType(QrRequestReviewDialog), findsNothing);
+      expect(find.text('Đã duyệt và tạo đơn mang đi.'), findsOneWidget);
+      await tester.tap(find.text('Xem đơn'));
+      await tester.pumpAndSettle();
+      // The shortcut pushes the new order's detail over the board.
+      expect(find.text('Chi tiết đơn hàng'), findsOneWidget);
+    });
+
+    testWidgets('no strip for someone who cannot handle QR requests', (
+      tester,
+    ) async {
+      final qr = waiting();
+      await _pump(
+        tester,
+        _board([]),
+        features: _qrFeatures,
+        qr: qr,
+        permissions: _permissions.difference({'ORDER_UPDATE'}),
+      );
+      expect(find.byKey(const ValueKey('qr-takeaway-banner')), findsNothing);
+      expect(qr.pages, isEmpty);
+    });
+
+    for (final width in [320.0, 1200.0]) {
+      testWidgets('strip fits $width px at 200% text', (tester) async {
+        await _pump(
+          tester,
+          _board([_order('a', customer: 'Khách')]),
+          features: _qrFeatures,
+          qr: waiting(),
+          width: width,
+          scale: 2,
+        );
+        expect(find.text('1 yêu cầu QR chờ duyệt'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

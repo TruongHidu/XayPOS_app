@@ -46,6 +46,27 @@ void main() {
     );
   });
 
+  test('QR ordering switches need profile edit and the channel feature', () {
+    final manager = makeAppSession(
+      role: UserRole.manager,
+      permissions: {'RESTAURANT_PROFILE_VIEW', 'RESTAURANT_PROFILE_UPDATE'},
+      features: {'QR_TABLE_ORDER'},
+    );
+    final viewer = makeAppSession(
+      role: UserRole.cashier,
+      permissions: {'RESTAURANT_PROFILE_VIEW'},
+      features: {'QR_TABLE_ORDER', 'QR_STATIC_ORDER'},
+    );
+    expect(AccessPolicy.canManageQrOrdering(manager), isTrue);
+    expect(AccessPolicy.canManageQrOrdering(viewer), isFalse);
+    expect(AccessPolicy.canManageQrOrdering(null), isFalse);
+
+    expect(AccessPolicy.hasQrOrderingFeature(manager, takeaway: false), isTrue);
+    expect(AccessPolicy.hasQrOrderingFeature(manager, takeaway: true), isFalse);
+    expect(AccessPolicy.hasQrOrderingFeature(viewer, takeaway: true), isTrue);
+    expect(AccessPolicy.hasQrOrderingFeature(null, takeaway: false), isFalse);
+  });
+
   test('inventory mode needs a feature only when switching it on', () {
     bool can(
       Set<String> features, {

@@ -9,6 +9,10 @@ abstract final class QrRequestDto {
       OrderDto.string(j, key);
   static String? _nullable(Map<String, dynamic> j, String key) =>
       OrderDto.nullableString(j, key);
+
+  /// For fields newer servers add; an older one may leave them out.
+  static String? _optional(Map<String, dynamic> j, String key) =>
+      j.containsKey(key) ? _nullable(j, key) : null;
   static int _int(Map<String, dynamic> j, String key) =>
       OrderDto.integer(j, key);
   static bool _bool(Map<String, dynamic> j, String key) {
@@ -21,20 +25,50 @@ abstract final class QrRequestDto {
     return List.unmodifiable(value.map(parse));
   }
 
-  static QrRequestLine _line(Object? value, {bool quote = false}) {
-    final j = _map(value);
+  static OrderQuantity _quantity(Map<String, dynamic> j) {
     final quantity = j['quantity'];
     if (quantity is! num) throw const FormatException('Invalid quantity');
+    return OrderQuantity.fromNumber(quantity);
+  }
+
+  static QrRequestLine _line(Object? value) {
+    final j = _map(value);
     return QrRequestLine(
-      id: quote ? _str(j, 'itemId') : _str(j, 'id'),
+      id: _str(j, 'id'),
       itemId: _str(j, 'itemId'),
       name: _str(j, 'itemName'),
       unit: _str(j, 'unit'),
-      quantity: OrderQuantity.fromNumber(quantity),
+      quantity: _quantity(j),
       unitPrice: OrderDto.money(j, 'unitPrice'),
       total: OrderDto.money(j, 'lineTotal'),
       note: _nullable(j, 'note'),
-      approvedOrderItemId: quote ? null : _nullable(j, 'approvedOrderItemId'),
+      approvedOrderItemId: _nullable(j, 'approvedOrderItemId'),
+      // Only set on lines left out of a partial approval.
+      rejectedAt: j['rejectedAt'] == null
+          ? null
+          : OrderDto.date(j, 'rejectedAt'),
+      rejectionReason: _optional(j, 'rejectionReason'),
+    );
+  }
+
+  /// A line priced now. One no longer for sale carries no price.
+  static QrQuoteLine _quoteLine(Object? value) {
+    final j = _map(value);
+    final available = _bool(j, 'available');
+    if (!available && (j['unitPrice'] != null || j['lineTotal'] != null)) {
+      throw const FormatException('Priced unavailable QR line');
+    }
+    return QrQuoteLine(
+      requestItemId: _str(j, 'requestItemId'),
+      itemId: _str(j, 'itemId'),
+      name: _str(j, 'itemName'),
+      unit: _str(j, 'unit'),
+      quantity: _quantity(j),
+      available: available,
+      unitPrice: available ? OrderDto.money(j, 'unitPrice') : null,
+      total: available ? OrderDto.money(j, 'lineTotal') : null,
+      note: _nullable(j, 'note'),
+      unavailableReason: available ? null : _optional(j, 'unavailableReason'),
     );
   }
 
@@ -60,7 +94,8 @@ abstract final class QrRequestDto {
     }
     final items = _list(j['items'], _line);
     if (items.isEmpty ||
-        items.map((r) => r.id).toSet().length != items.length) {
+        items.map((r) => r.id).toSet().length != items.length ||
+        items.any((r) => r.excluded && r.approvedOrderItemId != null)) {
       throw const FormatException('Invalid QR items');
     }
     final row = QrRequest(
@@ -94,7 +129,14 @@ abstract final class QrRequestDto {
                 row.approvedAmount == null ||
                 (row.entryType == QrEntryType.table &&
                     row.approvedSessionId == null) ||
-                row.items.any((line) => line.approvedOrderItemId == null))) ||
+                // A partial approval leaves some lines out with a reason;
+                // every other line became an order item.
+                row.items.any(
+                  (line) => !line.excluded && line.approvedOrderItemId == null,
+                ) ||
+                row.items.every((line) => line.excluded))) ||
+        (row.status != QrRequestStatus.approved &&
+            row.items.any((line) => line.excluded)) ||
         (row.entryType == QrEntryType.restaurant &&
             (row.observedSessionId != null || row.approvedSessionId != null))) {
       throw const FormatException('Invalid QR request linkage');
@@ -121,7 +163,7 @@ abstract final class QrRequestDto {
         : QrQuote(
             _str(q, 'currencyCode'),
             OrderDto.money(q, 'amount'),
-            _list(q['lines'], (v) => _line(v, quote: true)),
+            _list(q['lines'], _quoteLine),
           );
     final c = j['reviewContext'] == null ? null : _map(j['reviewContext']);
     final o = c?['currentOrder'] == null ? null : _map(c!['currentOrder']);
@@ -165,17 +207,25 @@ abstract final class QrRequestDto {
             row.expired ||
             quote!.currency != row.currency ||
             quote.lines.length != row.items.length ||
+            !quote.lines.any((line) => line.available) ||
             (row.observedSessionId != null &&
                 row.observedSessionId != context?.sessionId) ||
             (context?.order != null && context?.sessionId == null))) {
       throw const FormatException('Invalid reviewed QR context');
     }
     if (allowed) {
-      for (var i = 0; i < row.items.length; i++) {
-        final submitted = row.items[i], current = quote!.lines[i];
-        if (submitted.itemId != current.itemId ||
-            submitted.quantity != current.quantity ||
-            submitted.note != current.note) {
+      // Lines are matched by request item, never by position.
+      final submitted = {for (final line in row.items) line.id: line};
+      final quoted = quote!.lines.map((line) => line.requestItemId).toSet();
+      if (quoted.length != submitted.length) {
+        throw const FormatException('Invalid quoted QR line');
+      }
+      for (final current in quote.lines) {
+        final before = submitted[current.requestItemId];
+        if (before == null ||
+            before.itemId != current.itemId ||
+            before.quantity != current.quantity ||
+            before.note != current.note) {
           throw const FormatException('Invalid quoted QR line');
         }
       }

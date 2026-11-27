@@ -96,7 +96,7 @@ void main() {
       expect(find.text('Đơn hoàn tất'), findsWidgets);
       expect(find.text('Giá trị TB / đơn hoàn tất'), findsOneWidget);
       expect(find.text('Cấu thành doanh số đơn hoàn tất'), findsOneWidget);
-      expect(find.text('Tiền hàng (Subtotal)'), findsOneWidget);
+      expect(find.text('Tiền hàng'), findsOneWidget);
     });
   });
 
@@ -115,7 +115,7 @@ void main() {
 
       // Tab 1: Overview
       expect(find.text('Xu hướng doanh thu (VND)'), findsOneWidget);
-      expect(find.text('Phương thức thanh toán'), findsOneWidget);
+      expect(find.text('Tiền đã thu theo phương thức'), findsOneWidget);
 
       // Switch to Tab 2: Top Items
       await tester.tap(find.text('Món bán chạy'));
@@ -133,6 +133,41 @@ void main() {
       expect(find.text('ORD-20261015-001'), findsOneWidget);
       expect(find.text('ORD-20261015-002'), findsOneWidget);
     });
+  });
+
+  testWidgets('phones open the filters from the summary bar, as a sheet', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      buildTestApp(child: const Scaffold(body: ReportsScreen())),
+    );
+    await tester.pumpAndSettle();
+    // Three equal tabs: every label shows, nothing scrolls sideways.
+    expect(tester.widget<TabBar>(find.byType(TabBar)).isScrollable, isFalse);
+    // Four figures two by two.
+    final cards = find.byType(ReportKpiCard);
+    expect(cards, findsNWidgets(4));
+    expect(
+      tester.getTopLeft(cards.at(0)).dy,
+      tester.getTopLeft(cards.at(1)).dy,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('report-filter-summary')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Bộ lọc báo cáo'), findsOneWidget);
+    await tester.tap(find.text('Hôm qua'));
+    await tester.pump();
+    await tester.tap(find.text('Áp dụng'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(fakeRepo.summaryCalls, 2);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('app bar filter overlay applies filters to opened tabs', (

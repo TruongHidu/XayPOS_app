@@ -5,16 +5,17 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
+import '../../../../core/ui/widgets/section_header.dart';
+import '../../../../core/ui/widgets/stat_tile.dart';
 import '../../../qr_order/presentation/widgets/qr_inbox_visibility.dart';
 import '../../../reports/presentation/controllers/daily_report_controller.dart';
 import '../../../reports/presentation/widgets/report_kpi_card.dart';
-import '../../../reports/presentation/widgets/report_kpi_grid.dart';
-import '../../../../core/ui/widgets/section_header.dart';
-import '../../../../app/theme/app_tokens.dart';
 
 /// The owner's first look at the day: what came in so far and what needs
 /// attention right now. Each figure opens the screen that deals with it, and
@@ -27,6 +28,8 @@ class OverviewScreen extends ConsumerStatefulWidget {
 }
 
 class _OverviewScreenState extends ConsumerState<OverviewScreen> {
+  bool _refreshing = false;
+
   @override
   void initState() {
     super.initState();
@@ -50,13 +53,19 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
   }
 
   Future<void> _refresh() async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
     final session = ref.read(authControllerProvider).state.session;
-    await Future.wait([
-      ref.read(dailyReportControllerProvider).refresh(),
-      if (AccessPolicy.canOrderWorkspace(session))
-        ref.read(orderServiceContextProvider).refresh(),
-      _refreshCounts(force: true),
-    ]);
+    try {
+      await Future.wait([
+        ref.read(dailyReportControllerProvider).refresh(),
+        if (AccessPolicy.canOrderWorkspace(session))
+          ref.read(orderServiceContextProvider).refresh(),
+        _refreshCounts(force: true),
+      ]);
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
   }
 
   @override
@@ -64,97 +73,219 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     final session = ref.watch(currentSessionProvider);
     final report = ref.watch(dailyReportControllerProvider);
     final qrAllowed = AccessPolicy.canHandleQrRequests(session);
+    final lowStockAllowed = AccessPolicy.canViewInventoryAlerts(session);
 
-    final tiles = <Widget>[
-      if (AccessPolicy.canOrderWorkspace(session)) const _TablesTile(),
-      if (AccessPolicy.canTakeawayOrders(session)) const _TakeawayTile(),
-      if (qrAllowed) const _QrTile(),
-      if (AccessPolicy.canViewInventoryAlerts(session)) const _LowStockTile(),
+    // What needs doing now goes first: QR requests waiting, stock running out.
+    final qrWaiting =
+        qrAllowed &&
+        ref.watch(qrInboxProvider.select((inbox) => inbox.pending.isNotEmpty));
+    final lowStock =
+        lowStockAllowed &&
+        (ref.watch(inventoryLowStockCountProvider.select((c) => c.count)) ??
+                0) >
+            0;
+    final rows = <(bool, Widget)>[
+      if (AccessPolicy.canOrderWorkspace(session)) (false, const _TablesRow()),
+      if (AccessPolicy.canTakeawayOrders(session))
+        (false, const _TakeawayRow()),
+      if (qrAllowed) (qrWaiting, const _QrRow()),
+      if (lowStockAllowed) (lowStock, const _LowStockRow()),
+    ];
+    final ordered = [
+      for (final (urgent, row) in rows)
+        if (urgent) row,
+      for (final (urgent, row) in rows)
+        if (!urgent) row,
     ];
 
-    final body = RefreshIndicator(
-      onRefresh: _refresh,
-      // Every tile keeps its live data while the page is open; a lazy list
-      // would drop tiles scrolled out of view and reload them on return.
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        child: Column(
+    final body = LayoutBuilder(
+      builder: (context, box) {
+        final width = box.maxWidth;
+        // Landscape tablets: the day's figures left, what is going on right.
+        final split = width >= AppBreakpoints.expanded && ordered.isNotEmpty;
+        final gutter = AppSpacing.pageGutter(width);
+        final today = _Today(
+          restaurant: session?.authenticatedUser.restaurantName,
+          updatedAt: report.data?.meta.generatedAt,
+          // The first load shows the skeleton; the spinner is for a refresh.
+          refreshing: _refreshing,
+          onRefresh: _refresh,
+        );
+        final revenue = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Header(restaurant: session?.authenticatedUser.restaurantName),
-            const SizedBox(height: 16),
-            _SectionTitle(
-              title: 'Doanh thu hôm nay',
-              action: TextButton(
+            SectionHeader(
+              'Doanh thu hôm nay',
+              trailing: TextButton(
                 onPressed: () => context.go(AppRoutes.dailyRevenue),
                 child: const Text('Xem chi tiết'),
               ),
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
             ),
-            _Revenue(report: report),
-            if (tiles.isNotEmpty) ...[
-              const SizedBox(height: 24),
-              const _SectionTitle(title: 'Đang diễn ra'),
-              ResponsiveColumns(
-                minColumnWidth: 220,
-                maxColumns: 4,
-                spacing: 12,
-                children: tiles,
-              ),
-            ],
+            _Revenue(
+              report: report,
+              layout: split
+                  ? _RevenueLayout.grid
+                  : width >= AppBreakpoints.medium
+                  ? _RevenueLayout.row
+                  : _RevenueLayout.phone,
+            ),
           ],
-        ),
-      ),
+        );
+        final live = ordered.isEmpty
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SectionHeader(
+                    'Đang diễn ra',
+                    padding: EdgeInsets.only(bottom: AppSpacing.sm),
+                  ),
+                  _LiveGroup(rows: ordered),
+                ],
+              );
+
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          // Every row keeps its live data while the page is open; a lazy list
+          // would drop rows scrolled out of view and reload them on return.
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              gutter,
+              AppSpacing.md,
+              gutter,
+              AppSpacing.xxxl,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                today,
+                const SizedBox(height: AppSpacing.sm),
+                if (split)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: revenue),
+                      const SizedBox(width: AppSpacing.xxl),
+                      SizedBox(width: 420, child: live),
+                    ],
+                  )
+                else ...[
+                  revenue,
+                  if (live != null) ...[
+                    const SizedBox(height: AppSpacing.xl),
+                    live,
+                  ],
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
     // The QR queue polls only while someone who can act on it is looking.
     return qrAllowed ? QrInboxVisibility(child: body) : body;
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.restaurant});
+/// "Hôm nay, 19/11/2026 · Cập nhật 11:50", the restaurant, and refresh.
+class _Today extends StatelessWidget {
+  const _Today({
+    required this.restaurant,
+    required this.updatedAt,
+    required this.refreshing,
+    required this.onRefresh,
+  });
   final String? restaurant;
+
+  /// When the server built today's figures; null until they load.
+  final DateTime? updatedAt;
+  final bool refreshing;
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final at = updatedAt?.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return Row(
       children: [
-        Text(
-          'Hôm nay, ${formatLocalDate(DateTime.now())}',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'Hôm nay, ',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    TextSpan(text: formatLocalDate(DateTime.now())),
+                    if (at != null)
+                      TextSpan(
+                        text: ' · Cập nhật ${two(at.hour)}:${two(at.minute)}',
+                      ),
+                  ],
+                ),
+                style: muted,
+              ),
+              if (restaurant != null && restaurant!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.storefront_outlined,
+                        size: 16,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Flexible(child: Text(restaurant!, style: muted)),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
-        if (restaurant != null && restaurant!.isNotEmpty)
-          Text(
-            restaurant!,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: AppColors.grey600,
-            ),
-          ),
+        IconButton(
+          tooltip: 'Làm mới',
+          onPressed: refreshing ? null : onRefresh,
+          icon: refreshing
+              ? const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.refresh),
+        ),
       ],
     );
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, this.action});
-  final String title;
-  final Widget? action;
+enum _RevenueLayout {
+  /// "Tiền đã thu" large, the other three in one row below.
+  phone,
 
-  @override
-  Widget build(BuildContext context) => SectionHeader(
-    title,
-    trailing: action,
-    padding: const EdgeInsets.only(bottom: 8),
-  );
+  /// Four tiles in a row (portrait tablets).
+  row,
+
+  /// Two by two, beside the live column (landscape tablets).
+  grid,
 }
 
 class _Revenue extends StatelessWidget {
-  const _Revenue({required this.report});
+  const _Revenue({required this.report, required this.layout});
   final DailyReportController report;
+  final _RevenueLayout layout;
 
   @override
   Widget build(BuildContext context) {
@@ -163,86 +294,158 @@ class _Revenue extends StatelessWidget {
       if (report.failure != null && !report.isLoading) {
         return _Problem(
           message: report.failure!.message,
+          busy: report.isLoading,
           onRetry: report.refresh,
         );
       }
       return const ListSkeleton(count: 4, height: 96, minColumnWidth: 220);
     }
     final data = envelope.data;
-    return ReportKpiGrid(
-      children: [
-        ReportKpiCard.money(
-          title: 'Tiền đã thu',
-          money: data.collections.collectedAmount,
-          icon: Icons.account_balance_wallet_outlined,
-          color: AppColors.info,
-          secondaryText:
-              '${data.collections.successfulPaymentCount} giao dịch thành công',
-        ),
-        ReportKpiCard.count(
-          title: 'Đơn hoàn tất',
-          count: data.orders.completedOrderCount,
-          icon: Icons.check_circle_outline,
-          color: AppColors.success,
-          unit: 'đơn',
-          secondaryText: 'Đã tạo ${data.orders.createdOrderCount} đơn',
-        ),
-        ReportKpiCard.money(
-          title: 'Giá trị TB / đơn',
-          money: data.orders.averageCompletedOrderValue,
-          icon: Icons.trending_up,
-          color: AppColors.primary,
-        ),
-        ReportKpiCard.count(
-          title: 'Đơn đã hủy',
-          count: data.orders.cancelledOrderCount,
-          icon: Icons.cancel_outlined,
-          color: data.orders.cancelledOrderCount > 0
-              ? AppColors.danger
-              : AppColors.grey500,
-          unit: 'đơn',
-        ),
-      ],
+    final phone = layout == _RevenueLayout.phone;
+    final small = phone ? StatTileSize.compact : StatTileSize.regular;
+    final collected = ReportKpiCard.money(
+      title: 'Tiền đã thu',
+      money: data.collections.collectedAmount,
+      icon: Icons.account_balance_wallet_outlined,
+      color: AppColors.info,
+      secondaryText:
+          '${data.collections.successfulPaymentCount} giao dịch thành công',
+      size: phone ? StatTileSize.large : StatTileSize.regular,
     );
+    final others = [
+      ReportKpiCard.count(
+        title: 'Đơn hoàn tất',
+        count: data.orders.completedOrderCount,
+        icon: Icons.check_circle_outline,
+        color: AppColors.success,
+        unit: 'đơn',
+        secondaryText: 'Đã tạo ${data.orders.createdOrderCount} đơn',
+        size: small,
+      ),
+      ReportKpiCard.money(
+        title: 'Giá trị TB / đơn',
+        money: data.orders.averageCompletedOrderValue,
+        icon: Icons.trending_up,
+        color: AppColors.primary,
+        size: small,
+      ),
+      ReportKpiCard.count(
+        title: 'Đơn đã hủy',
+        count: data.orders.cancelledOrderCount,
+        icon: Icons.cancel_outlined,
+        color: data.orders.cancelledOrderCount > 0
+            ? AppColors.danger
+            : Theme.of(context).colorScheme.onSurfaceVariant,
+        unit: 'đơn',
+        size: small,
+      ),
+    ];
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return switch (layout) {
+      // Large text drops the small tiles to two, then one, per row.
+      _RevenueLayout.phone => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          collected,
+          ResponsiveColumns(
+            minColumnWidth: 96 * scale.clamp(1.0, 3.0),
+            maxColumns: 3,
+            spacing: 0,
+            children: others,
+          ),
+        ],
+      ),
+      _RevenueLayout.row => ResponsiveColumns(
+        minColumnWidth: 150 * scale.clamp(1.0, 3.0),
+        maxColumns: 4,
+        spacing: 0,
+        children: [collected, ...others],
+      ),
+      _RevenueLayout.grid => ResponsiveColumns(
+        minColumnWidth: 220 * scale.clamp(1.0, 3.0),
+        maxColumns: 2,
+        spacing: 0,
+        children: [collected, ...others],
+      ),
+    };
   }
 }
 
 class _Problem extends StatelessWidget {
-  const _Problem({required this.message, required this.onRetry});
+  const _Problem({
+    required this.message,
+    required this.busy,
+    required this.onRetry,
+  });
   final String message;
+  final bool busy;
   final Future<void> Function() onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+    final danger = context.tone(AppTone.danger);
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.errorContainer,
+        color: danger.background,
         borderRadius: AppRadius.mdAll,
+        border: Border.all(color: danger.border),
       ),
-      child: Row(
-        children: [
-          Icon(Icons.error_outline, color: colors.onErrorContainer),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Chưa tải được doanh thu. $message',
-              style: TextStyle(color: colors.onErrorContainer),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.error_outline, color: danger.foreground),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                'Chưa tải được doanh thu. $message',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: danger.foreground),
+              ),
             ),
-          ),
-          TextButton(onPressed: onRetry, child: const Text('Thử lại')),
-        ],
+            TextButton(
+              onPressed: busy ? null : onRetry,
+              child: const Text('Thử lại'),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
+/// The live figures as one list: a glance reads all of them.
+class _LiveGroup extends StatelessWidget {
+  const _LiveGroup({required this.rows});
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, row) in rows.indexed) ...[
+          if (i > 0) const Divider(height: 1),
+          row,
+        ],
+      ],
+    ),
+  );
+}
+
 /// A live figure that opens the screen where it is dealt with. [alert]
-/// colours it when the figure asks for action.
-class _LiveTile extends StatelessWidget {
-  const _LiveTile({
-    required this.tileKey,
+/// tints the row when the figure asks for action.
+class _LiveRow extends StatelessWidget {
+  const _LiveRow({
+    required this.rowKey,
     required this.icon,
     required this.label,
     required this.value,
@@ -250,7 +453,7 @@ class _LiveTile extends StatelessWidget {
     required this.route,
     this.alert,
   });
-  final String tileKey;
+  final String rowKey;
   final IconData icon;
   final String label;
 
@@ -258,73 +461,76 @@ class _LiveTile extends StatelessWidget {
   final String? value;
   final String hint;
   final String route;
-  final Color? alert;
+  final AppTone? alert;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent = alert ?? theme.colorScheme.primary;
+    final colors = theme.colorScheme;
+    final large = MediaQuery.sizeOf(context).width >= AppBreakpoints.expanded;
+    final tone = context.tone(alert ?? AppTone.primary);
+    final accent = alert == null ? null : tone.foreground;
     return Semantics(
       button: true,
       label: '$label: ${value ?? 'đang tải'}. $hint',
       excludeSemantics: true,
       child: Material(
-        key: ValueKey('overview-$tileKey'),
-        color: alert == null
-            ? theme.colorScheme.surface
-            : alert!.withValues(alpha: 0.06),
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.mdAll,
-          side: BorderSide(
-            color: alert == null ? theme.colorScheme.outlineVariant : alert!,
-            width: alert == null ? 1 : 1.5,
-          ),
-        ),
+        key: ValueKey('overview-$rowKey'),
+        color: alert == null ? colors.surface : tone.background,
         child: InkWell(
-          borderRadius: AppRadius.mdAll,
           onTap: () => context.go(route),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: large ? 80 : 72),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: alert == null
+                        ? tone.background
+                        : colors.surface,
+                    child: Icon(icon, color: tone.foreground),
                   ),
-                  child: Icon(icon, color: accent),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: accent,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        value ?? '—',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: alert ?? theme.colorScheme.onSurface,
+                        const SizedBox(height: 2),
+                        Text(
+                          hint,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      Text(
-                        hint,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.grey600,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                Icon(Icons.chevron_right, color: theme.colorScheme.outline),
-              ],
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    value ?? '—',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: accent ?? colors.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+                ],
+              ),
             ),
           ),
         ),
@@ -333,8 +539,8 @@ class _LiveTile extends StatelessWidget {
   }
 }
 
-class _TablesTile extends ConsumerWidget {
-  const _TablesTile();
+class _TablesRow extends ConsumerWidget {
+  const _TablesRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -342,8 +548,8 @@ class _TablesTile extends ConsumerWidget {
     final occupancy = tables.occupancy;
     final known =
         tables.tableAccess && !(tables.loading && occupancy.total == 0);
-    return _LiveTile(
-      tileKey: 'tables',
+    return _LiveRow(
+      rowKey: 'tables',
       icon: Icons.table_restaurant_outlined,
       label: 'Bàn đang phục vụ',
       value: !tables.tableAccess
@@ -357,14 +563,14 @@ class _TablesTile extends ConsumerWidget {
   }
 }
 
-class _TakeawayTile extends ConsumerWidget {
-  const _TakeawayTile();
+class _TakeawayRow extends ConsumerWidget {
+  const _TakeawayRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(takeawayCountProvider);
-    return _LiveTile(
-      tileKey: 'takeaway',
+    return _LiveRow(
+      rowKey: 'takeaway',
       icon: Icons.shopping_bag_outlined,
       label: 'Đơn mang đi đang chờ',
       value: count?.toString(),
@@ -374,41 +580,41 @@ class _TakeawayTile extends ConsumerWidget {
   }
 }
 
-class _QrTile extends ConsumerWidget {
-  const _QrTile();
+class _QrRow extends ConsumerWidget {
+  const _QrRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final inbox = ref.watch(qrInboxProvider);
     final pending = inbox.pending.length;
-    return _LiveTile(
-      tileKey: 'qr',
+    return _LiveRow(
+      rowKey: 'qr',
       icon: Icons.qr_code_2,
       label: 'Yêu cầu QR chờ duyệt',
       value: inbox.failure != null && pending == 0 ? '—' : '$pending',
       hint: inbox.failure != null ? 'Chưa đồng bộ được' : 'Duyệt tại Gọi món',
       route: AppRoutes.orderCreate,
-      alert: pending > 0 ? AppColors.warning : null,
+      alert: pending > 0 ? AppTone.warning : null,
     );
   }
 }
 
-class _LowStockTile extends ConsumerWidget {
-  const _LowStockTile();
+class _LowStockRow extends ConsumerWidget {
+  const _LowStockRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(
       inventoryLowStockCountProvider.select((counter) => counter.count),
     );
-    return _LiveTile(
-      tileKey: 'low-stock',
+    return _LiveRow(
+      rowKey: 'low-stock',
       icon: Icons.inventory_2_outlined,
       label: 'Nguyên liệu sắp hết',
       value: count?.toString(),
       hint: 'Mở danh sách tồn kho thấp',
       route: AppRoutes.inventoryLowStock,
-      alert: (count ?? 0) > 0 ? AppColors.danger : null,
+      alert: (count ?? 0) > 0 ? AppTone.danger : null,
     );
   }
 }

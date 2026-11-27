@@ -22,47 +22,64 @@ class CashbookSummaryCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final net = summary.netCashFlowAmount;
-    return ResponsiveColumns(
-      minColumnWidth: 260,
-      children: [
-        _KpiCard(
-          key: const ValueKey('cashbook-kpi-income'),
-          icon: Icons.south_west,
-          color: CashbookColors.income(colors),
-          label: 'Tổng thu',
-          value: cashbookMoney(summary.totalIncomeAmount, currency),
-          caption: '${summary.incomeEntryCount} giao dịch thu',
-          rows: [
-            ('Thu bán hàng', cashbookMoney(summary.saleIncomeAmount, currency)),
+    final cards = [
+      _KpiCard(
+        key: const ValueKey('cashbook-kpi-income'),
+        icon: Icons.south_west,
+        color: CashbookColors.income(colors),
+        label: 'Tổng thu',
+        value: cashbookMoney(summary.totalIncomeAmount, currency),
+        caption: '${summary.incomeEntryCount} giao dịch thu',
+        rows: [
+          ('Thu bán hàng', cashbookMoney(summary.saleIncomeAmount, currency)),
+        ],
+      ),
+      _KpiCard(
+        key: const ValueKey('cashbook-kpi-expense'),
+        icon: Icons.north_east,
+        color: CashbookColors.expense(colors),
+        label: 'Tổng chi',
+        value: cashbookMoney(summary.totalExpenseAmount, currency),
+        caption: '${summary.expenseEntryCount} phiếu chi hiệu lực',
+        rows: [
+          (
+            'Chi nhập hàng (có phiếu nhập)',
+            cashbookMoney(summary.receiptLinkedExpenseAmount, currency),
+          ),
+          ('Chi khác', cashbookMoney(summary.otherExpenseAmount, currency)),
+        ],
+      ),
+      _KpiCard(
+        key: const ValueKey('cashbook-kpi-net'),
+        icon: Icons.swap_vert,
+        color: net.isNegative ? colors.error : colors.primary,
+        label: 'Chênh lệch thu chi',
+        value: _signed(net, currency),
+        caption: 'Tổng thu trừ tổng chi trong kỳ',
+        tooltip:
+            'Chỉ là dòng tiền vào trừ dòng tiền ra đã ghi sổ. Không phải lợi nhuận hay số dư quỹ.',
+      ),
+    ];
+    // Phones read it like a ledger: income, expense, then their difference
+    // under a rule, in one card.
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return CashbookCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, card) in cards.indexed) ...[
+              if (i > 0)
+                Divider(
+                  height: AppSpacing.xxl,
+                  thickness: i == cards.length - 1 ? 1.5 : 1,
+                ),
+              card.copyWith(bare: true),
+            ],
           ],
         ),
-        _KpiCard(
-          key: const ValueKey('cashbook-kpi-expense'),
-          icon: Icons.north_east,
-          color: CashbookColors.expense(colors),
-          label: 'Tổng chi',
-          value: cashbookMoney(summary.totalExpenseAmount, currency),
-          caption: '${summary.expenseEntryCount} phiếu chi hiệu lực',
-          rows: [
-            (
-              'Chi nhập hàng (có phiếu nhập)',
-              cashbookMoney(summary.receiptLinkedExpenseAmount, currency),
-            ),
-            ('Chi khác', cashbookMoney(summary.otherExpenseAmount, currency)),
-          ],
-        ),
-        _KpiCard(
-          key: const ValueKey('cashbook-kpi-net'),
-          icon: Icons.swap_vert,
-          color: net.isNegative ? colors.error : colors.primary,
-          label: 'Chênh lệch thu chi',
-          value: _signed(net, currency),
-          caption: 'Tổng thu trừ tổng chi trong kỳ',
-          tooltip:
-              'Chỉ là dòng tiền vào trừ dòng tiền ra đã ghi sổ. Không phải lợi nhuận hay số dư quỹ.',
-        ),
-      ],
-    );
+      );
+    }
+    return ResponsiveColumns(minColumnWidth: 260, children: cards);
   }
 
   static String _signed(ReportMoney value, String currency) => value.isPositive
@@ -80,7 +97,24 @@ class _KpiCard extends StatelessWidget {
     required this.caption,
     this.rows = const [],
     this.tooltip,
+    this.bare = false,
   });
+
+  /// A section inside the phone's single card: no frame of its own, the
+  /// amount beside the label.
+  final bool bare;
+
+  _KpiCard copyWith({required bool bare}) => _KpiCard(
+    key: key,
+    icon: icon,
+    color: color,
+    label: label,
+    value: value,
+    caption: caption,
+    rows: rows,
+    tooltip: tooltip,
+    bare: bare,
+  );
 
   final IconData icon;
   final Color color;
@@ -92,6 +126,7 @@ class _KpiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
+    if (bare) return _bare(context);
     return CashbookCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -166,6 +201,99 @@ class _KpiCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _bare(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: AppRadius.buttonAll,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                child: Icon(icon, color: color, size: 20),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(label, style: theme.textTheme.titleSmall),
+                      ),
+                      if (tooltip != null) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        Tooltip(
+                          message: tooltip!,
+                          triggerMode: TooltipTriggerMode.tap,
+                          child: Icon(
+                            Icons.info_outline,
+                            size: 18,
+                            color: muted,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  Text(
+                    caption,
+                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  value,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        for (final (name, amount) in rows)
+          Padding(
+            padding: const EdgeInsets.only(left: 44, top: AppSpacing.xs),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    name,
+                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  amount,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

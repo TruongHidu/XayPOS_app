@@ -133,6 +133,7 @@ class _TableAreaFormState extends ConsumerState<TableAreaForm> {
     title: _baseline == null ? 'Thêm khu vực' : 'Sửa khu vực',
     busy: _busy,
     onSubmit: tableNeedsReload(_failure) ? null : _save,
+    submitLabel: _baseline == null ? 'Thêm khu vực' : 'Lưu thay đổi',
     children: [
       TableFailurePanel(failure: _failure, onReload: _reload),
       Form(

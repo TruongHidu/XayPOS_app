@@ -3,9 +3,11 @@ import '../../../../core/result/result.dart';
 import '../entities/qr_request.dart';
 import '../repositories/qr_request_repository.dart';
 
-class GetPendingTableQrRequests {
-  const GetPendingTableQrRequests(this.repository);
+/// Every pending request of one entry type: table QR or the takeaway menu.
+class GetPendingQrRequests {
+  const GetPendingQrRequests(this.repository, this.entryType);
   final QrRequestRepository repository;
+  final QrEntryType entryType;
   Future<Result<List<QrRequest>>> call({
     required bool Function() isCurrent,
   }) async {
@@ -13,7 +15,7 @@ class GetPendingTableQrRequests {
     var pages = 1;
     for (var page = 0; page < pages; page++) {
       if (!isCurrent()) return const Error(_stale);
-      final result = await repository.pendingTableRequests(page);
+      final result = await repository.pendingRequests(entryType, page);
       if (!isCurrent()) return const Error(_stale);
       switch (result) {
         case Error(failure: final failure):
@@ -32,7 +34,7 @@ class GetPendingTableQrRequests {
           }
           if (page == 0) pages = data.totalPages;
           for (final row in data.rows) {
-            if (row.entryType != QrEntryType.table) continue;
+            if (row.entryType != entryType) continue;
             if (!rows.containsKey(row.id) ||
                 rows[row.id]!.version < row.version) {
               rows[row.id] = row;

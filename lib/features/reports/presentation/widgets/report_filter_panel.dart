@@ -58,17 +58,38 @@ class ReportFilterAction extends ConsumerWidget {
     );
   }
 
-  Future<void> _openOverlay(BuildContext context, WidgetRef ref) async {
-    final applied = await showAnchoredPanel<bool>(
-      anchorContext: context,
-      barrierLabel: 'Đóng bộ lọc',
-      child: const ReportFilterPanel(),
-    );
+  Future<void> _openOverlay(BuildContext context, WidgetRef ref) =>
+      openReportFilters(context, ref);
+}
 
-    // Dismissed without applying: drop the unapplied draft changes.
-    if (applied != true && context.mounted) {
-      ref.read(reportSummaryControllerProvider).resetDraftToApplied();
-    }
+/// Opens the report filters: a bottom sheet on phones, the panel anchored
+/// to [context] on wider screens. Used by the app bar action and by the
+/// filter summary above the tabs.
+Future<void> openReportFilters(BuildContext context, WidgetRef ref) async {
+  final phone = MediaQuery.sizeOf(context).width < 600;
+  final Future<bool?> opened = phone
+      ? showModalBottomSheet<bool>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          useSafeArea: true,
+          builder: (sheet) => Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(sheet).bottom,
+            ),
+            child: const SingleChildScrollView(child: ReportFilterPanel()),
+          ),
+        )
+      : showAnchoredPanel<bool>(
+          anchorContext: context,
+          barrierLabel: 'Đóng bộ lọc',
+          child: const ReportFilterPanel(),
+        );
+  final applied = await opened;
+
+  // Dismissed without applying: drop the unapplied draft changes.
+  if (applied != true && context.mounted) {
+    ref.read(reportSummaryControllerProvider).resetDraftToApplied();
   }
 }
 

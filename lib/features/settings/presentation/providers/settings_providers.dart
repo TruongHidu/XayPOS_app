@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../../app/providers.dart';
@@ -7,6 +8,8 @@ import '../../../../core/network/binary_download.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/qr_preview.dart';
 import '../../../subscription/domain/entities/entitlement.dart';
+import '../../data/qr_ordering_settings_remote_data_source.dart';
+import '../../data/qr_ordering_settings_repository_impl.dart';
 import '../../data/settings_remote_data_source.dart';
 import '../../data/settings_repository_impl.dart';
 import '../../data/transfer_account_remote_data_source.dart';
@@ -14,8 +17,10 @@ import '../../data/transfer_account_repository_impl.dart';
 import '../../domain/entities/public_menu_link.dart';
 import '../../domain/entities/restaurant_profile.dart';
 import '../../domain/entities/transfer_account.dart';
+import '../../domain/repositories/qr_ordering_settings_repository.dart';
 import '../../domain/repositories/settings_repository.dart';
 import '../../domain/repositories/transfer_account_repository.dart';
+import '../controllers/qr_ordering_settings_controller.dart';
 
 export '../../../../core/platform/external_link_opener.dart';
 
@@ -83,6 +88,24 @@ final transferAccountProvider = FutureProvider.autoDispose<TransferAccount?>((
   ref.watch(settingsScopeProvider);
   return _value(await ref.watch(transferAccountRepositoryProvider).get());
 }, retry: _noRetry);
+
+final qrOrderingSettingsRepositoryProvider =
+    Provider<QrOrderingSettingsRepository>(
+      (ref) => QrOrderingSettingsRepositoryImpl(
+        QrOrderingSettingsRemoteDataSource(
+          ref.watch(apiClientsProvider).authenticated,
+        ),
+      ),
+    );
+
+/// The QR ordering switches; read fresh each time Cài đặt opens.
+final qrOrderingSettingsProvider =
+    ChangeNotifierProvider.autoDispose<QrOrderingSettingsController>((ref) {
+      ref.watch(settingsScopeProvider);
+      return QrOrderingSettingsController(
+        ref.watch(qrOrderingSettingsRepositoryProvider),
+      )..load();
+    });
 
 /// Read fresh so dates and the remaining days are current.
 final currentEntitlementProvider = FutureProvider.autoDispose<Entitlement>((

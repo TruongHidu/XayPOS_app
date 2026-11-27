@@ -28,19 +28,20 @@ class QrRequestRemoteDataSource {
     return result.data;
   }
 
-  Future<QrRequestPage> pending(int page) async => QrRequestDto.page(
-    await _request(
-      'GET',
-      '',
-      query: {
-        'entryType': 'TABLE',
-        'status': 'PENDING',
-        'includeExpired': false,
-        'page': page,
-        'size': 100,
-      },
-    ),
-  );
+  Future<QrRequestPage> pending(QrEntryType type, int page) async =>
+      QrRequestDto.page(
+        await _request(
+          'GET',
+          '',
+          query: {
+            'entryType': type == QrEntryType.table ? 'TABLE' : 'RESTAURANT',
+            'status': 'PENDING',
+            'includeExpired': false,
+            'page': page,
+            'size': 100,
+          },
+        ),
+      );
   Future<QrRequestReview> review(String id) async {
     final result = QrRequestDto.review(
       await _request('GET', '/${Uri.encodeComponent(id)}'),
@@ -60,6 +61,12 @@ class QrRequestRemoteDataSource {
           'expectedRequestVersion': input.requestVersion,
           'expectedReviewContextHash': input.reviewHash,
           'targetSessionId': input.targetSessionId,
+          // Left out entirely for a full approval, as before.
+          if (input.excludedItems.isNotEmpty)
+            'excludedItems': [
+              for (final item in input.excludedItems)
+                {'requestItemId': item.requestItemId, 'reason': item.reason},
+            ],
         },
       ),
     );

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart' show currentSessionProvider;
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/ui/formatters/local_date.dart';
-import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../domain/entities/recipe_cost_estimate.dart';
 import '../../domain/policies/recipe_cost_comparison.dart';
 import '../providers/recipe_providers.dart';
@@ -84,7 +83,10 @@ class RecipeCostPanel extends ConsumerWidget {
             if (cost.failure != null)
               RecipeNotice(
                 message: cost.failure!.message,
-                error: true,
+                // A missing ingredient price is something to fix, not an
+                // error: orange with a way to fix it.
+                error: cost.failure!.code != 'INGREDIENT_COST_NOT_CONFIGURED',
+                warning: cost.failure!.code == 'INGREDIENT_COST_NOT_CONFIGURED',
                 action:
                     cost.failure!.code == 'INGREDIENT_COST_NOT_CONFIGURED' &&
                         AccessPolicy.canIngredient(
@@ -120,74 +122,78 @@ class RecipeCostPanel extends ConsumerWidget {
                 message:
                     'Thông tin món hoặc giá tham chiếu đã thay đổi. Hãy cập nhật trước khi so sánh.',
               ),
-            LayoutBuilder(
-              builder: (context, box) {
-                final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-                return ResponsiveColumns(
-                  minColumnWidth: 240 * scale.clamp(1, 1.6),
-                  maxColumns: 4,
-                  spacing: 12,
+            // One label–value table instead of five large cards.
+            Builder(
+              builder: (context) {
+                final rows = <Widget>[
+                  _Metric(
+                    label:
+                        'Giá bán hiện tại${item == null ? '' : ' / ${item.baseUnit}'}',
+                    value: item == null
+                        ? (sale.loading ? 'Đang tải…' : 'Chưa có dữ liệu')
+                        : recipeCostCents(
+                            BigInt.from(item.salePrice.minorUnits),
+                            value?.currencyCode ?? '',
+                          ),
+                    note: !sale.allowed
+                        ? 'Bạn chưa có quyền xem thực đơn.'
+                        : value == null && item != null
+                        ? 'Chưa xác định tiền tệ; chờ kết quả ước tính.'
+                        : null,
+                    icon: Icons.sell_outlined,
+                  ),
+                  _Metric(
+                    label: 'Giá vốn tham chiếu thủ công / dự phòng',
+                    value: item == null
+                        ? 'Chưa có dữ liệu'
+                        : !item.costConfigured || item.costPrice == null
+                        ? 'Chưa cấu hình giá vốn'
+                        : recipeCostCents(
+                            BigInt.from(item.costPrice!.minorUnits),
+                            value?.currencyCode ?? '',
+                          ),
+                    note:
+                        'Lưu riêng trên món; không thay thế ước tính công thức.',
+                    icon: Icons.edit_note_outlined,
+                  ),
+                  _Metric(
+                    label:
+                        'Giá vốn ước tính${value == null ? '' : ' / ${value.yieldUnit}'}',
+                    value: value == null
+                        ? (cost.loading ? 'Đang tải…' : 'Chưa có dữ liệu')
+                        : recipeCostMoney(
+                            value.costPerYieldUnit,
+                            value.currencyCode,
+                          ),
+                    icon: Icons.calculate_outlined,
+                  ),
+                  _Metric(
+                    label: 'Chênh lệch trước chi phí khác',
+                    value: difference == null
+                        ? 'Chưa thể so sánh'
+                        : recipeCostCents(difference, value!.currencyCode),
+                    note: value == null ? null : '/ ${value.yieldUnit}',
+                    warning: warning,
+                    icon: Icons.compare_arrows,
+                  ),
+                  _Metric(
+                    label: 'Tỷ lệ giá vốn / giá bán',
+                    value: comparison?.comparable != true
+                        ? 'Chưa thể tính'
+                        : comparison!.costPercentTenths == null
+                        ? 'Không áp dụng'
+                        : recipeCostPercent(comparison.costPercentTenths!),
+                    note: 'Giá vốn ÷ giá bán × 100%',
+                    icon: Icons.pie_chart_outline,
+                  ),
+                ];
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Metric(
-                      label:
-                          'Giá bán hiện tại${item == null ? '' : ' / ${item.baseUnit}'}',
-                      value: item == null
-                          ? (sale.loading ? 'Đang tải…' : 'Chưa có dữ liệu')
-                          : recipeCostCents(
-                              BigInt.from(item.salePrice.minorUnits),
-                              value?.currencyCode ?? '',
-                            ),
-                      note: !sale.allowed
-                          ? 'Bạn chưa có quyền xem thực đơn.'
-                          : value == null && item != null
-                          ? 'Chưa xác định tiền tệ; chờ kết quả ước tính.'
-                          : null,
-                      icon: Icons.sell_outlined,
-                    ),
-                    _Metric(
-                      label: 'Giá vốn tham chiếu thủ công / dự phòng',
-                      value: item == null
-                          ? 'Chưa có dữ liệu'
-                          : !item.costConfigured || item.costPrice == null
-                          ? 'Chưa cấu hình giá vốn'
-                          : recipeCostCents(
-                              BigInt.from(item.costPrice!.minorUnits),
-                              value?.currencyCode ?? '',
-                            ),
-                      note:
-                          'Lưu riêng trên món; không thay thế ước tính công thức.',
-                      icon: Icons.edit_note_outlined,
-                    ),
-                    _Metric(
-                      label:
-                          'Giá vốn ước tính${value == null ? '' : ' / ${value.yieldUnit}'}',
-                      value: value == null
-                          ? (cost.loading ? 'Đang tải…' : 'Chưa có dữ liệu')
-                          : recipeCostMoney(
-                              value.costPerYieldUnit,
-                              value.currencyCode,
-                            ),
-                      icon: Icons.calculate_outlined,
-                    ),
-                    _Metric(
-                      label: 'Chênh lệch trước chi phí khác',
-                      value: difference == null
-                          ? 'Chưa thể so sánh'
-                          : recipeCostCents(difference, value!.currencyCode),
-                      note: value == null ? null : '/ ${value.yieldUnit}',
-                      warning: warning,
-                      icon: Icons.compare_arrows,
-                    ),
-                    _Metric(
-                      label: 'Tỷ lệ giá vốn / giá bán',
-                      value: comparison?.comparable != true
-                          ? 'Chưa thể tính'
-                          : comparison!.costPercentTenths == null
-                          ? 'Không áp dụng'
-                          : recipeCostPercent(comparison.costPercentTenths!),
-                      note: 'Giá vốn ÷ giá bán × 100%',
-                      icon: Icons.pie_chart_outline,
-                    ),
+                    for (final (i, row) in rows.indexed) ...[
+                      if (i > 0) const Divider(height: AppSpacing.lg),
+                      row,
+                    ],
                   ],
                 );
               },
@@ -278,33 +284,49 @@ class _Metric extends StatelessWidget {
   final bool warning;
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: warning ? colors.errorContainer : colors.surfaceContainerLow,
-        border: Border.all(
-          color: warning ? colors.error : colors.outlineVariant,
-        ),
-        borderRadius: AppRadius.mdAll,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: warning ? colors.error : colors.primary),
-          const SizedBox(height: 8),
-          Text(label),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: warning ? colors.onErrorContainer : null,
-            ),
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final accent = warning ? colors.error : colors.primary;
+    // Label (and its note) on the left, the value on the right; with large
+    // text the value drops under the label.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: accent),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.end,
+            spacing: AppSpacing.md,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label, style: theme.textTheme.bodyMedium),
+                  if (note != null)
+                    Text(
+                      note!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+              Text(
+                value,
+                textAlign: TextAlign.end,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: warning ? colors.error : null,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
           ),
-          if (note != null) ...[const SizedBox(height: 8), Text(note!)],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

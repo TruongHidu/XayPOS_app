@@ -151,6 +151,44 @@ void main() {
     },
   );
   testWidgets(
+    'request cancelled because the restaurant turned QR ordering off says so',
+    (tester) async {
+      final qr = FakeQrRequests()
+        ..rows = [QrRequestDto.request(qrJson())]
+        ..reviewData = QrRequestDto.review(
+          qrReviewJson(
+            request: qrJson(
+              status: 'CANCELLED',
+              version: 4,
+              cancellationReason: 'QR_ORDERING_DISABLED',
+            ),
+            allowed: false,
+            reason: 'QR_ORDER_UNAVAILABLE',
+          ),
+        );
+      await pumpOrder(
+        tester,
+        tables: TableServer()..table = tableData(),
+        orders: FakeOrders()..current = serving(),
+        qrRequests: qr,
+        features: qrFeatures,
+      );
+      await _open(tester);
+      await _reveal(
+        tester,
+        find.text('Lý do hủy: Nhà hàng đã tắt gọi món qua QR.'),
+      );
+      expect(
+        find.text('Lý do hủy: Nhà hàng đã tắt gọi món qua QR.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('QR_ORDERING_DISABLED'), findsNothing);
+      expect(find.text('Đã hủy'), findsWidgets);
+      expect(_filled('Duyệt yêu cầu'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
     'timeout prevents closing or reapproving until exact request readback',
     (tester) async {
       final qr = FakeQrRequests()
@@ -341,4 +379,199 @@ void main() {
       },
     );
   }
+  Finder line(String name) => find.ancestor(
+    of: find.textContaining(name),
+    matching: find.byType(CheckboxListTile),
+  );
+
+  testWidgets('staff leave out one dish with a reason the guest will see', (
+    tester,
+  ) async {
+    final qr = FakeQrRequests()
+      ..rows = [QrRequestDto.request(qrJson(twoLines: true))]
+      ..reviewData = QrRequestDto.review(
+        qrReviewJson(request: qrJson(twoLines: true)),
+      );
+    await pumpOrder(
+      tester,
+      tables: TableServer()..table = tableData(),
+      orders: FakeOrders()..current = serving(),
+      qrRequests: qr,
+      features: qrFeatures,
+    );
+    await _open(tester);
+    expect(find.text('Chọn món nhận · 2/2 món'), findsOneWidget);
+    expect(find.text('Khách sẽ thấy lý do này'), findsNothing);
+
+    await _tap(tester, line('Trà đá'));
+    expect(find.text('Chọn món nhận · 1/2 món'), findsOneWidget);
+    expect(find.text('Khách sẽ thấy lý do này'), findsOneWidget);
+    expect(find.text('Bỏ 1 món · khách sẽ nhận lý do'), findsOneWidget);
+    await _reveal(tester, _filled('Duyệt 1/2 món'));
+    expect(_filled('Duyệt 1/2 món'), findsOneWidget);
+
+    await _tap(tester, find.byType(SwitchListTile));
+    await _tap(tester, _filled('Duyệt 1/2 món'));
+    final input = qr.approvals.single.$2;
+    expect(input.excludedItems.single.requestItemId, 'ql2');
+    expect(input.excludedItems.single.reason, 'Món đã hết');
+    expect(find.byType(QrRequestReviewDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a dish no longer for sale is locked; leaving out all rejects', (
+    tester,
+  ) async {
+    final qr = FakeQrRequests()
+      ..rows = [QrRequestDto.request(qrJson(twoLines: true))]
+      ..reviewData = QrRequestDto.review(
+        qrReviewJson(
+          request: qrJson(twoLines: true),
+          unavailable: {'ql2': 'ITEM_OUT_OF_STOCK'},
+        ),
+      );
+    await pumpOrder(
+      tester,
+      tables: TableServer()..table = tableData(),
+      orders: FakeOrders()..current = serving(),
+      qrRequests: qr,
+      features: qrFeatures,
+    );
+    await _open(tester);
+    await _reveal(tester, line('Trà đá'));
+    expect(tester.widget<CheckboxListTile>(line('Trà đá')).onChanged, isNull);
+    expect(tester.widget<CheckboxListTile>(line('Trà đá')).value, false);
+    expect(find.text('Hết hàng'), findsOneWidget);
+    expect(find.text('Chọn món nhận · 1/2 món'), findsOneWidget);
+
+    // Leaving out the last dish turns approving into rejecting.
+    await _tap(tester, line('Phở bò'));
+    expect(_filled('Duyệt yêu cầu'), findsNothing);
+    await _reveal(tester, _filled('Từ chối yêu cầu'));
+    await _tap(tester, _filled('Từ chối yêu cầu'));
+    expect(find.text('Xác nhận từ chối'), findsOneWidget);
+    expect(find.text('Khách sẽ thấy lý do này'), findsWidgets);
+    expect(qr.approvals, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('every dish gone: only rejecting, with a reason prefilled', (
+    tester,
+  ) async {
+    final qr = FakeQrRequests()
+      ..rows = [QrRequestDto.request(qrJson(twoLines: true))]
+      ..reviewData = QrRequestDto.review(
+        qrReviewJson(
+          request: qrJson(twoLines: true),
+          unavailable: {'ql1': 'ITEM_OUT_OF_STOCK', 'ql2': 'ITEM_NOT_SELLABLE'},
+          allowed: false,
+          reason: 'ITEM_OUT_OF_STOCK',
+        ),
+      );
+    await pumpOrder(
+      tester,
+      tables: TableServer()..table = tableData(),
+      orders: FakeOrders()..current = serving(),
+      qrRequests: qr,
+      features: qrFeatures,
+    );
+    await _open(tester);
+    await _reveal(
+      tester,
+      find.text('Tất cả món đều đã hết hoặc ngừng bán, chỉ có thể từ chối.'),
+    );
+    expect(find.byType(SwitchListTile), findsNothing);
+    await _tap(tester, _filled('Từ chối yêu cầu'));
+    await _tap(tester, find.text('Xác nhận từ chối'));
+    expect(qr.rejections.single, ('qr-1', 3, 'Món đã hết'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a partly approved request shows the dishes not taken', (
+    tester,
+  ) async {
+    final qr = FakeQrRequests()
+      ..rows = [QrRequestDto.request(qrJson())]
+      ..reviewData = QrRequestDto.review(
+        qrReviewJson(
+            request: qrJson(
+              status: 'APPROVED',
+              version: 4,
+              twoLines: true,
+              excludedReason: 'Hết đá',
+            ),
+            allowed: false,
+          )
+          ..['currentQuote'] = null
+          ..['reviewContextHash'] = null
+          ..['reviewContext'] = null,
+      );
+    await pumpOrder(
+      tester,
+      tables: TableServer()..table = tableData(),
+      orders: FakeOrders()..current = serving(),
+      qrRequests: qr,
+      features: qrFeatures,
+    );
+    await _open(tester);
+    await _reveal(tester, find.text('Không nhận: Hết đá'));
+    expect(find.text('Không nhận: Hết đá'), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  for (final width in [320.0, 800.0]) {
+    testWidgets('dish selection with a reason fits $width px at text200', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = Size(width, 850);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final qr = FakeQrRequests()
+        ..rows = [QrRequestDto.request(qrJson(twoLines: true))]
+        ..reviewData = QrRequestDto.review(
+          qrReviewJson(
+            request: qrJson(twoLines: true),
+            unavailable: {'ql1': 'MENU_ITEM_NOT_FOUND'},
+          ),
+        );
+      await pumpOrder(
+        tester,
+        tables: TableServer()..table = tableData(),
+        orders: FakeOrders()..current = serving(),
+        qrRequests: qr,
+        features: qrFeatures,
+        scale: 2,
+      );
+      await _open(tester);
+      await _reveal(tester, find.text('Không còn trong thực đơn'));
+      await _reveal(tester, find.text('Bếp không kịp làm'));
+      await _tap(tester, find.text('Bếp không kịp làm'));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Bếp không kịp làm'), findsWidgets);
+    });
+  }
+  testWidgets('the table inbox never lists takeaway menu requests', (
+    tester,
+  ) async {
+    final qr = FakeQrRequests()
+      ..rows = [
+        QrRequestDto.request(qrJson()),
+        QrRequestDto.request(takeawayQrJson(id: 'qr-t')),
+      ];
+    await pumpOrder(
+      tester,
+      tables: TableServer()..table = tableData(),
+      orders: FakeOrders()..current = serving(),
+      qrRequests: qr,
+      features: qrFeatures,
+    );
+    expect(find.text('Yêu cầu QR (1)'), findsOneWidget);
+    await _tap(tester, find.text('Yêu cầu QR (1)'));
+    expect(find.byKey(const ValueKey('qr-request-qr-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('qr-request-qr-t')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

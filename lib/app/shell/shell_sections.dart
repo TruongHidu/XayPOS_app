@@ -49,6 +49,7 @@ final Map<String, ShellSection> shellSections = {
   ),
   'tables': ShellSection(
     (s) => TablesManagementScreen(key: ValueKey(AccessPolicy.tableScope(s))),
+    actions: const [TablesHistoryAction()],
   ),
   'daily-revenue': ShellSection(
     (s) => DailyRevenueScreen(key: ValueKey(AccessPolicy.reportScope(s))),

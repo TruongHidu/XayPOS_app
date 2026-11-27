@@ -30,7 +30,7 @@ class _Harness {
     inbox = QrInboxController(
       session: () => session,
       events: events,
-      getPending: GetPendingTableQrRequests(repo),
+      getPending: GetPendingQrRequests(repo, QrEntryType.table),
     );
     review = QrReviewController(
       id: 'qr-1',
@@ -134,7 +134,10 @@ void main() {
         );
       addTearDown(() => dio.close(force: true));
       final repo = QrRequestRepositoryImpl(QrRequestRemoteDataSource(dio));
-      expect(await repo.pendingTableRequests(2), isA<Success<QrRequestPage>>());
+      expect(
+        await repo.pendingRequests(QrEntryType.table, 2),
+        isA<Success<QrRequestPage>>(),
+      );
       expect(requests.single.path, '/api/v1/qr-order-requests');
       expect(requests.single.queryParameters, {
         'entryType': 'TABLE',
@@ -232,7 +235,7 @@ void main() {
       addTearDown(() => dio.close(force: true));
       final result = await QrRequestRepositoryImpl(
         QrRequestRemoteDataSource(dio),
-      ).pendingTableRequests(0);
+      ).pendingRequests(QrEntryType.table, 0);
       final failure = (result as Error).failure;
       expect(failure, isA<QrCooldownFailure>());
       expect(
@@ -486,4 +489,323 @@ void main() {
       expect(h.events.changedId, isNull);
     },
   );
+  group('partial approval', () {
+    QrRequestReview twoLineReview({
+      Map<String, String> unavailable = const {},
+    }) => QrRequestDto.review(
+      qrReviewJson(request: qrJson(twoLines: true), unavailable: unavailable),
+    );
+
+    test('a dish no longer for sale has no price and lines match by id', () {
+      final review = twoLineReview(unavailable: {'ql2': 'ITEM_OUT_OF_STOCK'});
+      final gone = review.quote!.lines.last;
+      expect(gone.available, false);
+      expect(gone.unitPrice, isNull);
+      expect(gone.total, isNull);
+      expect(gone.unavailableReason, 'ITEM_OUT_OF_STOCK');
+      expect(review.quote!.amount.minorUnits, 10000000);
+      expect(review.canApprove, true);
+      expect(review.quoteChanged, false);
+
+      // Quote lines are matched by request item, never by position.
+      final swapped = qrReviewJson(request: qrJson(twoLines: true));
+      final quote = swapped['currentQuote'] as Map<String, dynamic>;
+      quote['lines'] = (quote['lines'] as List).reversed.toList();
+      expect(QrRequestDto.review(swapped).quoteChanged, false);
+
+      // An approvable review needs at least one dish still for sale.
+      const allGone = {'ql1': 'ITEM_OUT_OF_STOCK', 'ql2': 'ITEM_NOT_SELLABLE'};
+      expect(() => twoLineReview(unavailable: allGone), throwsFormatException);
+      final rejectOnly = QrRequestDto.review(
+        qrReviewJson(
+          request: qrJson(twoLines: true),
+          unavailable: allGone,
+          allowed: false,
+          reason: 'ITEM_OUT_OF_STOCK',
+        ),
+      );
+      expect(rejectOnly.canApprove, false);
+
+      // A priced line marked unavailable is malformed.
+      final priced = qrReviewJson(
+        request: qrJson(twoLines: true),
+        unavailable: {'ql2': 'ITEM_OUT_OF_STOCK'},
+      );
+      ((priced['currentQuote'] as Map)['lines'] as List).last['unitPrice'] =
+          10000;
+      expect(() => QrRequestDto.review(priced), throwsFormatException);
+    });
+
+    test('a partly approved request keeps the dishes left out', () {
+      final row = QrRequestDto.request(
+        qrJson(status: 'APPROVED', twoLines: true, excludedReason: 'Hết đá'),
+      );
+      expect(row.items.first.approvedOrderItemId, 'qr-line1');
+      expect(row.items.last.excluded, true);
+      expect(row.items.last.rejectionReason, 'Hết đá');
+      expect(row.items.last.rejectedAt, isNotNull);
+      // Only an approval leaves dishes out.
+      expect(
+        () => QrRequestDto.request(
+          qrJson(twoLines: true, excludedReason: 'Hết đá'),
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('approve sends excludedItems only when dishes are left out', () async {
+      final requests = <RequestOptions>[];
+      final dio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (r, h) {
+              requests.add(r);
+              h.resolve(
+                Response(
+                  requestOptions: r,
+                  statusCode: 200,
+                  data: qrApprovalJson(),
+                ),
+              );
+            },
+          ),
+        );
+      addTearDown(() => dio.close(force: true));
+      final repo = QrRequestRepositoryImpl(QrRequestRemoteDataSource(dio));
+      await repo.approve(
+        'qr-1',
+        ApproveQrRequestInput(
+          3,
+          qrHash,
+          sessionId,
+          excludedItems: const [QrExcludedItem('ql2', 'Hết đá')],
+        ),
+      );
+      expect(requests.last.data, {
+        'expectedRequestVersion': 3,
+        'expectedReviewContextHash': qrHash,
+        'targetSessionId': sessionId,
+        'excludedItems': [
+          {'requestItemId': 'ql2', 'reason': 'Hết đá'},
+        ],
+      });
+      await repo.approve('qr-1', ApproveQrRequestInput(3, qrHash, sessionId));
+      expect((requests.last.data as Map).containsKey('excludedItems'), false);
+    });
+
+    test(
+      'the controller sends what staff left out and accepts fewer items',
+      () async {
+        final h = _Harness();
+        h.repo.reviewData = twoLineReview();
+        await h.review.load();
+        expect(h.review.selection!.acceptedCount, 2);
+
+        // Nothing taken or a blank reason never reaches the server.
+        h.review.setLineAccepted('ql1', false);
+        h.review.setLineAccepted('ql2', false);
+        expect(h.review.selectionReady, false);
+        expect(
+          await h.review.approve(h.review.review!, confirmed: true),
+          false,
+        );
+        h.review.setLineAccepted('ql1', true);
+        h.review.setLineReason('ql2', '  ');
+        expect(
+          await h.review.approve(h.review.review!, confirmed: true),
+          false,
+        );
+        expect(h.repo.approvals, isEmpty);
+
+        h.review.setLineReason('ql2', ' Hết đá ');
+        expect(await h.review.approve(h.review.review!, confirmed: true), true);
+        final input = h.repo.approvals.single.$2;
+        expect(input.excludedItems.single.requestItemId, 'ql2');
+        expect(input.excludedItems.single.reason, 'Hết đá');
+        expect(h.applied.single.itemIds, ['qr-line1']);
+      },
+    );
+
+    test('a dish running out after review reloads and leaves it out', () async {
+      final h = _Harness();
+      h.repo.reviewData = twoLineReview();
+      await h.review.load();
+      final baseline = h.review.review!;
+      h.repo.onApprove = () async => const Error(
+        Failure(
+          type: FailureType.conflict,
+          code: 'QR_LINE_UNAVAILABLE',
+          message: 'Có món vừa hết.',
+        ),
+      );
+      h.repo.reviewData = twoLineReview(
+        unavailable: {'ql2': 'ITEM_OUT_OF_STOCK'},
+      );
+      expect(await h.review.approve(baseline, confirmed: true), false);
+      await pumpEventQueue();
+      expect(h.repo.reviews, hasLength(2));
+      expect(h.review.selection!.isAccepted('ql2'), false);
+      expect(h.review.selection!.isLocked('ql2'), true);
+      expect(h.review.canApprove, true);
+      expect(h.review.selectionReady, true);
+    });
+
+    test(
+      'a stock refusal leaves out the dishes it named and reviews again',
+      () async {
+        final h = _Harness();
+        h.repo.reviewData = twoLineReview();
+        await h.review.load();
+        final baseline = h.review.review!;
+        final options = RequestOptions(path: '/approve');
+        final failure = ApiErrorMapper.fromException(
+          DioException(
+            requestOptions: options,
+            response: Response(
+              requestOptions: options,
+              statusCode: 409,
+              data: {
+                'success': false,
+                'code': 'INSUFFICIENT_AVAILABLE_STOCK',
+                'message': 'Insufficient',
+                'fieldErrors': <String, String>{},
+                'details': {
+                  'lines': [
+                    {
+                      'orderItemId': 'x',
+                      'menuItemId': secondItemId,
+                      'itemName': 'Trà đá',
+                      'requestedQuantity': 1,
+                      'maxAvailableQuantity': 0,
+                      'unit': 'ly',
+                      'sharesIngredientWithOtherLines': false,
+                    },
+                  ],
+                },
+              },
+            ),
+          ),
+        );
+        expect(failure.stockShortage, isNotNull);
+        h.repo.onApprove = () async => Error(failure);
+        expect(await h.review.approve(baseline, confirmed: true), false);
+        await pumpEventQueue();
+        expect(h.repo.reviews, hasLength(2));
+        expect(h.review.selection!.isAccepted('ql2'), false);
+        expect(h.review.selection!.isAccepted('ql1'), true);
+        expect(h.review.selection!.isLocked('ql2'), false);
+      },
+    );
+
+    test('nothing for sale suggests a reject reason', () async {
+      final h = _Harness();
+      h.repo.reviewData = QrRequestDto.review(
+        qrReviewJson(
+          request: qrJson(twoLines: true),
+          unavailable: {'ql1': 'ITEM_OUT_OF_STOCK', 'ql2': 'ITEM_OUT_OF_STOCK'},
+          allowed: false,
+          reason: 'ITEM_OUT_OF_STOCK',
+        ),
+      );
+      await h.review.load();
+      expect(h.review.canApprove, false);
+      expect(h.review.selection!.noneAccepted, true);
+      expect(h.review.suggestedRejectReason, 'Món đã hết');
+      expect(h.review.canReject, true);
+    });
+  });
+  group('takeaway QR', () {
+    const takeawayFeatures = {...qrFeatures, 'QR_STATIC_ORDER'};
+
+    test('the takeaway inbox asks for RESTAURANT requests only', () async {
+      final requests = <RequestOptions>[];
+      final dio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (r, h) {
+              requests.add(r);
+              h.resolve(
+                Response(
+                  requestOptions: r,
+                  statusCode: 200,
+                  data: {
+                    'content': [takeawayQrJson()],
+                    'page': 0,
+                    'size': 100,
+                    'totalPages': 1,
+                  },
+                ),
+              );
+            },
+          ),
+        );
+      addTearDown(() => dio.close(force: true));
+      final repo = QrRequestRepositoryImpl(QrRequestRemoteDataSource(dio));
+      final page = await repo.pendingRequests(QrEntryType.restaurant, 0);
+      expect(
+        (page as Success<QrRequestPage>).value.rows.single.entryType,
+        QrEntryType.restaurant,
+      );
+      expect(requests.single.queryParameters['entryType'], 'RESTAURANT');
+
+      // A row of the other type never lands in the wrong inbox.
+      final fake = FakeQrRequests()
+        ..onList = (page) async => Success(
+          QrRequestPage(
+            [
+              QrRequestDto.request(qrJson(id: 'qr-table')),
+              QrRequestDto.request(takeawayQrJson(id: 'qr-takeaway')),
+            ],
+            page,
+            1,
+          ),
+        );
+      final rows = await GetPendingQrRequests(fake, QrEntryType.restaurant)(
+        isCurrent: () => true,
+      );
+      expect((rows as Success<List<QrRequest>>).value.map((r) => r.id), [
+        'qr-takeaway',
+      ]);
+      expect(fake.types, [QrEntryType.restaurant]);
+    });
+
+    test('approving takeaway sends no seating and makes a new order', () async {
+      final h = _Harness(features: takeawayFeatures);
+      h.repo.reviewData = QrRequestDto.review(takeawayReviewJson());
+      await h.review.load();
+      expect(h.review.canApprove, true);
+      expect(await h.review.approve(h.review.review!, confirmed: true), true);
+      final input = h.repo.approvals.single.$2;
+      expect(input.targetSessionId, isNull);
+      expect(input.excludedItems, isEmpty);
+      expect(h.applied.single.sessionId, isNull);
+      expect(h.review.approval?.order.id, 'o1');
+    });
+
+    test('takeaway approval needs QR_STATIC_ORDER, not table grants', () async {
+      final h = _Harness();
+      h.repo.reviewData = QrRequestDto.review(takeawayReviewJson());
+      await h.review.load();
+      expect(h.review.canApprove, false);
+      expect(h.review.canReject, true);
+    });
+
+    test('a takeaway request can be approved in part', () async {
+      final h = _Harness(features: takeawayFeatures);
+      h.repo.reviewData = QrRequestDto.review(
+        takeawayReviewJson(
+          request: takeawayQrJson(twoLines: true),
+          unavailable: {'ql2': 'ITEM_OUT_OF_STOCK'},
+        ),
+      );
+      await h.review.load();
+      expect(h.review.selection!.acceptedCount, 1);
+      expect(await h.review.approve(h.review.review!, confirmed: true), true);
+      expect(
+        h.repo.approvals.single.$2.excludedItems.single.requestItemId,
+        'ql2',
+      );
+      expect(h.applied.single.itemIds, ['qr-line1']);
+    });
+  });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../app/theme/app_status_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
@@ -66,32 +67,59 @@ class RecipeNotice extends StatelessWidget {
     super.key,
     required this.message,
     this.error = false,
+    this.warning = false,
     this.action,
   });
   final String message;
   final bool error;
+
+  /// Something to fix that is not a failure, e.g. a missing ingredient price.
+  final bool warning;
   final Widget? action;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final tone = error
+        ? context.tone(AppTone.danger)
+        : warning
+        ? context.tone(AppTone.warning)
+        : null;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Container(
-        padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: DecoratedBox(
         decoration: BoxDecoration(
-          color: error ? colors.errorContainer : colors.surfaceContainerHighest,
+          color: tone?.background ?? colors.surfaceContainerHighest,
+          border: tone == null ? null : Border.all(color: tone.border),
           borderRadius: AppRadius.mdAll,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              message,
-              style: TextStyle(color: error ? colors.onErrorContainer : null),
-            ),
-            if (action != null) ...[const SizedBox(height: 8), action!],
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (tone != null) ...[
+                Icon(
+                  error ? Icons.error_outline : Icons.warning_amber_rounded,
+                  size: 20,
+                  color: tone.foreground,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(message, style: TextStyle(color: tone?.foreground)),
+                    if (action != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Align(alignment: Alignment.centerLeft, child: action!),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

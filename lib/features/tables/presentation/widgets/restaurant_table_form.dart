@@ -10,6 +10,7 @@ import '../../domain/entities/table_inputs.dart';
 import '../../domain/validation/table_validation.dart';
 import 'table_dialogs.dart';
 import 'table_area_picker.dart';
+import '../../../../app/theme/app_tokens.dart';
 
 class RestaurantTableForm extends ConsumerStatefulWidget {
   const RestaurantTableForm({super.key, this.initial});
@@ -142,6 +143,8 @@ class _RestaurantTableFormState extends ConsumerState<RestaurantTableForm> {
     title: _baseline == null ? 'Thêm bàn' : 'Sửa thông tin bàn',
     busy: _busy,
     onSubmit: tableNeedsReload(_failure) ? null : _save,
+    // Says what the button does: a new table is added, not "saved".
+    submitLabel: _baseline == null ? 'Thêm bàn' : 'Lưu thay đổi',
     children: [
       TableFailurePanel(failure: _failure, onReload: _reload),
       if (_baseline?.occupied == true)
@@ -185,31 +188,56 @@ class _RestaurantTableFormState extends ConsumerState<RestaurantTableForm> {
               (v) => TableValidation.number(int.tryParse(v ?? '')),
               number: true,
             ),
-            Text(
-              'Khu vực: ${_area?.name ?? 'Chưa gán khu vực'}${_area?.active == false ? ' (ngừng hoạt động)' : ''}',
+            // A field that opens the area picker, instead of a loose link.
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: InkWell(
+                key: const ValueKey('table-form-area'),
+                borderRadius: AppRadius.smAll,
+                onTap: _baseline != null
+                    ? null
+                    : () async {
+                        final result = await pickTableArea(
+                          context,
+                          ref,
+                          activeOnly: true,
+                        );
+                        if (mounted && result != null) {
+                          setState(() {
+                            _area = result.area;
+                            _errors.remove('areaId');
+                          });
+                        }
+                      },
+                child: InputDecorator(
+                  decoration: tableField(
+                    'Khu vực',
+                    error: _errors['areaId'],
+                    helper: _baseline == null
+                        ? null
+                        : 'Gán khu vực và đổi trạng thái là các thao tác riêng.',
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${_area?.name ?? 'Chưa gán khu vực'}${_area?.active == false ? ' (ngừng hoạt động)' : ''}',
+                        ),
+                      ),
+                      if (_baseline == null)
+                        Text(
+                          'Chọn',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            if (_errors['areaId'] != null)
-              Text(
-                _errors['areaId']!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
             if (_baseline == null) ...[
-              TextButton(
-                onPressed: () async {
-                  final result = await pickTableArea(
-                    context,
-                    ref,
-                    activeOnly: true,
-                  );
-                  if (mounted && result != null) {
-                    setState(() {
-                      _area = result.area;
-                      _errors.remove('areaId');
-                    });
-                  }
-                },
-                child: const Text('Chọn khu vực'),
-              ),
               DropdownButtonFormField<TableStatus>(
                 isExpanded: true,
                 value: _status,
@@ -226,10 +254,7 @@ class _RestaurantTableFormState extends ConsumerState<RestaurantTableForm> {
                 ],
                 onChanged: (v) => setState(() => _status = v!),
               ),
-            ] else
-              const Text(
-                'Gán khu vực và đổi trạng thái là các thao tác riêng.',
-              ),
+            ],
           ],
         ),
       ),

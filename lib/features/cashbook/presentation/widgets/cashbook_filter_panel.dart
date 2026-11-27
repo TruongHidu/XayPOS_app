@@ -33,16 +33,37 @@ class CashbookFilterAction extends ConsumerWidget {
     );
   }
 
-  Future<void> _open(BuildContext context, WidgetRef ref) async {
-    final applied = await showAnchoredPanel<bool>(
-      anchorContext: context,
-      barrierLabel: 'Đóng bộ lọc',
-      child: const CashbookFilterPanel(),
-    );
-    // Dismissed without applying: drop the unapplied draft.
-    if (applied != true && context.mounted) {
-      ref.read(cashbookRangeProvider).discardDraft();
-    }
+  Future<void> _open(BuildContext context, WidgetRef ref) =>
+      openCashbookFilters(context, ref);
+}
+
+/// Opens the period filters: a bottom sheet on phones, the panel anchored
+/// to [context] on wider screens. Used by the app bar action and by the
+/// period summary at the top of the screen.
+Future<void> openCashbookFilters(BuildContext context, WidgetRef ref) async {
+  final phone = MediaQuery.sizeOf(context).width < 600;
+  final Future<bool?> opened = phone
+      ? showModalBottomSheet<bool>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          useSafeArea: true,
+          builder: (sheet) => Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(sheet).bottom,
+            ),
+            child: const SingleChildScrollView(child: CashbookFilterPanel()),
+          ),
+        )
+      : showAnchoredPanel<bool>(
+          anchorContext: context,
+          barrierLabel: 'Đóng bộ lọc',
+          child: const CashbookFilterPanel(),
+        );
+  final applied = await opened;
+  // Dismissed without applying: drop the unapplied draft.
+  if (applied != true && context.mounted) {
+    ref.read(cashbookRangeProvider).discardDraft();
   }
 }
 

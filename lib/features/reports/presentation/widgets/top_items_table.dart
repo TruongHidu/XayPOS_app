@@ -34,15 +34,9 @@ class TopItemsTable extends StatelessWidget {
     final isMobile = MediaQuery.sizeOf(context).width < 700;
 
     return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.mdAll,
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ),
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -92,18 +86,28 @@ class TopItemsTable extends StatelessWidget {
                         if (val != null) onSortByChanged(val);
                       },
                     ),
-                    // Direction toggle
-                    IconButton.outlined(
-                      tooltip: direction == ReportSortDirection.desc
+                    // Direction toggle, named in words as well as by the arrow.
+                    Tooltip(
+                      message: direction == ReportSortDirection.desc
                           ? 'Giảm dần (Cao -> Thấp)'
                           : 'Tăng dần (Thấp -> Cao)',
-                      icon: Icon(
-                        direction == ReportSortDirection.desc
-                            ? Icons.arrow_downward
-                            : Icons.arrow_upward,
-                        size: 18,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                        ),
+                        icon: Icon(
+                          direction == ReportSortDirection.desc
+                              ? Icons.arrow_downward
+                              : Icons.arrow_upward,
+                          size: 18,
+                        ),
+                        label: Text(
+                          direction == ReportSortDirection.desc
+                              ? 'Giảm dần'
+                              : 'Tăng dần',
+                        ),
+                        onPressed: onToggleDirection,
                       ),
-                      onPressed: onToggleDirection,
                     ),
                   ],
                 ),
@@ -156,7 +160,7 @@ class TopItemsTable extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Chỉ tính món trong các đơn hoàn tất (COMPLETED). Tiền bán món không phải lợi nhuận.',
+                      'Chỉ tính món trong các đơn hoàn tất. Tiền bán món không phải lợi nhuận.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.outline,
                       ),
@@ -238,77 +242,90 @@ class TopItemsTable extends StatelessWidget {
     );
   }
 
+  /// Rank, name and amount on one line, what was sold below, then a thin
+  /// bar comparing the amount with the best seller loaded (picture only).
   Widget _buildMobileList(ThemeData theme) {
-    const startRank = 1;
+    final colors = theme.colorScheme;
+    final top = page.content
+        .map((row) => row.itemSalesAmount.minorUnits)
+        .fold(BigInt.zero, (a, b) => a > b ? a : b);
 
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: page.content.length,
-      separatorBuilder: (_, __) => const Divider(height: 12),
-      itemBuilder: (context, index) {
-        final row = page.content[index];
-        final rank = startRank + index;
-
-        return Padding(
-          key: ValueKey(row.rowKey),
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, row) in page.content.indexed) ...[
+          if (index > 0) const Divider(height: AppSpacing.xl),
+          Row(
+            key: ValueKey(row.rowKey),
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: rank <= 3
-                      ? theme.colorScheme.primaryContainer
-                      : theme.colorScheme.surfaceContainerHighest,
-                  shape: BoxShape.circle,
-                ),
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: index < 3
+                    ? colors.primaryContainer
+                    : colors.surfaceContainerHighest,
                 child: Text(
-                  '$rank',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                    color: rank <= 3
-                        ? theme.colorScheme.onPrimaryContainer
-                        : theme.colorScheme.onSurfaceVariant,
+                  '${index + 1}',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: index < 3
+                        ? colors.onPrimaryContainer
+                        : colors.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      row.snapshotItemName,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    OverflowBar(
+                      alignment: MainAxisAlignment.spaceBetween,
+                      overflowAlignment: OverflowBarAlignment.end,
+                      spacing: AppSpacing.sm,
+                      children: [
+                        Text(
+                          row.snapshotItemName,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        Text(
+                          row.itemSalesAmount.formatted,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       'Đã bán: ${row.formattedQuantity} ${row.unit} (${row.completedOrderCount} đơn)',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.outline,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    ExcludeSemantics(
+                      child: ClipRRect(
+                        borderRadius: AppRadius.pillAll,
+                        child: LinearProgressIndicator(
+                          value: top == BigInt.zero
+                              ? 0
+                              : row.itemSalesAmount.minorUnits / top,
+                          minHeight: 4,
+                          color: colors.primary.withValues(alpha: 0.45),
+                          backgroundColor: colors.surfaceContainer,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              Text(
-                row.itemSalesAmount.formatted,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
             ],
           ),
-        );
-      },
+        ],
+      ],
     );
   }
 }

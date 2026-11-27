@@ -31,15 +31,9 @@ class PaymentMethodsCard extends StatelessWidget {
     final hasCollections = (cashAmount + transferAmount) > 0;
 
     return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.mdAll,
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ),
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -53,7 +47,7 @@ class PaymentMethodsCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Phương thức thanh toán',
+                    'Tiền đã thu theo phương thức',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -122,14 +116,14 @@ class PaymentMethodsCard extends StatelessWidget {
               _buildMethodRow(
                 context: context,
                 color: AppColors.success,
-                title: 'Tiền mặt (CASH)',
+                title: 'Tiền mặt',
                 row: cashRow,
               ),
               const Divider(height: 20),
               _buildMethodRow(
                 context: context,
                 color: AppColors.accentIndigo,
-                title: 'Chuyển khoản (TRANSFER)',
+                title: 'Chuyển khoản',
                 row: transferRow,
               ),
             ],
@@ -151,6 +145,7 @@ class PaymentMethodsCard extends StatelessWidget {
     final percentage = row?.percentage ?? 0.0;
 
     final labelContent = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: 12,
@@ -158,7 +153,7 @@ class PaymentMethodsCard extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 10),
-        Expanded(
+        Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -185,8 +180,10 @@ class PaymentMethodsCard extends StatelessWidget {
       children: [
         Text(
           amountText,
+          textAlign: TextAlign.end,
           style: theme.textTheme.bodyLarge?.copyWith(
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         const SizedBox(height: 2),
@@ -197,43 +194,26 @@ class PaymentMethodsCard extends StatelessWidget {
             borderRadius: AppRadius.xsAll,
           ),
           child: Text(
-            '${percentage.toStringAsFixed(1)}%',
-            style: TextStyle(
+            // Vietnamese decimal comma: "97,5%".
+            '${percentage.toStringAsFixed(1).replaceAll('.', ',')}%',
+            style: theme.textTheme.labelMedium?.copyWith(
               color: color,
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),
       ],
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        if (constraints.maxWidth < 420 * textScale) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              labelContent,
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.only(left: 22),
-                child: amountContent,
-              ),
-            ],
-          );
-        }
-
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(child: labelContent),
-            const SizedBox(width: 12),
-            Flexible(child: amountContent),
-          ],
-        );
-      },
+    // Amount and share on the right; with large text they drop under the
+    // method and stay right-aligned.
+    return OverflowBar(
+      alignment: MainAxisAlignment.spaceBetween,
+      overflowAlignment: OverflowBarAlignment.end,
+      spacing: AppSpacing.md,
+      overflowSpacing: AppSpacing.sm,
+      children: [labelContent, amountContent],
     );
   }
 }

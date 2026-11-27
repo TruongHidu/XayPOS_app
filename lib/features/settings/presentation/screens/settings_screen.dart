@@ -6,9 +6,11 @@ import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/result/result.dart';
+import '../../../../core/ui/widgets/confirm_dialog.dart';
 import '../../../../core/ui/widgets/qr_preview.dart';
 import '../../../subscription/domain/entities/entitlement.dart';
 import '../../../../core/values/vietnam_banks.dart';
+import '../../domain/entities/qr_ordering_settings.dart';
 import '../../domain/entities/restaurant_profile.dart';
 import '../../domain/entities/transfer_account.dart';
 import '../providers/settings_providers.dart';
@@ -56,6 +58,18 @@ class SettingsScreen extends ConsumerWidget {
             children: [
               if (canViewRestaurant) ...[
                 _RestaurantSection(canEdit: canManageMenuLink),
+                const SizedBox(height: 16),
+                _QrOrderingSection(
+                  canEdit: AccessPolicy.canManageQrOrdering(session),
+                  hasTableFeature: AccessPolicy.hasQrOrderingFeature(
+                    session,
+                    takeaway: false,
+                  ),
+                  hasTakeawayFeature: AccessPolicy.hasQrOrderingFeature(
+                    session,
+                    takeaway: true,
+                  ),
+                ),
                 const SizedBox(height: 16),
               ],
               if (canManageMenuLink) ...[
@@ -239,6 +253,126 @@ class _RestaurantSection extends ConsumerWidget {
             'INACTIVE' => 'Ngừng hoạt động',
             final other => other,
           }),
+        ],
+      ],
+    );
+  }
+}
+
+/// Whether guests may order through each QR channel. Everyone who may see
+/// the restaurant sees the switches; [canEdit] decides who may flip them,
+/// and a channel the package lacks stays locked.
+class _QrOrderingSection extends ConsumerWidget {
+  const _QrOrderingSection({
+    required this.canEdit,
+    required this.hasTableFeature,
+    required this.hasTakeawayFeature,
+  });
+
+  final bool canEdit, hasTableFeature, hasTakeawayFeature;
+
+  static String _name(QrOrderingChannel channel) => switch (channel) {
+    QrOrderingChannel.table => 'gọi món tại bàn',
+    QrOrderingChannel.takeaway => 'gọi món mang đi',
+  };
+
+  static String _featureCode(QrOrderingChannel channel) => switch (channel) {
+    QrOrderingChannel.table => 'QR_TABLE_ORDER',
+    QrOrderingChannel.takeaway => 'QR_STATIC_ORDER',
+  };
+
+  Future<void> _toggle(
+    BuildContext context,
+    WidgetRef ref,
+    QrOrderingChannel channel,
+    bool enabled,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!enabled) {
+      final confirmed = await showAppConfirmDialog(
+        context,
+        title: 'Tắt ${_name(channel)}?',
+        message: 'Các yêu cầu QR đang chờ của kênh này sẽ bị huỷ.',
+        confirmLabel: 'Tắt',
+        destructive: true,
+      );
+      if (!confirmed || !context.mounted) return;
+    }
+    final failure = await ref
+        .read(qrOrderingSettingsProvider)
+        .setEnabled(channel, enabled);
+    if (!context.mounted) return;
+    // Switching back and forth replaces the last message instead of queueing.
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            failure?.message ??
+                '${enabled ? 'Đã bật' : 'Đã tắt'} ${_name(channel)} qua QR.',
+          ),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(qrOrderingSettingsProvider);
+    final settings = controller.settings;
+    final theme = Theme.of(context);
+
+    Widget tile(QrOrderingChannel channel, IconData icon, bool hasFeature) {
+      final on = controller.isOn(channel);
+      return SwitchListTile.adaptive(
+        value: on,
+        onChanged: canEdit && hasFeature && controller.saving == null
+            ? (value) => _toggle(context, ref, channel, value)
+            : null,
+        secondary: Icon(icon),
+        title: Text(switch (channel) {
+          QrOrderingChannel.table => 'Gọi món tại bàn',
+          QrOrderingChannel.takeaway => 'Gọi món mang đi',
+        }),
+        subtitle: Text(
+          !hasFeature
+              ? 'Gói dịch vụ hiện tại chưa có tính năng ${packageFeatureLabel(_featureCode(channel))}.'
+              : on
+              ? 'Khách quét QR để gửi yêu cầu gọi món.'
+              : 'Đang tắt: khách vẫn xem được menu nhưng không gọi món được.',
+        ),
+      );
+    }
+
+    return _Section(
+      title: 'Gọi món qua QR',
+      icon: Icons.qr_code_scanner,
+      children: [
+        if (controller.saving != null) const LinearProgressIndicator(),
+        if (settings == null && controller.loadFailure != null)
+          _Failed(error: controller.loadFailure!, onRetry: controller.load)
+        else if (settings == null)
+          _loading
+        else ...[
+          tile(
+            QrOrderingChannel.table,
+            Icons.table_restaurant_outlined,
+            hasTableFeature,
+          ),
+          tile(
+            QrOrderingChannel.takeaway,
+            Icons.takeout_dining_outlined,
+            hasTakeawayFeature,
+          ),
+          if (!canEdit)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text(
+                'Bạn chỉ có quyền xem cài đặt này.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
         ],
       ],
     );

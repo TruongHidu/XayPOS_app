@@ -5,6 +5,7 @@ import '../../../../app/providers.dart';
 import '../../../tables/presentation/controllers/table_events.dart';
 import '../../data/data_sources/qr_request_remote_data_source.dart';
 import '../../data/repositories/qr_request_repository_impl.dart';
+import '../../domain/entities/qr_request.dart';
 import '../../domain/repositories/qr_request_repository.dart';
 import '../../domain/use_cases/qr_request_use_cases.dart';
 import '../controllers/qr_inbox_controller.dart';
@@ -18,28 +19,35 @@ final qrRequestRepositoryProvider = Provider<QrRequestRepository>(
     QrRequestRemoteDataSource(ref.watch(apiClientsProvider).authenticated),
   ),
 );
-final qrInboxProvider = ChangeNotifierProvider.autoDispose((ref) {
+
+/// One inbox per entry type; both share polling, realtime and arrival
+/// detection, and poll only while a screen showing them is visible.
+QrInboxController _inbox(Ref ref, QrEntryType entryType) {
   ref.watch(orderScopeProvider);
   final auth = ref.read(authControllerProvider);
   final controller = QrInboxController(
     session: () => auth.state.session,
     events: ref.read(orderEventsProvider),
     onAccessDenied: ref.read(orderRecoveryProvider).handle,
-    getPending: GetPendingTableQrRequests(
+    getPending: GetPendingQrRequests(
       ref.watch(qrRequestRepositoryProvider),
+      entryType,
     ),
   );
-  final tableEvents = ref.read(tableEventsProvider);
-  var revision = tableEvents.revision;
-  void changed() {
-    if (revision == tableEvents.revision) return;
-    revision = tableEvents.revision;
-    if (tableEvents.change?.remoteOrder == true) return;
-    controller.invalidate();
-  }
+  if (entryType == QrEntryType.table) {
+    // Opening, closing or moving a table can settle its QR requests.
+    final tableEvents = ref.read(tableEventsProvider);
+    var revision = tableEvents.revision;
+    void changed() {
+      if (revision == tableEvents.revision) return;
+      revision = tableEvents.revision;
+      if (tableEvents.change?.remoteOrder == true) return;
+      controller.invalidate();
+    }
 
-  tableEvents.addListener(changed);
-  ref.onDispose(() => tableEvents.removeListener(changed));
+    tableEvents.addListener(changed);
+    ref.onDispose(() => tableEvents.removeListener(changed));
+  }
   ref.listen(qrEventsProvider, (_, _) => controller.invalidate());
   controller.setRealtimeConnected(
     ref.read(realtimeChannelConnectedProvider('qr-order-requests')),
@@ -49,7 +57,27 @@ final qrInboxProvider = ChangeNotifierProvider.autoDispose((ref) {
     (_, value) => controller.setRealtimeConnected(value),
   );
   return controller;
-});
+}
+
+/// Requests from table QR codes.
+final qrInboxProvider = ChangeNotifierProvider.autoDispose(
+  (ref) => _inbox(ref, QrEntryType.table),
+);
+
+/// Requests from the restaurant-wide takeaway menu QR.
+final qrTakeawayInboxProvider = ChangeNotifierProvider.autoDispose(
+  (ref) => _inbox(ref, QrEntryType.restaurant),
+);
+
+ChangeNotifierProvider<QrInboxController> qrInboxFor(QrEntryType type) =>
+    type == QrEntryType.table ? qrInboxProvider : qrTakeawayInboxProvider;
+
+/// Drops a settled request from its inbox without creating the other one.
+void _resolveInInbox(Ref ref, QrRequest request) {
+  final inbox = qrInboxFor(request.entryType);
+  if (ref.exists(inbox)) ref.read(inbox).resolve(request.id);
+}
+
 final qrReviewProvider = ChangeNotifierProvider.autoDispose
     .family<QrReviewController, String>((ref, id) {
       ref.watch(orderScopeProvider);
@@ -75,7 +103,10 @@ final qrReviewProvider = ChangeNotifierProvider.autoDispose
                 .read(orderDetailProvider(result.order.id))
                 .applySubmission(result.order);
           }
-          ref.read(qrInboxProvider).resolve(result.requestId);
+          for (final type in QrEntryType.values) {
+            final inbox = qrInboxFor(type);
+            if (ref.exists(inbox)) ref.read(inbox).resolve(result.requestId);
+          }
         },
         onResolved: (request) {
           final orderId = request.approvedOrderId;
@@ -84,7 +115,7 @@ final qrReviewProvider = ChangeNotifierProvider.autoDispose
                 .read(orderEventsProvider)
                 .emit(orderId, request.approvedSessionId);
           }
-          ref.read(qrInboxProvider).resolve(request.id);
+          _resolveInInbox(ref, request);
           ref
               .read(tableEventsProvider)
               .emit(

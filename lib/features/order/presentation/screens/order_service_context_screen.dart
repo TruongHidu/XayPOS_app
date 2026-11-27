@@ -54,127 +54,143 @@ class OrderServiceContextScreen extends ConsumerWidget {
     final menuAllowed = AccessPolicy.canMenu(session, 'MENU_VIEW');
     // Each part shows only to someone who can use it, instead of a notice.
     final qrAllowed = AccessPolicy.canHandleQrRequests(session);
-    final body = Column(
-      children: [
-        if (c.tableAccess) ...[
-          Row(
-            children: [
-              for (final filter in [
-                (null, 'Tất cả'),
-                (true, 'Sử dụng'),
-                (false, 'Còn trống'),
-              ])
-                Expanded(
-                  child: _OccupancyTab(
-                    key: ValueKey('table-filter-${filter.$1}'),
-                    label: filter.$2,
-                    // Counts follow the loaded snapshot; hide them until then.
-                    count: c.loading && c.countWhere(null) == 0
-                        ? null
-                        : c.countWhere(filter.$1),
-                    selected: c.query.occupied == filter.$1,
-                    onTap: c.selecting
-                        ? null
-                        : () => c.filter(
-                            occupied: filter.$1,
-                            areaId: c.query.areaId,
-                          ),
-                  ),
-                ),
-            ],
-          ),
-          const Divider(height: 1),
-        ],
-        if (qrAllowed)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => showQrRequestInbox(
-                      context,
-                      ref,
-                      tableNames: {
-                        for (final table in c.tables) table.id: table.name,
-                      },
-                    ),
-                    icon: Icon(
-                      qr.failure == null ? Icons.qr_code_2 : Icons.sync_problem,
-                    ),
-                    label: Text('Yêu cầu QR (${qr.pending.length})'),
-                  ),
-                  if (qr.failure != null)
-                    const StatusBadge(
-                      label: 'QR chưa đồng bộ',
-                      tone: AppTone.warning,
-                      icon: Icons.sync_problem,
-                    ),
-                  if (qr.arrivals > 0 && qr.failure == null)
-                    StatusBadge(
-                      label: 'Có ${qr.arrivals} yêu cầu QR mới',
-                      tone: AppTone.info,
-                      dot: true,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        if (c.tableAccess)
-          SizedBox(
-            height: 58 + (MediaQuery.textScalerOf(context).scale(14) - 14) * 2,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+    // Filters scroll away with the tables and float back on a small scroll
+    // up, so a short phone or large text keeps room for the tables. Opaque,
+    // so cards never show through it while it floats over them.
+    final header = ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (c.tableAccess) ...[
+            Row(
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: const Text('Tất cả khu vực'),
-                    selected: c.query.areaId == null,
-                    onSelected: c.selecting
-                        ? null
-                        : (_) => c.filter(occupied: c.query.occupied),
-                  ),
-                ),
-                for (final area in c.areas)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(area.name),
-                      selected: c.query.areaId == area.id,
-                      onSelected: c.selecting
+                for (final filter in [
+                  (null, 'Tất cả'),
+                  (true, 'Sử dụng'),
+                  (false, 'Còn trống'),
+                ])
+                  Expanded(
+                    child: _OccupancyTab(
+                      key: ValueKey('table-filter-${filter.$1}'),
+                      label: filter.$2,
+                      // Counts follow the loaded snapshot; hide them until then.
+                      count: c.loading && c.countWhere(null) == 0
                           ? null
-                          : (_) => c.filter(
-                              occupied: c.query.occupied,
-                              areaId: area.id,
+                          : c.countWhere(filter.$1),
+                      selected: c.query.occupied == filter.$1,
+                      onTap: c.selecting
+                          ? null
+                          : () => c.filter(
+                              occupied: filter.$1,
+                              areaId: c.query.areaId,
                             ),
                     ),
                   ),
               ],
             ),
-          ),
-        // Cards stay visible but locked without the menu; say why once.
-        if (!menuAllowed && (c.takeawayAllowed || c.dineInAllowed))
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: Text(
-              'Bạn chưa có quyền xem thực đơn nên chưa chọn được món. Liên hệ người quản lý để được cấp quyền.',
+            const Divider(height: 1),
+          ],
+          if (qrAllowed)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => showQrRequestInbox(
+                        context,
+                        ref,
+                        tableNames: {
+                          for (final table in c.tables) table.id: table.name,
+                        },
+                      ),
+                      icon: Icon(
+                        qr.failure == null
+                            ? Icons.qr_code_2
+                            : Icons.sync_problem,
+                      ),
+                      label: Text('Yêu cầu QR (${qr.pending.length})'),
+                    ),
+                    if (qr.failure != null)
+                      const StatusBadge(
+                        label: 'QR chưa đồng bộ',
+                        tone: AppTone.warning,
+                        icon: Icons.sync_problem,
+                      ),
+                    if (qr.arrivals > 0 && qr.failure == null)
+                      StatusBadge(
+                        label: 'Có ${qr.arrivals} yêu cầu QR mới',
+                        tone: AppTone.info,
+                        dot: true,
+                      ),
+                  ],
+                ),
+              ),
             ),
+          if (c.tableAccess)
+            SizedBox(
+              height:
+                  58 + (MediaQuery.textScalerOf(context).scale(14) - 14) * 2,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: const Text('Tất cả khu vực'),
+                      selected: c.query.areaId == null,
+                      onSelected: c.selecting
+                          ? null
+                          : (_) => c.filter(occupied: c.query.occupied),
+                    ),
+                  ),
+                  for (final area in c.areas)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(area.name),
+                        selected: c.query.areaId == area.id,
+                        onSelected: c.selecting
+                            ? null
+                            : (_) => c.filter(
+                                occupied: c.query.occupied,
+                                areaId: area.id,
+                              ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          // Cards stay visible but locked without the menu; say why once.
+          if (!menuAllowed && (c.takeawayAllowed || c.dineInAllowed))
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text(
+                'Bạn chưa có quyền xem thực đơn nên chưa chọn được món. Liên hệ người quản lý để được cấp quyền.',
+              ),
+            ),
+          OrderFailurePanel(failure: c.areasFailure, retry: c.loadAreas),
+          OrderFailurePanel(failure: c.failure, retry: c.refresh),
+          OrderFailurePanel(
+            failure: c.billsFailure,
+            retry: c.load,
+            label: 'Tải lại tiền đơn',
           ),
+        ],
+      ),
+    );
+    final body = Column(
+      children: [
+        // Outside the scroll view: a table picked while scrolled down still
+        // shows that it is loading.
         if (c.loading || c.billsLoading || c.selecting)
           const LinearProgressIndicator(),
-        OrderFailurePanel(failure: c.areasFailure, retry: c.loadAreas),
-        OrderFailurePanel(failure: c.failure, retry: c.refresh),
-        OrderFailurePanel(
-          failure: c.billsFailure,
-          retry: c.load,
-          label: 'Tải lại tiền đơn',
-        ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: c.refresh,
@@ -182,90 +198,113 @@ class OrderServiceContextScreen extends ConsumerWidget {
               builder: (context, constraints) {
                 final tables = c.tables;
                 final takeaway = c.takeawayAllowed;
-                return GridView.builder(
+                return CustomScrollView(
                   key: const ValueKey('order-table-grid'),
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount:
-                        qrAllowed &&
-                            qr.pending.isNotEmpty &&
-                            MediaQuery.textScalerOf(context).scale(14) > 22
-                        ? (constraints.maxWidth / 320).floor().clamp(1, 6)
-                        : constraints.maxWidth < 300
-                        ? 1
-                        : constraints.maxWidth < 600
-                        ? 2
-                        : (constraints.maxWidth / 200).floor().clamp(3, 6),
-                    crossAxisSpacing: AppSpacing.md,
-                    mainAxisSpacing: AppSpacing.md,
-                    // Includes the status strip and badge; 22 of it is the
-                    // guests · seated-for line.
-                    mainAxisExtent:
-                        192 +
-                        (MediaQuery.textScalerOf(context).scale(14) - 14) * 8 +
-                        (!qrAllowed || qr.pending.isEmpty
-                            ? 0
-                            : 52 +
-                                  (MediaQuery.textScalerOf(context).scale(14) -
-                                          14) *
-                                      2),
-                  ),
-                  itemCount: tables.length + (takeaway ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (takeaway && index == 0) {
-                      return _TakeawayCard(menuAllowed: menuAllowed);
-                    }
-                    final table = tables[index - (takeaway ? 1 : 0)];
-                    final tile = c.tile(table);
-                    final qrRequests = qrAllowed
-                        ? qr.forTable(table.id, table.currentSession?.id).length
-                        : 0;
-                    final hasUnconfirmedOrder =
-                        tile.order?.status == OrderStatus.open;
-                    final subtitle = switch (tile.billState) {
-                      TableBillState.noSession => 'Còn trống',
-                      TableBillState.noOrder => 'Đang sử dụng · Chưa có đơn',
-                      TableBillState.inconsistent => 'Cần đồng bộ phiên/đơn',
-                      TableBillState.ready when hasUnconfirmedOrder =>
-                        'Chưa xác nhận',
-                      _ => 'Đang sử dụng',
-                    };
-                    final amount = switch (tile.billState) {
-                      TableBillState.ready =>
-                        'Tổng: ${orderMoney(BigInt.from(tile.order!.totalAmount.minorUnits), currency: tile.order!.currencyCode)}',
-                      TableBillState.loading => 'Đang tải tiền đơn…',
-                      TableBillState.unknown => 'Chưa tải được tiền đơn',
-                      TableBillState.forbidden => 'Không có quyền xem đơn',
-                      TableBillState.inconsistent => '—',
-                      _ => null,
-                    };
-                    return OrderContextCard(
-                      key: ValueKey('order-table-${table.id}'),
-                      name: table.name,
-                      icon: Icons.table_restaurant,
-                      hasOrder: tile.order != null,
-                      hasUnconfirmedOrder: hasUnconfirmedOrder,
-                      guests: table.currentSession?.guestCount,
-                      seatedSince: table.currentSession?.openedAt,
-                      qrRequests: qrRequests,
-                      onQrTap: qrRequests == 0
-                          ? null
-                          : () => showQrRequestInbox(
-                              context,
-                              ref,
-                              tableId: table.id,
-                              tableNames: {table.id: table.name},
-                            ),
-                      subtitle: table.area?.active == false
-                          ? '$subtitle\nKhu vực ngừng hoạt động'
-                          : subtitle,
-                      amount: amount,
-                      onTap: c.canSelect(table)
-                          ? () => _select(context, ref, table)
-                          : null,
-                    );
-                  },
+                  slivers: [
+                    SliverFloatingHeader(child: header),
+                    SliverPadding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      sliver: SliverGrid.builder(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount:
+                              qrAllowed &&
+                                  qr.pending.isNotEmpty &&
+                                  MediaQuery.textScalerOf(context).scale(14) >
+                                      22
+                              ? (constraints.maxWidth / 320).floor().clamp(1, 6)
+                              : constraints.maxWidth < 300
+                              ? 1
+                              : constraints.maxWidth < 600
+                              ? 2
+                              : (constraints.maxWidth / 200).floor().clamp(
+                                  3,
+                                  6,
+                                ),
+                          crossAxisSpacing: AppSpacing.md,
+                          mainAxisSpacing: AppSpacing.md,
+                          // Includes the status strip and badge; 22 of it is the
+                          // guests · seated-for line.
+                          mainAxisExtent:
+                              192 +
+                              (MediaQuery.textScalerOf(context).scale(14) -
+                                      14) *
+                                  8 +
+                              (!qrAllowed || qr.pending.isEmpty
+                                  ? 0
+                                  : 52 +
+                                        (MediaQuery.textScalerOf(
+                                                  context,
+                                                ).scale(14) -
+                                                14) *
+                                            2),
+                        ),
+                        itemCount: tables.length + (takeaway ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (takeaway && index == 0) {
+                            return _TakeawayCard(menuAllowed: menuAllowed);
+                          }
+                          final table = tables[index - (takeaway ? 1 : 0)];
+                          final tile = c.tile(table);
+                          final qrRequests = qrAllowed
+                              ? qr
+                                    .forTable(
+                                      table.id,
+                                      table.currentSession?.id,
+                                    )
+                                    .length
+                              : 0;
+                          final hasUnconfirmedOrder =
+                              tile.order?.status == OrderStatus.open;
+                          final subtitle = switch (tile.billState) {
+                            TableBillState.noSession => 'Còn trống',
+                            TableBillState.noOrder =>
+                              'Đang sử dụng · Chưa có đơn',
+                            TableBillState.inconsistent =>
+                              'Cần đồng bộ phiên/đơn',
+                            TableBillState.ready when hasUnconfirmedOrder =>
+                              'Chưa xác nhận',
+                            _ => 'Đang sử dụng',
+                          };
+                          final amount = switch (tile.billState) {
+                            TableBillState.ready =>
+                              'Tổng: ${orderMoney(BigInt.from(tile.order!.totalAmount.minorUnits), currency: tile.order!.currencyCode)}',
+                            TableBillState.loading => 'Đang tải tiền đơn…',
+                            TableBillState.unknown => 'Chưa tải được tiền đơn',
+                            TableBillState.forbidden =>
+                              'Không có quyền xem đơn',
+                            TableBillState.inconsistent => '—',
+                            _ => null,
+                          };
+                          return OrderContextCard(
+                            key: ValueKey('order-table-${table.id}'),
+                            name: table.name,
+                            icon: Icons.table_restaurant,
+                            hasOrder: tile.order != null,
+                            hasUnconfirmedOrder: hasUnconfirmedOrder,
+                            guests: table.currentSession?.guestCount,
+                            seatedSince: table.currentSession?.openedAt,
+                            qrRequests: qrRequests,
+                            onQrTap: qrRequests == 0
+                                ? null
+                                : () => showQrRequestInbox(
+                                    context,
+                                    ref,
+                                    tableId: table.id,
+                                    tableNames: {table.id: table.name},
+                                  ),
+                            subtitle: table.area?.active == false
+                                ? '$subtitle\nKhu vực ngừng hoạt động'
+                                : subtitle,
+                            amount: amount,
+                            onTap: c.canSelect(table)
+                                ? () => _select(context, ref, table)
+                                : null,
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 );
               },
             ),

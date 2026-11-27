@@ -2,12 +2,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_status_colors.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../../order/domain/entities/order_entities.dart';
 import '../../domain/entities/kitchen_queue.dart';
 import '../controllers/kitchen_display_controller.dart';
+import '../controllers/kitchen_order_action_controller.dart';
 import '../providers/kitchen_providers.dart';
 import '../widgets/kitchen_cards.dart';
 import '../widgets/kitchen_action_confirmation_dialog.dart';
@@ -27,6 +28,9 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
   ModalRoute<void>? _route;
   RouteObserver<ModalRoute<void>>? _observer;
   bool _servingExpanded = true;
+
+  /// Phones keep search behind an icon until it is needed.
+  bool _searchOpen = false;
   @override
   void initState() {
     super.initState();
@@ -134,12 +138,11 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
       });
     }
     if (!display.can('KITCHEN_VIEW')) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Bạn chưa có quyền xem màn hình bếp, hoặc gói đang dùng chưa có tính năng này. Liên hệ người quản lý để được hỗ trợ.',
-          ),
+      return const SingleChildScrollView(
+        child: EmptyState(
+          icon: Icons.lock_outline,
+          message:
+              'Bạn chưa có quyền xem màn hình bếp, hoặc gói đang dùng chưa có tính năng này. Liên hệ người quản lý để được hỗ trợ.',
         ),
       );
     }
@@ -162,12 +165,20 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
     final groups = display.visibleOrders.values.toList();
     final serving = display.servingOrders;
     return ColoredBox(
-      color: KitchenStyle.background,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final phone = width < AppBreakpoints.medium;
+          // A landscape tablet keeps the dish summary in a column of its own.
+          final split = width >= AppBreakpoints.expanded;
+          final large = split;
+          final gutter = AppSpacing.pageGutter(width);
+          final cardsWidth = split ? width - _summaryWidth : width;
           final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-          final minWidth = 280.0 * scale.clamp(1, 1.5);
-          final columns = ((constraints.maxWidth - 16) / (minWidth + 12))
+          // Fewer columns when the text is large.
+          final minWidth = (large ? 300.0 : 280.0) * scale.clamp(1, 1.5);
+          final columns = ((cardsWidth - 2 * gutter) / (minWidth + 12))
               .floor()
               .clamp(1, 4);
           final count = display.mode == KitchenViewMode.items
@@ -182,376 +193,87 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
                     e.value.failure != null,
               )
               .toList();
-          return CustomScrollView(
+          final summary = KitchenSummaryBar(
+            items: display.items,
+            complete: display.complete,
+          );
+          final hasSummary = summarizeKitchenDishes(display.items).isNotEmpty;
+
+          final board = CustomScrollView(
             key: const PageStorageKey('kitchen-scroll'),
             slivers: [
+              // Toolbar, notices, cards and summary share one scroll, so a
+              // short screen or the keyboard never leaves fixed bars only.
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  AppSpacing.md,
+                  gutter,
+                  AppSpacing.sm,
+                ),
                 sliver: SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _search,
-                              onChanged: display.setSearch,
-                              maxLength: 100,
-                              decoration: const InputDecoration(
-                                hintText: 'Tìm món, mã đơn, tên bàn…',
-                                prefixIcon: Icon(Icons.search, size: 20),
-                                counterText: '',
-                                isDense: true,
-                                filled: true,
-                                fillColor: Colors.white,
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 10,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: AppRadius.buttonAll,
-                                  borderSide: BorderSide(
-                                    color: AppColors.grey300,
-                                  ),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: AppRadius.buttonAll,
-                                  borderSide: BorderSide(
-                                    color: AppColors.grey300,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            tooltip: display.soundEnabled
-                                ? 'Tắt âm báo món mới'
-                                : 'Bật âm báo món mới',
-                            onPressed: display.toggleSound,
-                            icon: Icon(
-                              display.soundEnabled
-                                  ? Icons.volume_up_outlined
-                                  : Icons.volume_off_outlined,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Tải lại hàng đợi',
-                            onPressed: display.loading ? null : display.refresh,
-                            icon: display.loading && display.items.isNotEmpty
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.refresh),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (final mode in KitchenViewMode.values) ...[
-                              ChoiceChip(
-                                label: Text(
-                                  mode == KitchenViewMode.items
-                                      ? 'Theo món'
-                                      : 'Theo đơn',
-                                ),
-                                selected: display.mode == mode,
-                                onSelected: (_) => display.setMode(mode),
-                              ),
-                              const SizedBox(width: 6),
-                            ],
-                            Container(
-                              width: 1,
-                              height: 24,
-                              margin: const EdgeInsets.symmetric(horizontal: 6),
-                              color: AppColors.grey300,
-                            ),
-                            ChoiceChip(
-                              key: const ValueKey('kitchen-filter-todo'),
-                              label: Text('Cần làm (${display.todoCount})'),
-                              selected: display.todoOnly,
-                              onSelected: (_) => display.showTodo(),
-                            ),
-                            const SizedBox(width: 6),
-                            ChoiceChip(
-                              label: Text('Tất cả (${display.items.length})'),
-                              selected:
-                                  !display.todoOnly && display.filter == null,
-                              onSelected: (_) => display.setFilter(null),
-                            ),
-                            for (final status in kitchenStatuses) ...[
-                              const SizedBox(width: 6),
-                              ChoiceChip(
-                                label: Text(
-                                  '${KitchenStyle.label(status)} (${display.countOf(status)})',
-                                ),
-                                selected:
-                                    !display.todoOnly &&
-                                    display.filter == status,
-                                onSelected: (_) => display.setFilter(status),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        display.lastUpdated == null
-                            ? 'Đang tải hàng đợi'
-                            : (display.loading
-                                  ? 'Đang đồng bộ...'
-                                  : 'Cập nhật ${_time(display.lastUpdated!)}'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.grey700,
-                        ),
-                      ),
-                      if (display.loading && display.items.isEmpty) ...[
-                        const SizedBox(height: 12),
-                        const LinearProgressIndicator(),
-                        Text(
-                          'Đang tải đủ hàng đợi · ${display.loadedPages} trang đã tải',
-                        ),
-                      ],
-                      if (display.items.isNotEmpty)
-                        SizedBox(
-                          height: 4,
-                          child: display.loading
-                              ? const LinearProgressIndicator(minHeight: 2)
-                              : const SizedBox(height: 4),
-                        ),
-                      if (!display.complete && !display.loading)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 12),
-                          child: Text(
-                            'Dữ liệu chưa đầy đủ hoặc đã cũ. Tải lại trước khi thao tác cả đơn.',
-                          ),
-                        ),
-                      if (display.inconsistentOrders.isNotEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 12),
-                          child: Text(
-                            'Một số đơn đang thay đổi giữa các trang. Vui lòng tải lại để đối chiếu.',
-                          ),
-                        ),
-                      for (final error in display.failures.entries)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${KitchenStyle.label(error.key)}: ${error.value.message}',
-                              ),
-                              TextButton(
-                                onPressed: display.loading
-                                    ? null
-                                    : display.refresh,
-                                child: const Text('Thử tải lại'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      for (final e in trouble)
-                        Card(
-                          color: AppColors.warningTint,
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Đơn ${display.forOrder(e.key).firstOrNull?.orderCode ?? e.value.lastResponse?.summary.orderCode ?? e.key}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  e.value.busy
-                                      ? 'Đang cập nhật trạng thái…'
-                                      : e.value.uncertain
-                                      ? 'Chưa xác định kết quả. Cần kiểm tra lại đúng thao tác; tải hiện trạng không xác nhận lần gửi này.'
-                                      : e.value.failure?.message ??
-                                            'Hãy xem lại dữ liệu mới.',
-                                ),
-                                if (e.value.uncertain)
-                                  TextButton(
-                                    onPressed: actions.canRetry(e.key)
-                                        ? () => actions.retry(e.key)
-                                        : null,
-                                    child: const Text(
-                                      'Kiểm tra lại đúng thao tác',
-                                    ),
-                                  ),
-                                if (e.value.needsReview)
-                                  TextButton(
-                                    onPressed: display.complete && !e.value.busy
-                                        ? () => actions.review(e.key)
-                                        : null,
-                                    child: const Text('Đã xem dữ liệu mới'),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
+                      _toolbar(display, phone: phone),
+                      ..._notices(display, actions, trouble),
                     ],
                   ),
                 ),
               ),
+              if (!split && hasSummary)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    gutter,
+                    AppSpacing.xs,
+                    gutter,
+                    AppSpacing.md,
+                  ),
+                  sliver: SliverToBoxAdapter(child: summary),
+                ),
               if (count == 0 && !display.loading)
-                SliverToBoxAdapter(
-                  child: EmptyState(
-                    icon: Icons.soup_kitchen_outlined,
-                    message: display.items.isEmpty && display.complete
-                        ? 'Bếp đã xử lý hết món. Chưa có món trong hàng đợi.'
-                        : display.todoOnly && display.search.isEmpty
-                        ? 'Không còn món cần nấu.'
-                        : 'Không có món phù hợp trong dữ liệu đã tải.',
+                SliverToBoxAdapter(child: _empty(display)),
+              if (count == 0 && display.loading && display.items.isEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  sliver: SliverToBoxAdapter(
+                    child: ListSkeleton(
+                      count: columns * 2,
+                      height: 220,
+                      minColumnWidth: minWidth,
+                      maxColumns: columns,
+                    ),
                   ),
                 ),
               SliverPadding(
-                padding: const EdgeInsets.all(12),
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  AppSpacing.sm,
+                  gutter,
+                  AppSpacing.md,
+                ),
                 sliver: SliverList.builder(
                   itemCount: (count / columns).ceil(),
                   itemBuilder: (context, index) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         for (var column = 0; column < columns; column++) ...[
-                          if (column > 0) const SizedBox(width: 12),
+                          if (column > 0) const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: index * columns + column >= count
                                 ? const SizedBox.shrink()
-                                : Builder(
-                                    builder: (context) {
-                                      final i = index * columns + column;
-                                      if (display.mode ==
-                                          KitchenViewMode.items) {
-                                        final row = rows[i];
-                                        final next =
-                                            row.itemStatus ==
-                                                OrderItemStatus.pending
-                                            ? KitchenAction.startCooking
-                                            : KitchenAction.markReady;
-                                        final card = KitchenItemCard(
-                                          key: ValueKey(
-                                            'kitchen-item-${row.key}',
-                                          ),
-                                          item: row,
-                                          clock: display.clock,
-                                          busy:
-                                              actions
-                                                  .state(row.orderId)
-                                                  ?.busy ==
-                                              true,
-                                          onStart:
-                                              actions.canAct(
-                                                row,
-                                                KitchenAction.startCooking,
-                                              )
-                                              ? () => _act(
-                                                  row,
-                                                  KitchenAction.startCooking,
-                                                )
-                                              : null,
-                                          onReady:
-                                              actions.canAct(
-                                                row,
-                                                KitchenAction.markReady,
-                                              )
-                                              ? () => _act(
-                                                  row,
-                                                  KitchenAction.markReady,
-                                                )
-                                              : null,
-                                          onServe:
-                                              actions.canAct(
-                                                row,
-                                                KitchenAction.markServed,
-                                              )
-                                              ? () => _act(
-                                                  row,
-                                                  KitchenAction.markServed,
-                                                )
-                                              : null,
-                                        );
-                                        if (!actions.canAct(row, next)) {
-                                          return card;
-                                        }
-                                        // The queue moves the card itself once
-                                        // the action lands.
-                                        return Dismissible(
-                                          key: ValueKey(
-                                            'kitchen-swipe-${row.key}',
-                                          ),
-                                          direction:
-                                              DismissDirection.startToEnd,
-                                          confirmDismiss: (_) async {
-                                            unawaited(_act(row, next));
-                                            return false;
-                                          },
-                                          background: _swipeHint(
-                                            next == KitchenAction.startCooking
-                                                ? 'Bắt đầu nấu'
-                                                : 'Đã xong',
-                                          ),
-                                          child: card,
-                                        );
-                                      }
-                                      final group = groups[i];
-                                      return KitchenOrderCard(
-                                        key: ValueKey(
-                                          'kitchen-order-${group.first.orderId}',
-                                        ),
-                                        items: group,
-                                        clock: display.clock,
-                                        complete: display.orderComplete(
-                                          group.first.orderId,
-                                        ),
-                                        busy:
-                                            actions
-                                                .state(group.first.orderId)
-                                                ?.busy ==
-                                            true,
-                                        orderStatus: display
-                                            .orderStatuses[group.first.orderId],
-                                        actionFor: (row) {
-                                          final action =
-                                              row.itemStatus ==
-                                                  OrderItemStatus.pending
-                                              ? KitchenAction.startCooking
-                                              : KitchenAction.markReady;
-                                          return actions.canAct(row, action)
-                                              ? () => _act(row, action)
-                                              : null;
-                                        },
-                                        onReadyOrder:
-                                            actions.canReadyOrder(
-                                              group.first.orderId,
-                                            )
-                                            ? () => _act(
-                                                group.first,
-                                                KitchenAction.markReady,
-                                                wholeOrder: true,
-                                              )
-                                            : null,
-                                        onServeOrder:
-                                            actions.canServeOrder(
-                                              group.first.orderId,
-                                            )
-                                            ? () => _serve(group.first)
-                                            : null,
-                                      );
-                                    },
+                                : display.mode == KitchenViewMode.items
+                                ? _itemCard(
+                                    display,
+                                    actions,
+                                    rows[index * columns + column],
+                                  )
+                                : _orderCard(
+                                    display,
+                                    actions,
+                                    groups[index * columns + column],
                                   ),
                           ),
                         ],
@@ -562,7 +284,12 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
               ),
               if (display.todoOnly && serving.isNotEmpty)
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  padding: EdgeInsets.fromLTRB(
+                    gutter,
+                    0,
+                    gutter,
+                    AppSpacing.xxl,
+                  ),
                   sliver: SliverToBoxAdapter(
                     child: KitchenServingList(
                       orders: serving,
@@ -577,37 +304,677 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
                     ),
                   ),
                 ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                sliver: SliverToBoxAdapter(
-                  child: KitchenSummaryBar(
-                    items: display.items,
-                    complete: display.complete,
-                  ),
-                ),
-              ),
             ],
+          );
+
+          return KitchenDensity(
+            large: large,
+            child: split
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: board),
+                      SizedBox(
+                        width: _summaryWidth,
+                        child: SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(
+                            0,
+                            AppSpacing.md,
+                            gutter,
+                            AppSpacing.xxl,
+                          ),
+                          child: summary,
+                        ),
+                      ),
+                    ],
+                  )
+                : board,
           );
         },
       ),
     );
   }
 
-  Widget _swipeHint(String label) => Container(
-    alignment: Alignment.centerLeft,
-    padding: const EdgeInsets.symmetric(horizontal: 20),
-    decoration: const BoxDecoration(
-      color: AppColors.success,
-      borderRadius: AppRadius.mdAll,
-    ),
-    child: Text(
-      label,
-      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-    ),
+  static const double _summaryWidth = 296;
+
+  /// Status filters in order, each with its count; "–" until loaded.
+  List<_StatusFilter> _filters(KitchenDisplayController display) {
+    String count(int value) =>
+        display.items.isEmpty && display.loading ? '–' : '$value';
+    return [
+      _StatusFilter(
+        key: const ValueKey('kitchen-filter-todo'),
+        label: 'Cần làm',
+        count: count(display.todoCount),
+        selected: display.todoOnly,
+        apply: display.showTodo,
+      ),
+      _StatusFilter(
+        key: const ValueKey('kitchen-filter-all'),
+        label: 'Tất cả',
+        count: count(display.items.length),
+        selected: !display.todoOnly && display.filter == null,
+        apply: () => display.setFilter(null),
+      ),
+      for (final status in kitchenStatuses)
+        _StatusFilter(
+          key: ValueKey('kitchen-filter-${status.name}'),
+          label: KitchenStyle.label(status),
+          count: count(display.countOf(status)),
+          selected: !display.todoOnly && display.filter == status,
+          apply: () => display.setFilter(status),
+        ),
+    ];
+  }
+
+  Widget _toolbar(KitchenDisplayController display, {required bool phone}) {
+    final theme = Theme.of(context);
+    final filters = _filters(display);
+    final mode = _ModeSwitch(
+      mode: display.mode,
+      onChanged: display.setMode,
+      expand: phone,
+    );
+    final search = TextField(
+      controller: _search,
+      onChanged: display.setSearch,
+      maxLength: 100,
+      autofocus: phone,
+      decoration: InputDecoration(
+        hintText: 'Tìm món, mã đơn, tên bàn…',
+        prefixIcon: const Icon(Icons.search),
+        counterText: '',
+        suffixIcon: phone
+            ? IconButton(
+                tooltip: 'Đóng tìm kiếm',
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  _search.clear();
+                  display.setSearch('');
+                  setState(() => _searchOpen = false);
+                },
+              )
+            : null,
+      ),
+    );
+    final sound = TextButton.icon(
+      onPressed: display.toggleSound,
+      icon: Icon(
+        display.soundEnabled
+            ? Icons.volume_up_outlined
+            : Icons.volume_off_outlined,
+      ),
+      label: Text('Âm báo: ${display.soundEnabled ? 'Bật' : 'Tắt'}'),
+    );
+    final refresh = IconButton(
+      tooltip: 'Tải lại hàng đợi',
+      onPressed: display.loading ? null : display.refresh,
+      icon: display.loading && display.items.isNotEmpty
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.refresh),
+    );
+    final showSearch = !phone || _searchOpen || _search.text.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            if (showSearch) Expanded(child: search) else const Spacer(),
+            if (!showSearch)
+              IconButton(
+                tooltip: 'Tìm món, mã đơn, tên bàn',
+                onPressed: () => setState(() => _searchOpen = true),
+                icon: const Icon(Icons.search),
+              ),
+            // Phones show the sound state in the line below instead.
+            if (phone)
+              IconButton(
+                tooltip: display.soundEnabled
+                    ? 'Tắt âm báo món mới'
+                    : 'Bật âm báo món mới',
+                onPressed: display.toggleSound,
+                icon: Icon(
+                  display.soundEnabled
+                      ? Icons.volume_up_outlined
+                      : Icons.volume_off_outlined,
+                ),
+              )
+            else
+              Tooltip(
+                message: display.soundEnabled
+                    ? 'Tắt âm báo món mới'
+                    : 'Bật âm báo món mới',
+                child: sound,
+              ),
+            refresh,
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            mode,
+            if (phone)
+              _FilterButton(
+                filter: filters.firstWhere(
+                  (f) => f.selected,
+                  orElse: () => filters.first,
+                ),
+                onPressed: () => _pickFilter(filters),
+              )
+            else
+              for (final f in filters)
+                ChoiceChip(
+                  key: f.key,
+                  showCheckmark: false,
+                  selected: f.selected,
+                  onSelected: (_) => f.apply(),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(f.label),
+                      const SizedBox(width: AppSpacing.sm),
+                      _CountPill(f.count, strong: f.selected),
+                    ],
+                  ),
+                ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          (display.lastUpdated == null
+                  ? 'Đang tải hàng đợi'
+                  : (display.loading
+                        ? 'Đang đồng bộ...'
+                        : 'Cập nhật ${_time(display.lastUpdated!)}')) +
+              (phone
+                  ? ' · Âm báo: ${display.soundEnabled ? 'Bật' : 'Tắt'}'
+                  : ''),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        if (display.items.isNotEmpty)
+          SizedBox(
+            height: AppSpacing.xs,
+            child: display.loading
+                ? const LinearProgressIndicator(minHeight: 2)
+                : null,
+          ),
+        if (display.loading && display.items.isEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          const LinearProgressIndicator(),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Đang tải đủ hàng đợi · ${display.loadedPages} trang đã tải',
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Phones pick a status from a sheet; one tap applies it and closes.
+  Future<void> _pickFilter(List<_StatusFilter> filters) =>
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheet) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final f in filters)
+                ListTile(
+                  key: f.key,
+                  minTileHeight: 56,
+                  selected: f.selected,
+                  leading: Icon(f.selected ? Icons.check : null),
+                  title: Text(f.label),
+                  trailing: _CountPill(f.count, strong: f.selected),
+                  onTap: () {
+                    f.apply();
+                    Navigator.of(sheet).pop();
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+
+  List<Widget> _notices(
+    KitchenDisplayController display,
+    KitchenOrderActionController actions,
+    List<MapEntry<String, KitchenOrderActionState>> trouble,
+  ) => [
+    if (!display.complete && !display.loading)
+      _Notice(
+        tone: AppTone.warning,
+        icon: Icons.cloud_off_outlined,
+        message:
+            'Dữ liệu chưa đầy đủ hoặc đã cũ. Tải lại trước khi thao tác cả đơn.',
+        action: TextButton(
+          onPressed: display.refresh,
+          child: const Text('Tải lại'),
+        ),
+      ),
+    if (display.inconsistentOrders.isNotEmpty)
+      const _Notice(
+        tone: AppTone.info,
+        icon: Icons.sync_problem_outlined,
+        message:
+            'Một số đơn đang thay đổi giữa các trang. Vui lòng tải lại để đối chiếu.',
+      ),
+    for (final error in display.failures.entries)
+      _Notice(
+        tone: AppTone.danger,
+        icon: Icons.error_outline,
+        message: '${KitchenStyle.label(error.key)}: ${error.value.message}',
+        action: TextButton(
+          onPressed: display.loading ? null : display.refresh,
+          child: const Text('Thử tải lại'),
+        ),
+      ),
+    for (final e in trouble)
+      _Notice(
+        tone: AppTone.warning,
+        icon: e.value.busy ? Icons.sync : Icons.report_problem_outlined,
+        title:
+            'Đơn ${display.forOrder(e.key).firstOrNull?.orderCode ?? e.value.lastResponse?.summary.orderCode ?? e.key}',
+        message: e.value.busy
+            ? 'Đang cập nhật trạng thái…'
+            : e.value.uncertain
+            ? 'Chưa xác định kết quả. Cần kiểm tra lại đúng thao tác; tải hiện trạng không xác nhận lần gửi này.'
+            : e.value.failure?.message ?? 'Hãy xem lại dữ liệu mới.',
+        action: e.value.uncertain
+            ? TextButton(
+                onPressed: actions.canRetry(e.key)
+                    ? () => actions.retry(e.key)
+                    : null,
+                child: const Text('Kiểm tra lại đúng thao tác'),
+              )
+            : e.value.needsReview
+            ? TextButton(
+                onPressed: display.complete && !e.value.busy
+                    ? () => actions.review(e.key)
+                    : null,
+                child: const Text('Đã xem dữ liệu mới'),
+              )
+            : null,
+      ),
+  ];
+
+  /// Empty board or filter, with a shortcut to a status that has dishes.
+  Widget _empty(KitchenDisplayController display) {
+    final elsewhere = display.search.isNotEmpty
+        ? null
+        : kitchenStatuses
+              .where(
+                (s) =>
+                    display.countOf(s) > 0 &&
+                    (display.todoOnly || display.filter != s),
+              )
+              .firstOrNull;
+    return EmptyState(
+      icon: Icons.soup_kitchen_outlined,
+      message: display.items.isEmpty && display.complete
+          ? 'Bếp đang trống. Chưa có món trong hàng đợi.'
+          : display.todoOnly && display.search.isEmpty
+          ? 'Không còn món cần nấu.'
+          : display.search.isNotEmpty
+          ? 'Không thấy món khớp “${display.search}”.'
+          : 'Không có món phù hợp trong dữ liệu đã tải.',
+      action: display.search.isNotEmpty
+          ? OutlinedButton(
+              onPressed: () {
+                _search.clear();
+                display.setSearch('');
+              },
+              child: const Text('Xoá tìm kiếm'),
+            )
+          : elsewhere == null
+          ? null
+          : TextButton(
+              onPressed: () => display.setFilter(elsewhere),
+              child: Text(
+                '${KitchenStyle.label(elsewhere)} có ${display.countOf(elsewhere)} món · Xem',
+              ),
+            ),
+    );
+  }
+
+  Widget _itemCard(
+    KitchenDisplayController display,
+    KitchenOrderActionController actions,
+    KitchenQueueItem row,
+  ) {
+    final next = row.itemStatus == OrderItemStatus.pending
+        ? KitchenAction.startCooking
+        : KitchenAction.markReady;
+    final card = KitchenItemCard(
+      key: ValueKey('kitchen-item-${row.key}'),
+      item: row,
+      clock: display.clock,
+      busy: actions.state(row.orderId)?.busy == true,
+      onStart: actions.canAct(row, KitchenAction.startCooking)
+          ? () => _act(row, KitchenAction.startCooking)
+          : null,
+      onReady: actions.canAct(row, KitchenAction.markReady)
+          ? () => _act(row, KitchenAction.markReady)
+          : null,
+      onServe: actions.canAct(row, KitchenAction.markServed)
+          ? () => _act(row, KitchenAction.markServed)
+          : null,
+    );
+    if (!actions.canAct(row, next)) return card;
+    // The queue moves the card itself once the action lands.
+    return Dismissible(
+      key: ValueKey('kitchen-swipe-${row.key}'),
+      direction: DismissDirection.startToEnd,
+      confirmDismiss: (_) async {
+        unawaited(_act(row, next));
+        return false;
+      },
+      background: _swipeHint(
+        next == KitchenAction.startCooking ? 'Bắt đầu nấu' : 'Đã xong',
+      ),
+      child: card,
+    );
+  }
+
+  Widget _orderCard(
+    KitchenDisplayController display,
+    KitchenOrderActionController actions,
+    List<KitchenQueueItem> group,
+  ) => KitchenOrderCard(
+    key: ValueKey('kitchen-order-${group.first.orderId}'),
+    items: group,
+    clock: display.clock,
+    complete: display.orderComplete(group.first.orderId),
+    busy: actions.state(group.first.orderId)?.busy == true,
+    orderStatus: display.orderStatuses[group.first.orderId],
+    actionFor: (row) {
+      final action = row.itemStatus == OrderItemStatus.pending
+          ? KitchenAction.startCooking
+          : KitchenAction.markReady;
+      return actions.canAct(row, action) ? () => _act(row, action) : null;
+    },
+    onReadyOrder: actions.canReadyOrder(group.first.orderId)
+        ? () => _act(group.first, KitchenAction.markReady, wholeOrder: true)
+        : null,
+    onServeOrder: actions.canServeOrder(group.first.orderId)
+        ? () => _serve(group.first)
+        : null,
   );
+
+  Widget _swipeHint(String label) {
+    final success = context.tone(AppTone.success);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: success.foreground,
+        borderRadius: AppRadius.mdAll,
+      ),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: Theme.of(context).colorScheme.onPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   String _time(DateTime date) {
     final local = date.toLocal();
     return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}:${local.second.toString().padLeft(2, '0')}';
+  }
+}
+
+/// "Theo món | Theo đơn": two halves of one button. On phones the halves
+/// share the full width and their labels may wrap.
+class _ModeSwitch extends StatelessWidget {
+  const _ModeSwitch({
+    required this.mode,
+    required this.onChanged,
+    required this.expand,
+  });
+  final KitchenViewMode mode;
+  final ValueChanged<KitchenViewMode> onChanged;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final primary = context.tone(AppTone.primary);
+    Widget half(KitchenViewMode value, String label, IconData icon) {
+      final on = value == mode;
+      final child = Semantics(
+        selected: on,
+        button: true,
+        child: InkWell(
+          onTap: () => onChanged(value),
+          child: ColoredBox(
+            color: on ? primary.background : colors.surface,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      on ? Icons.check : icon,
+                      size: 18,
+                      color: on ? colors.primary : colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: on ? colors.primary : colors.onSurfaceVariant,
+                          fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return expand ? Expanded(child: child) : child;
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.outline),
+        borderRadius: AppRadius.buttonAll,
+      ),
+      child: ClipRRect(
+        borderRadius: AppRadius.buttonAll,
+        child: IntrinsicHeight(
+          child: Row(
+            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              half(KitchenViewMode.items, 'Theo món', Icons.view_list_outlined),
+              VerticalDivider(width: 1, thickness: 1, color: colors.outline),
+              half(
+                KitchenViewMode.orders,
+                'Theo đơn',
+                Icons.receipt_long_outlined,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusFilter {
+  const _StatusFilter({
+    required this.key,
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.apply,
+  });
+  final Key key;
+  final String label, count;
+  final bool selected;
+  final VoidCallback apply;
+}
+
+/// The chosen status and its count; opens the full list in a sheet.
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({required this.filter, required this.onPressed});
+  final _StatusFilter filter;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+    key: const ValueKey('kitchen-filter-menu'),
+    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+    onPressed: onPressed,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.filter_list, size: 18),
+        const SizedBox(width: AppSpacing.sm),
+        Flexible(child: Text(filter.label)),
+        const SizedBox(width: AppSpacing.sm),
+        _CountPill(filter.count, strong: true),
+        const Icon(Icons.arrow_drop_down),
+      ],
+    ),
+  );
+}
+
+class _CountPill extends StatelessWidget {
+  const _CountPill(this.count, {this.strong = false});
+  final String count;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: strong ? colors.primary : colors.surfaceContainerHighest,
+        borderRadius: AppRadius.pillAll,
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              count,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: strong ? colors.onPrimary : colors.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+                height: 1,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One notice above the board: icon, text and an optional action.
+class _Notice extends StatelessWidget {
+  const _Notice({
+    required this.tone,
+    required this.icon,
+    required this.message,
+    this.title,
+    this.action,
+  });
+  final AppTone tone;
+  final IconData icon;
+  final String message;
+  final String? title;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.tone(tone);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Semantics(
+        liveRegion: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.background,
+            borderRadius: AppRadius.buttonAll,
+            border: Border.all(color: colors.border),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(icon, size: 20, color: colors.foreground),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (title != null)
+                        Text(
+                          title!,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: colors.foreground,
+                          ),
+                        ),
+                      Text(
+                        message,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.foreground,
+                        ),
+                      ),
+                      ?action,
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -177,8 +177,14 @@ void main() {
         );
         expect(
           tester
-              .widget<GridView>(find.byKey(const ValueKey('order-table-grid')))
-              .semanticChildCount,
+              .widget<SliverGrid>(
+                find.descendant(
+                  of: find.byKey(const ValueKey('order-table-grid')),
+                  matching: find.byType(SliverGrid),
+                ),
+              )
+              .delegate
+              .estimatedChildCount,
           count + 1,
         );
         expect(tester.takeException(), isNull);

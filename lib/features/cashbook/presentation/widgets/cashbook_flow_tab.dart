@@ -11,6 +11,7 @@ import '../../domain/entities/cashbook_enums.dart';
 import '../../domain/entities/cashbook_records.dart';
 import '../controllers/cashbook_flow_controller.dart';
 import '../providers/cashbook_providers.dart';
+import '../../../../app/theme/app_tokens.dart';
 import 'cashbook_common.dart';
 import 'cashbook_entries_table.dart';
 import 'cashbook_series_chart.dart';
@@ -127,76 +128,184 @@ class CashbookFlowTab extends ConsumerWidget {
   }
 }
 
-class _FlowCriteria extends StatelessWidget {
+/// What the rows and figures below are filtered by. Phones keep one row:
+/// Tất cả / Thu / Chi, then category and method in a sheet, search behind
+/// an icon. Wider screens show every control at once.
+class _FlowCriteria extends StatefulWidget {
   const _FlowCriteria({required this.controller, required this.categories});
   final CashbookFlowController controller;
   final List<CashbookCategory> categories;
 
   @override
+  State<_FlowCriteria> createState() => _FlowCriteriaState();
+}
+
+class _FlowCriteriaState extends State<_FlowCriteria> {
+  bool _searchOpen = false;
+
+  List<CashbookCategory> get _typed => [
+    for (final category in widget.categories)
+      if (widget.controller.filter.type == null ||
+          category.type == widget.controller.filter.type)
+        category,
+  ];
+
+  Widget _type() {
+    final c = widget.controller;
+    return SegmentedButton<CashbookEntryType?>(
+      key: const ValueKey('cashbook-flow-type'),
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(value: null, label: Text('Tất cả')),
+        ButtonSegment(
+          value: CashbookEntryType.income,
+          icon: Icon(Icons.south_west, size: 16),
+          label: Text('Thu'),
+        ),
+        ButtonSegment(
+          value: CashbookEntryType.expense,
+          icon: Icon(Icons.north_east, size: 16),
+          label: Text('Chi'),
+        ),
+      ],
+      selected: {c.filter.type},
+      onSelectionChanged: (value) => c.setType(value.first),
+    );
+  }
+
+  Widget _category({double? width}) {
+    final c = widget.controller;
+    return CashbookDropdown<String>(
+      label: 'Danh mục',
+      width: width ?? 200,
+      value: c.filter.categoryCode,
+      items: [
+        (null, 'Tất cả danh mục'),
+        for (final category in _typed) (category.code, category.name),
+      ],
+      onChanged: c.setCategory,
+    );
+  }
+
+  Widget _method({double width = 170}) {
+    final c = widget.controller;
+    return CashbookDropdown<CashbookPaymentMethod>(
+      label: 'Phương thức',
+      width: width,
+      value: c.filter.paymentMethod,
+      items: [
+        (null, 'Tất cả'),
+        for (final m in CashbookPaymentMethod.values) (m, m.label),
+      ],
+      onChanged: c.setPaymentMethod,
+    );
+  }
+
+  Widget _search() => CashbookSearchField(
+    initial: widget.controller.queryText,
+    hint: 'Tìm mã, người nhận, ghi chú…',
+    onChanged: widget.controller.setQuery,
+  );
+
+  Widget? _clear() => widget.controller.filter.hasCriteria
+      ? TextButton.icon(
+          onPressed: widget.controller.clearCriteria,
+          icon: const Icon(Icons.filter_alt_off_outlined),
+          label: const Text('Bỏ lọc'),
+        )
+      : null;
+
+  /// Category and method in a sheet; a choice applies at once.
+  Future<void> _openSheet() => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (sheet) => ListenableBuilder(
+      listenable: widget.controller,
+      builder: (sheet, _) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.xxl,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Lọc giao dịch', style: Theme.of(sheet).textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.lg),
+            _category(width: double.infinity),
+            const SizedBox(height: AppSpacing.md),
+            _method(width: double.infinity),
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton(
+              onPressed: () => Navigator.of(sheet).pop(),
+              child: const Text('Xong'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  @override
   Widget build(BuildContext context) {
-    final c = controller;
-    final filter = c.filter;
-    final typed = [
-      for (final category in categories)
-        if (filter.type == null || category.type == filter.type) category,
-    ];
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    final clear = _clear();
+    if (!phone) {
+      return Wrap(
+        spacing: AppSpacing.md,
+        runSpacing: AppSpacing.md,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _type(),
+          SizedBox(width: 260, child: _search()),
+          _category(),
+          _method(),
+          ?clear,
+        ],
+      );
+    }
+    final filter = widget.controller.filter;
+    final active =
+        (filter.categoryCode != null ? 1 : 0) +
+        (filter.paymentMethod != null ? 1 : 0);
+    final showSearch = _searchOpen || widget.controller.queryText.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedButton<CashbookEntryType?>(
-          key: const ValueKey('cashbook-flow-type'),
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: null, label: Text('Tất cả')),
-            ButtonSegment(
-              value: CashbookEntryType.income,
-              icon: Icon(Icons.south_west, size: 16),
-              label: Text('Thu'),
-            ),
-            ButtonSegment(
-              value: CashbookEntryType.expense,
-              icon: Icon(Icons.north_east, size: 16),
-              label: Text('Chi'),
+        Row(
+          children: [
+            Expanded(child: _type()),
+            IconButton(
+              tooltip: 'Tìm giao dịch',
+              onPressed: () => setState(() => _searchOpen = !_searchOpen),
+              icon: Icon(showSearch ? Icons.search_off : Icons.search),
             ),
           ],
-          selected: {filter.type},
-          onSelectionChanged: (value) => c.setType(value.first),
         ),
-        SizedBox(
-          width: 260,
-          child: CashbookSearchField(
-            initial: c.queryText,
-            hint: 'Tìm mã, người nhận, ghi chú…',
-            onChanged: c.setQuery,
-          ),
-        ),
-        CashbookDropdown<String>(
-          label: 'Danh mục',
-          value: filter.categoryCode,
-          items: [
-            (null, 'Tất cả danh mục'),
-            for (final category in typed) (category.code, category.name),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('cashbook-criteria-sheet'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: _openSheet,
+              icon: Badge(
+                isLabelVisible: active > 0,
+                label: Text('$active'),
+                child: const Icon(Icons.filter_list),
+              ),
+              label: const Text('Danh mục'),
+            ),
+            ?clear,
           ],
-          onChanged: c.setCategory,
         ),
-        CashbookDropdown<CashbookPaymentMethod>(
-          label: 'Phương thức',
-          width: 170,
-          value: filter.paymentMethod,
-          items: [
-            (null, 'Tất cả'),
-            for (final m in CashbookPaymentMethod.values) (m, m.label),
-          ],
-          onChanged: c.setPaymentMethod,
-        ),
-        if (filter.hasCriteria)
-          TextButton.icon(
-            onPressed: c.clearCriteria,
-            icon: const Icon(Icons.filter_alt_off_outlined),
-            label: const Text('Bỏ lọc'),
-          ),
+        if (showSearch) ...[const SizedBox(height: AppSpacing.sm), _search()],
       ],
     );
   }
