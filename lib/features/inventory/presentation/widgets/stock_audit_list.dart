@@ -5,6 +5,8 @@ import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
+import '../../../../app/theme/app_tokens.dart';
+import '../../../../app/theme/app_status_colors.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../domain/entities/stock_audit.dart';
@@ -22,43 +24,37 @@ class StockAuditList extends ConsumerWidget {
       return const Text('Bạn chưa có quyền hoặc tính năng kiểm kê kho.');
     }
     final c = ref.watch(stockAuditListProvider), q = c.query;
-    final create = c.canManage ? ref.watch(stockAuditCreateProvider) : null;
+    final info = context.tone(AppTone.info);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            if (create != null)
-              FilledButton.icon(
-                onPressed: create.busy
-                    ? null
-                    : () {
-                        if (create.result != null) create.begin();
-                        context.push(stockAuditCreateLocation);
-                      },
-                icon: const Icon(Icons.add),
-                label: Text(
-                  create.uncertain
-                      ? 'Đối chiếu yêu cầu tạo'
-                      : create.dirty && create.result == null
-                      ? 'Tiếp tục phiên đang soạn'
-                      : 'Tạo kiểm kê',
+        // Creating moved to the corner button, reloading to the page header.
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: info.background,
+            border: Border.all(color: info.border),
+            borderRadius: AppRadius.smAll,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, size: 18, color: info.foreground),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Kiểm kê toàn bộ hàng hóa được theo dõi tại thời điểm bắt đầu. Nên thực hiện cuối ca hoặc lúc ít giao dịch.',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: info.foreground),
+                  ),
                 ),
-              ),
-            IconButton(
-              tooltip: 'Tải lại kiểm kê',
-              onPressed: c.loading ? null : c.load,
-              icon: const Icon(Icons.refresh),
+              ],
             ),
-          ],
+          ),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Kiểm kê toàn bộ hàng hóa được theo dõi tại thời điểm bắt đầu. Nên thực hiện cuối ca hoặc lúc ít giao dịch.',
-        ),
-        const SizedBox(height: 16),
         StockFilterLayout(
           listenable: c,
           title: 'Bộ lọc kiểm kê',
@@ -244,39 +240,10 @@ class StockAuditList extends ConsumerWidget {
               spacing: 12,
               children: [
                 for (final row in c.rows)
-                  Card(
-                    margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            row.auditCode,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          StockAuditStatusBadge(row.status),
-                          const SizedBox(height: 12),
-                          Text('${row.warehouseName} · ${row.warehouseCode}'),
-                          Text(
-                            'Đã đếm ${row.countedItemCount}/${row.itemCount} · ${row.changedItemCount} dòng chênh lệch',
-                          ),
-                          Text('Tạo: ${formatLocalDate(row.createdAt)}'),
-                          if (row.note != null)
-                            Text(
-                              row.note!,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          TextButton(
-                            onPressed: () =>
-                                context.push(stockAuditLocation(row.id)),
-                            child: const Text('Chi tiết'),
-                          ),
-                        ],
-                      ),
-                    ),
+                  _AuditRow(
+                    key: ValueKey('stock-audit-${row.id}'),
+                    row: row,
+                    onOpen: () => context.push(stockAuditLocation(row.id)),
                   ),
               ],
             );
@@ -290,6 +257,126 @@ class StockAuditList extends ConsumerWidget {
             onLoadMore: c.loadMore,
           ),
       ],
+    );
+  }
+}
+
+/// One session: its state as an icon and a badge, progress, and where.
+class _AuditRow extends StatelessWidget {
+  const _AuditRow({super.key, required this.row, required this.onOpen});
+  final StockAuditSummary row;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final (tone, icon) = switch (row.status) {
+      StockAuditStatus.counting => (AppTone.warning, Icons.fact_check_outlined),
+      StockAuditStatus.confirmed => (
+        AppTone.success,
+        Icons.check_circle_outline,
+      ),
+      StockAuditStatus.cancelled => (AppTone.neutral, Icons.cancel_outlined),
+      _ => (AppTone.info, Icons.edit_note),
+    };
+    final t = context.tone(tone);
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: CircleAvatar(
+                  radius: 20,
+                  backgroundColor: t.background,
+                  foregroundColor: t.foreground,
+                  child: Icon(icon, size: 22),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      row.auditCode,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        StockAuditStatusBadge(row.status),
+                        InventoryBadge(
+                          'Đã đếm ${row.countedItemCount}/${row.itemCount}',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${row.warehouseName} · ${row.changedItemCount} dòng chênh lệch · '
+                      'Tạo ${formatLocalDate(row.createdAt)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    if (row.note != null)
+                      Text(
+                        row.note!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The corner "+" of Kiểm kê; its tooltip says what it will do.
+class StockAuditCreateFab extends ConsumerWidget {
+  const StockAuditCreateFab({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ref.watch(stockAuditListProvider);
+    if (!c.canManage) return const SizedBox.shrink();
+    final create = ref.watch(stockAuditCreateProvider);
+    final resume = create.uncertain || create.dirty && create.result == null;
+    return FloatingActionButton(
+      tooltip: create.uncertain
+          ? 'Đối chiếu yêu cầu tạo'
+          : resume
+          ? 'Tiếp tục phiên đang soạn'
+          : 'Tạo kiểm kê',
+      onPressed: create.busy
+          ? null
+          : () {
+              if (create.result != null) create.begin();
+              context.push(stockAuditCreateLocation);
+            },
+      child: Icon(resume ? Icons.edit_note : Icons.add),
     );
   }
 }

@@ -13,6 +13,7 @@ import '../../domain/entities/stock_queries.dart';
 import 'inventory_widgets.dart';
 import 'stock_widgets.dart';
 import 'warehouse_picker.dart';
+import '../../../../app/theme/app_tokens.dart';
 
 class StockDocumentList extends ConsumerWidget {
   const StockDocumentList({super.key});
@@ -230,50 +231,13 @@ class StockDocumentList extends ConsumerWidget {
               spacing: 12,
               children: [
                 for (final row in c.rows)
-                  Card(
+                  _DocumentRow(
                     key: ValueKey('stock-document-${row.id}'),
-                    margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            row.documentCode,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              InventoryBadge(row.type.label),
-                              StockStatusBadge(row.status),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Text('${row.warehouseName} · ${row.warehouseCode}'),
-                          Text(
-                            '${row.lineCount} dòng · Giá trị: ${stockDisplay(row.totalCost)}',
-                          ),
-                          Text('Tạo: ${formatLocalDate(row.createdAt)}'),
-                          if (row.note != null)
-                            Text(
-                              row.note!,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: () => showStockDocumentDetailOverlay(
-                              context,
-                              ref,
-                              documentId: row.id,
-                            ),
-                            child: const Text('Chi tiết'),
-                          ),
-                        ],
-                      ),
+                    row: row,
+                    onOpen: () => showStockDocumentDetailOverlay(
+                      context,
+                      ref,
+                      documentId: row.id,
                     ),
                   ),
               ],
@@ -358,6 +322,102 @@ class StockDocumentCreateFab extends ConsumerWidget {
       tooltip: 'Tạo chứng từ',
       directWhenSingle: false,
       options: options,
+    );
+  }
+}
+
+/// One document: its type as an icon, the full code, the amount on the right.
+/// Tapping it opens the details.
+class _DocumentRow extends StatelessWidget {
+  const _DocumentRow({super.key, required this.row, required this.onOpen});
+  final StockDocumentSummary row;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final icon = switch (row.type) {
+      StockDocumentType.receipt => Icons.move_to_inbox_outlined,
+      StockDocumentType.issue => Icons.outbox_outlined,
+      _ => Icons.tune,
+    };
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: CircleAvatar(
+                  radius: 20,
+                  backgroundColor: colors.primaryContainer,
+                  foregroundColor: colors.onPrimaryContainer,
+                  child: Icon(icon, size: 20),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // The whole code, never cut: it is what people search.
+                    Text(
+                      row.documentCode,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        InventoryBadge(row.type.label),
+                        StockStatusBadge(row.status),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      '${row.warehouseName} · ${row.lineCount} dòng · '
+                      'Tạo ${formatLocalDate(row.createdAt)}',
+                      style: muted,
+                    ),
+                    if (row.note != null)
+                      Text(
+                        'Ghi chú: ${row.note!}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: muted,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                stockDisplay(row.totalCost),
+                textAlign: TextAlign.end,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

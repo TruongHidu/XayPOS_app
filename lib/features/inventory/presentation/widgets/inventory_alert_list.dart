@@ -13,6 +13,7 @@ import 'inventory_widgets.dart';
 import 'stock_widgets.dart';
 import 'warehouse_picker.dart';
 import 'inventory_alert_sync_status.dart';
+import '../../../../app/theme/app_tokens.dart';
 
 /// Embedded in the inventory workspace. Its provider is created only while the
 /// tab is mounted; alert rows already contain all metadata, without detail GETs.
@@ -33,20 +34,27 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
       );
     }
     final c = ref.watch(inventoryAlertListProvider), q = c.query;
-    Widget open(InventoryAlert row) => OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+    Widget open(InventoryAlert row) => TextButton.icon(
+      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
       onPressed: () => context.push(inventoryAlertLocation(row.id)),
       icon: const Icon(Icons.visibility_outlined),
       label: const Text('Chi tiết'),
+    );
+    final muted = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const InventoryAlertSyncStatus(),
-        const Text(
-          'Danh sách các lần hàng hóa chạm ngưỡng tồn thấp, kể cả đã xử lý. Đánh dấu “Đã xem” không bổ sung hàng; mở “Tồn thấp hiện tại” để xem hàng đang thiếu.',
+        // One line instead of a paragraph above the list.
+        Text(
+          'Mỗi dòng là một lần hàng hóa chạm ngưỡng tồn thấp. “Đã xem” không bổ sung hàng.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         StockFilterLayout(
           listenable: c,
           title: 'Bộ lọc cảnh báo',
@@ -149,9 +157,38 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
           },
         ),
         const SizedBox(height: 12),
-        Text(
-          'Đang lọc: ${q.status?.label ?? 'Tất cả trạng thái'}',
-          style: const TextStyle(fontWeight: FontWeight.w600),
+        // The common status filters, one tap away; the panel keeps the rest.
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SegmentedButton<String>(
+            key: const ValueKey('alert-status-segments'),
+            showSelectedIcon: false,
+            emptySelectionAllowed: true,
+            segments: [
+              for (final s in const [
+                InventoryAlertStatus.open,
+                InventoryAlertStatus.acknowledged,
+              ])
+                ButtonSegment(value: s.code, label: Text(s.label)),
+              const ButtonSegment(value: 'all', label: Text('Tất cả')),
+            ],
+            selected: {
+              if (q.status == null)
+                'all'
+              else if (q.status != InventoryAlertStatus.resolved)
+                q.status!.code,
+            },
+            onSelectionChanged: (picked) {
+              if (picked.isEmpty) return;
+              c.filter(
+                q.copyWith(
+                  status: () => InventoryAlertStatus.values
+                      .where((s) => s.code == picked.first)
+                      .firstOrNull,
+                ),
+              );
+            },
+          ),
         ),
         if (c.loading)
           const Padding(
@@ -165,9 +202,20 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
         if (c.failure != null && c.hasLoaded)
           const Text('Đang hiển thị kết quả lần tải trước.'),
         if (c.hasLoaded && c.rows.isEmpty && c.failure == null)
-          const EmptyState(
+          EmptyState(
             icon: Icons.notifications_none,
-            message: 'Không có đợt cảnh báo phù hợp với bộ lọc.',
+            message: q.status == null
+                ? 'Không có đợt cảnh báo phù hợp với bộ lọc.'
+                : 'Không có cảnh báo ${q.status!.label.toLowerCase()}.',
+            hint: q.status == null
+                ? null
+                : 'Không có đợt cảnh báo phù hợp với bộ lọc.',
+            action: q.status == null
+                ? null
+                : OutlinedButton(
+                    onPressed: () => c.filter(q.copyWith(status: () => null)),
+                    child: const Text('Xem tất cả'),
+                  ),
           ),
         const SizedBox(height: 12),
         LayoutBuilder(
@@ -260,34 +308,57 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
                   Card(
                     key: ValueKey('alert-${row.id}'),
                     margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            row.ingredientName,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(children: [InventoryAlertBadge(row.status)]),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Kho: ${row.warehouseName} · ${row.warehouseCode}',
-                          ),
-                          Text(
-                            'Tồn lúc phát: ${inventoryAmount(row.quantityAtTrigger, row.unit)}',
-                          ),
-                          Text(
-                            'Ngưỡng lúc phát: ${inventoryAmount(row.thresholdQuantity, row.unit)}',
-                          ),
-                          Text('Phát: ${alertMoment(row.triggeredAt)}'),
-                          if (row.resolutionReason != null)
-                            Text(row.resolutionReason!.label),
-                          const SizedBox(height: 12),
-                          open(row),
-                        ],
+                    elevation: 0,
+                    clipBehavior: Clip.antiAlias,
+                    color: Theme.of(context).colorScheme.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.mdAll,
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    child: InkWell(
+                      onTap: () => context.push(inventoryAlertLocation(row.id)),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    row.ingredientName,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                InventoryAlertBadge(row.status),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            // What happened, in one line.
+                            Text(
+                              'Còn ${inventoryAmount(row.quantityAtTrigger, row.unit)} · '
+                              'ngưỡng ${inventoryAmount(row.thresholdQuantity, row.unit)} · '
+                              '${alertMoment(row.triggeredAt)}',
+                              style: muted,
+                            ),
+                            Text(
+                              'Kho: ${row.warehouseName} · ${row.warehouseCode}'
+                              '${row.resolutionReason == null ? '' : ' · ${row.resolutionReason!.label}'}',
+                              style: muted,
+                            ),
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: open(row),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

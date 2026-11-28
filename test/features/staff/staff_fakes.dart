@@ -83,6 +83,9 @@ class FakeStaffRepository implements StaffRepository {
   List<String>? savedGrants;
   List<String>? savedDenies;
   String? savedId;
+
+  /// Rows every list request returns; null keeps one row of 40 in two pages.
+  List<StaffMember>? content;
   int creates = 0, updates = 0, statuses = 0;
   Map<String, Object?>? patch;
   @override
@@ -105,14 +108,15 @@ class FakeStaffRepository implements StaffRepository {
       'direction': direction,
     });
     if (!delayedList) {
+      final rows = content ?? [member()];
       return Future.value(
         Success(
           PaginatedStaffResult(
-            content: [member()],
+            content: rows,
             page: page,
             size: size,
-            totalElements: 40,
-            totalPages: 2,
+            totalElements: content == null ? 40 : rows.length,
+            totalPages: content == null ? 2 : 1,
           ),
         ),
       );

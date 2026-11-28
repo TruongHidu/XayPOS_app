@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../app/router/app_routes.dart';
-import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../domain/entities/inventory_entities.dart';
 import '../widgets/inventory_widgets.dart';
@@ -161,106 +161,52 @@ class _InventoryWorkspaceState extends ConsumerState<_InventoryWorkspace> {
           // Chứng từ kho starts at its search bar; creation moves to the FAB.
           if (!documentsTab)
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              padding: const EdgeInsets.fromLTRB(16, 4, 4, 12),
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 16,
-                      runSpacing: 12,
+                    Row(
                       children: [
-                        Text(
-                          _tab.description,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: AppColors.grey600),
+                        Expanded(
+                          child: Text(
+                            _tab.description,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
                         ),
+                        // Less frequent stock pages open from Tồn kho, under
+                        // labelled entries instead of bare icons.
+                        if (warehouseTab)
+                          _BalancesMenu(onRefresh: _refresh)
+                        // These lists carry their own reload button.
+                        else if (_tab != InventorySection.transactions)
+                          IconButton(
+                            tooltip: 'Tải lại kho',
+                            onPressed: _refresh,
+                            icon: const Icon(Icons.refresh),
+                          ),
+                      ],
+                    ),
+                    if (warehouseTab) ...[
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: _WarehouseField(
+                          warehouse: warehouse,
+                          onTap: () => pickInventoryWarehouse(context, ref),
+                        ),
+                      ),
+                      if (canFilterLow) ...[
+                        const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            // These lists carry their own reload button.
-                            if (!const {
-                              InventorySection.documents,
-                              InventorySection.transactions,
-                              // InventorySection.alerts,
-                              InventorySection.audits,
-                            }.contains(_tab))
-                              IconButton(
-                                tooltip: 'Tải lại kho',
-                                onPressed: _refresh,
-                                icon: const Icon(Icons.refresh),
-                              ),
-                            // Less frequent stock pages open from Tồn kho.
-                            if (warehouseTab) ...[
-                              IconButton(
-                                tooltip: 'Biến động kho',
-                                onPressed: () => context.push(
-                                  AppRoutes.inventoryTransactions,
-                                ),
-                                icon: const Icon(Icons.history),
-                              ),
-                              IconButton(
-                                tooltip: 'Quản lý kho',
-                                onPressed: () =>
-                                    context.push(AppRoutes.inventoryWarehouses),
-                                icon: const Icon(Icons.store_outlined),
-                              ),
-                            ],
-                            if (_tab == InventorySection.warehouses &&
-                                AccessPolicy.canInventory(
-                                  session,
-                                  'WAREHOUSE_CREATE',
-                                ))
-                              FilledButton.icon(
-                                onPressed: () async {
-                                  final result =
-                                      await showInventoryDialog<Warehouse>(
-                                        context,
-                                        ref,
-                                        permission: 'WAREHOUSE_CREATE',
-                                        child: const WarehouseForm(),
-                                      );
-                                  if (context.mounted && result != null) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Đã tạo kho.'),
-                                      ),
-                                    );
-                                  }
-                                },
-                                icon: const Icon(Icons.add),
-                                label: const Text('Thêm kho'),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    if (warehouseTab) ...[
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () =>
-                                pickInventoryWarehouse(context, ref),
-                            icon: const Icon(Icons.warehouse_outlined),
-                            label: Text(
-                              warehouse == null
-                                  ? 'Chọn kho'
-                                  : '${warehouse.name} · ${warehouse.code}',
-                            ),
-                          ),
-                          if (warehouse?.isDefault == true)
-                            const InventoryBadge(
-                              'Kho mặc định',
-                              positive: true,
-                            ),
-                          if (canFilterLow)
                             FilterChip(
                               avatar: const Icon(
                                 Icons.warning_amber_outlined,
@@ -270,29 +216,33 @@ class _InventoryWorkspaceState extends ConsumerState<_InventoryWorkspace> {
                               selected: _lowOnly,
                               onSelected: (v) => setState(() => _lowOnly = v),
                             ),
-                          if (_low)
-                            FilterChip(
-                              label: const Text('Tất cả kho'),
-                              selected: _allWarehouses,
-                              onSelected: (v) =>
-                                  setState(() => _allWarehouses = v),
-                            ),
-                        ],
-                      ),
+                            if (_low)
+                              FilterChip(
+                                label: const Text('Tất cả kho'),
+                                selected: _allWarehouses,
+                                onSelected: (v) =>
+                                    setState(() => _allWarehouses = v),
+                              ),
+                          ],
+                        ),
+                      ],
                       if (selector?.loading == true && warehouse == null)
                         const Padding(
-                          padding: EdgeInsets.only(top: 12),
+                          padding: EdgeInsets.only(top: 12, right: 12),
                           child: LinearProgressIndicator(),
                         ),
-                      InventoryFailurePanel(
-                        failure:
-                            selector?.failure ?? selector?.selectionFailure,
-                        retry: selector?.loading == true
-                            ? null
-                            : () => Future.wait([
-                                selector!.load(),
-                                selector.refreshSelection(),
-                              ]),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: InventoryFailurePanel(
+                          failure:
+                              selector?.failure ?? selector?.selectionFailure,
+                          retry: selector?.loading == true
+                              ? null
+                              : () => Future.wait([
+                                  selector!.load(),
+                                  selector.refreshSelection(),
+                                ]),
+                        ),
                       ),
                     ],
                   ],
@@ -303,6 +253,9 @@ class _InventoryWorkspaceState extends ConsumerState<_InventoryWorkspace> {
             // Documents: room above for the missing header, below for the FAB.
             padding: documentsTab
                 ? const EdgeInsets.fromLTRB(16, 16, 16, 88)
+                : _tab == InventorySection.warehouses ||
+                      _tab == InventorySection.audits
+                ? const EdgeInsets.fromLTRB(16, 4, 16, 88)
                 : const EdgeInsets.fromLTRB(16, 4, 16, 24),
             sliver: SliverToBoxAdapter(
               child: _tab == InventorySection.alerts
@@ -347,11 +300,137 @@ class _InventoryWorkspaceState extends ConsumerState<_InventoryWorkspace> {
         ],
       ),
     );
-    return documentsTab
-        ? Scaffold(
-            floatingActionButton: const StockDocumentCreateFab(),
-            body: body,
-          )
-        : body;
+    final canAddWarehouse =
+        _tab == InventorySection.warehouses &&
+        AccessPolicy.canInventory(session, 'WAREHOUSE_CREATE');
+    if (documentsTab) {
+      return Scaffold(
+        floatingActionButton: const StockDocumentCreateFab(),
+        body: body,
+      );
+    }
+    if (_tab == InventorySection.audits) {
+      return Scaffold(
+        floatingActionButton: const StockAuditCreateFab(),
+        body: body,
+      );
+    }
+    if (canAddWarehouse) {
+      // Adding a warehouse is the corner "+", like every other list.
+      return Scaffold(
+        floatingActionButton: FloatingActionButton(
+          tooltip: 'Thêm kho',
+          onPressed: () async {
+            final result = await showInventoryDialog<Warehouse>(
+              context,
+              ref,
+              permission: 'WAREHOUSE_CREATE',
+              child: const WarehouseForm(),
+            );
+            if (context.mounted && result != null) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('Đã tạo kho.')));
+            }
+          },
+          child: const Icon(Icons.add),
+        ),
+        body: body,
+      );
+    }
+    return body;
+  }
+}
+
+/// Tồn kho's "⋮": reload, and the two pages that open from here.
+class _BalancesMenu extends StatelessWidget {
+  const _BalancesMenu({required this.onRefresh});
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<String>(
+    tooltip: 'Thao tác khác',
+    icon: const Icon(Icons.more_vert),
+    onSelected: (value) {
+      switch (value) {
+        case 'refresh':
+          onRefresh();
+        case 'transactions':
+          context.push(AppRoutes.inventoryTransactions);
+        case 'warehouses':
+          context.push(AppRoutes.inventoryWarehouses);
+      }
+    },
+    itemBuilder: (_) => const [
+      PopupMenuItem(
+        value: 'refresh',
+        child: ListTile(leading: Icon(Icons.refresh), title: Text('Làm mới')),
+      ),
+      PopupMenuItem(
+        value: 'transactions',
+        child: ListTile(
+          leading: Icon(Icons.history),
+          title: Text('Biến động kho'),
+        ),
+      ),
+      PopupMenuItem(
+        value: 'warehouses',
+        child: ListTile(
+          leading: Icon(Icons.store_outlined),
+          title: Text('Quản lý kho'),
+        ),
+      ),
+    ],
+  );
+}
+
+/// The chosen warehouse as a full-width field that opens the old selector.
+class _WarehouseField extends StatelessWidget {
+  const _WarehouseField({required this.warehouse, required this.onTap});
+  final Warehouse? warehouse;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final w = warehouse;
+    return Semantics(
+      button: true,
+      label: w == null ? 'Chọn kho' : 'Kho đang xem: ${w.name}. Đổi kho',
+      excludeSemantics: true,
+      child: InkWell(
+        key: const ValueKey('inventory-warehouse-field'),
+        onTap: onTap,
+        borderRadius: AppRadius.buttonAll,
+        child: InputDecorator(
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.warehouse_outlined),
+            suffixIcon: Icon(Icons.expand_more),
+            border: OutlineInputBorder(borderRadius: AppRadius.buttonAll),
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+          ),
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                w == null ? 'Chọn kho' : '${w.name} · ${w.code}',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: w == null ? colors.onSurfaceVariant : null,
+                ),
+              ),
+              if (w?.isDefault == true)
+                const InventoryBadge('Mặc định', positive: true),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

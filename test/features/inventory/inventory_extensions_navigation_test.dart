@@ -203,10 +203,12 @@ void main() {
 
       // Pushed pages keep the reported URL, so check what is on screen.
       for (final page in [
-        (tooltip: 'Biến động kho', screen: InventoryTransactionsScreen),
-        (tooltip: 'Quản lý kho', screen: InventoryWarehousesScreen),
+        (label: 'Biến động kho', screen: InventoryTransactionsScreen),
+        (label: 'Quản lý kho', screen: InventoryWarehousesScreen),
       ]) {
-        await _tap(tester, find.byTooltip(page.tooltip));
+        // Both pages open from the labelled "⋮" of Tồn kho.
+        await _tap(tester, find.byTooltip('Thao tác khác'));
+        await _tap(tester, find.text(page.label));
         expect(find.byType(page.screen), findsOneWidget);
         expect(find.byType(InventoryBalancesScreen), findsNothing);
         expect(find.byTooltip('Menu'), findsNothing);

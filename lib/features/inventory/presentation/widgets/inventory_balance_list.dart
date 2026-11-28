@@ -11,6 +11,7 @@ import '../../domain/entities/inventory_quantity.dart';
 import 'inventory_widgets.dart';
 import 'inventory_threshold_dialog.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../../../app/theme/app_status_colors.dart';
 
 class InventoryBalanceList extends ConsumerWidget {
   const InventoryBalanceList({
@@ -46,11 +47,11 @@ class InventoryBalanceList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = ref.watch(inventoryBalancesProvider(target)), q = c.query;
-    Widget badges(InventoryBalance row) => Wrap(
+    Widget badges(InventoryBalance row, {bool table = false}) => Wrap(
       spacing: 6,
       runSpacing: 6,
       children: [
-        if (row.itemType == ItemType.menuItem)
+        if (table && row.itemType == ItemType.menuItem)
           InventoryBadge(row.itemType.label),
         if (row.lowStock) const InventoryBadge('Tồn thấp', warning: true),
         if (row.minQuantity == InventoryQuantity.zero)
@@ -222,7 +223,12 @@ class InventoryBalanceList extends ConsumerWidget {
                                 inventoryAmount(row.minQuantity, row.baseUnit),
                               ),
                             ),
-                            DataCell(SizedBox(width: 220, child: badges(row))),
+                            DataCell(
+                              SizedBox(
+                                width: 220,
+                                child: badges(row, table: true),
+                              ),
+                            ),
                             DataCell(SizedBox(width: 240, child: actions(row))),
                           ],
                         ),
@@ -242,8 +248,11 @@ class InventoryBalanceList extends ConsumerWidget {
                     row: row,
                     showWarehouse: target.lowStock,
                     badges: badges(row),
-                    actions: actions(row),
                     onOpen: () => _open(context, ref, row, false),
+                    canEdit: c.can('INVENTORY_THRESHOLD_UPDATE'),
+                    onEdit: warehouseActive == false
+                        ? null
+                        : () => _open(context, ref, row, true),
                   ),
               ],
             );
@@ -262,21 +271,27 @@ class InventoryBalanceList extends ConsumerWidget {
 }
 
 /// What a kitchen needs at a glance: how much can still be used, and how close
-/// that is to the alert threshold. Details stay in the threshold dialog.
+/// that is to the alert threshold. Tapping the card opens the details.
 class _BalanceCard extends StatelessWidget {
   const _BalanceCard({
     super.key,
     required this.row,
     required this.showWarehouse,
     required this.badges,
-    required this.actions,
     required this.onOpen,
+    required this.canEdit,
+    this.onEdit,
   });
 
   final InventoryBalance row;
   final bool showWarehouse;
-  final Widget badges, actions;
+  final Widget badges;
   final VoidCallback onOpen;
+
+  /// Shows "Sửa ngưỡng"; [onEdit] null keeps it disabled (a stopped
+  /// warehouse).
+  final bool canEdit;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -286,74 +301,118 @@ class _BalanceCard extends StatelessWidget {
       color: colors.onSurfaceVariant,
     );
     final tracked = row.minQuantity != InventoryQuantity.zero;
-    final level = row.lowStock ? AppColors.warning : AppColors.success;
+    final tone = context.tone(row.lowStock ? AppTone.warning : AppTone.success);
+    final unit = row.baseUnit;
+    final subtitle = [
+      row.itemType.label,
+      if (showWarehouse) 'Kho: ${row.warehouseCode}',
+    ].join(' · ');
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
       clipBehavior: Clip.antiAlias,
-      color: row.lowStock ? AppColors.warningTint : colors.surface,
+      color: row.lowStock ? tone.background : colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.mdAll,
         side: BorderSide(
-          color: row.lowStock
-              ? AppColors.warningBorder
-              : colors.outlineVariant.withValues(alpha: 0.6),
+          color: row.lowStock ? tone.border : colors.outlineVariant,
         ),
       ),
       child: InkWell(
         onTap: onOpen,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.md,
+            AppSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                row.ingredientName,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (showWarehouse)
-                Text('Kho: ${row.warehouseCode}', style: muted),
-              const SizedBox(height: 10),
-              Text('Có thể dùng', style: muted),
-              Text(
-                inventoryAmount(row.availableQuantity, row.baseUnit),
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: tracked ? level : null,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          row.ingredientName,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(subtitle, style: muted),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('Có thể dùng', style: muted),
+                        Text(
+                          inventoryAmount(row.availableQuantity, unit),
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: tracked ? tone.foreground : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               if (tracked) ...[
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: AppRadius.pillAll,
-                  child: LinearProgressIndicator(
-                    // Full at twice the threshold, half-way at the threshold.
-                    value:
-                        (row.availableQuantity.scaled /
-                                (row.minQuantity.scaled * 2))
-                            .clamp(0.0, 1.0),
-                    minHeight: 6,
-                    color: level,
-                    backgroundColor: level.withValues(alpha: 0.15),
+                const SizedBox(height: AppSpacing.sm),
+                ExcludeSemantics(
+                  child: ClipRRect(
+                    borderRadius: AppRadius.pillAll,
+                    child: LinearProgressIndicator(
+                      // Full at twice the threshold, half-way at the threshold.
+                      value:
+                          (row.availableQuantity.scaled /
+                                  (row.minQuantity.scaled * 2))
+                              .clamp(0.0, 1.0),
+                      minHeight: 6,
+                      color: tone.foreground,
+                      backgroundColor: colors.surfaceContainerHighest,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Cảnh báo khi dưới ${inventoryAmount(row.minQuantity, row.baseUnit)}',
-                  style: muted,
-                ),
               ],
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.sm),
+              // One line for the rest of the numbers.
               Text(
-                'Trong kho ${inventoryAmount(row.quantity, row.baseUnit)} · Đang giữ ${inventoryAmount(row.reservedQuantity, row.baseUnit)}',
+                'Trong kho ${inventoryAmount(row.quantity, unit)} · '
+                'Đang giữ ${inventoryAmount(row.reservedQuantity, unit)} · '
+                '${tracked ? 'Cảnh báo khi dưới ${inventoryAmount(row.minQuantity, unit)}' : 'Chưa đặt ngưỡng cảnh báo'}',
                 style: muted,
               ),
-              const SizedBox(height: 10),
-              badges,
-              const SizedBox(height: 4),
-              actions,
+              const SizedBox(height: AppSpacing.sm),
+              // Side by side when they fit; the button drops under the badges
+              // on a narrow phone or with large text.
+              SizedBox(
+                width: double.infinity,
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  overflowAlignment: OverflowBarAlignment.end,
+                  spacing: AppSpacing.sm,
+                  overflowSpacing: AppSpacing.sm,
+                  children: [
+                    badges,
+                    if (canEdit)
+                      OutlinedButton.icon(
+                        onPressed: onEdit,
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Sửa ngưỡng'),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

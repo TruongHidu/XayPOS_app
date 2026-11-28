@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/result/result.dart';
-import '../../../../core/ui/widgets/responsive_columns.dart';
+import '../../../../app/theme/app_tokens.dart';
+import '../../domain/entities/stock_numbers.dart';
+import '../controllers/stock_document_create_controller.dart';
 import '../../domain/entities/stock_document.dart';
 import '../widgets/inventory_widgets.dart';
 import '../widgets/warehouse_picker.dart';
@@ -106,27 +108,21 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
         ),
       );
     }
-    return StockPageFrame(
+    Future<void> save() async {
+      final response = await c.save();
+      if (!context.mounted || !c.current) return;
+      if (response case Success(value: final value)) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Đã lưu chứng từ.')));
+        context.go(stockDetailLocation(value.id));
+      }
+    }
+
+    final receipt = c.type == StockDocumentType.receipt;
+    final form = StockPageFrame(
       title: 'Tạo chứng từ',
       showTitle: false,
-      actions: [
-        FilledButton.icon(
-          onPressed: c.busy
-              ? null
-              : () async {
-                  final response = await c.save();
-                  if (!context.mounted || !c.current) return;
-                  if (response case Success(value: final value)) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Đã lưu chứng từ.')),
-                    );
-                    context.go(stockDetailLocation(value.id));
-                  }
-                },
-          icon: const Icon(Icons.save_outlined),
-          label: Text(c.uncertain ? 'Thử lại yêu cầu ban đầu' : 'Lưu nháp'),
-        ),
-      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -168,80 +164,89 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
                 ],
               ),
             ),
-          ResponsiveColumns(
-            minColumnWidth: 300,
-            maxColumns: 2,
-            spacing: 12,
+          Text('Loại chứng từ', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<StockDocumentType>(
+              key: const ValueKey('stock-create-type'),
+              showSelectedIcon: false,
+              segments: [
+                for (final t in c.allowedTypes)
+                  ButtonSegment(value: t, label: Text(t.label)),
+              ],
+              selected: {c.type},
+              onSelectionChanged: !c.editable
+                  ? null
+                  : (picked) async {
+                      final type = picked.first;
+                      if (type == c.type) return;
+                      if (c.lines.isNotEmpty &&
+                          !await confirmStockAction(
+                            context,
+                            ref,
+                            permission: c.type.permission,
+                            title: 'Đổi loại chứng từ?',
+                            message:
+                                'Các dòng đang nhập sẽ được bỏ để chọn lại đúng loại phiếu.',
+                            confirm: 'Đổi loại',
+                          )) {
+                        return;
+                      }
+                      if (context.mounted && c.current) c.setType(type);
+                    },
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
             children: [
-              StockSelect(
-                label: 'Loại chứng từ',
-                value: c.type.code,
-                items: {for (final t in c.allowedTypes) t.code: t.label},
-                enabled: c.editable,
-                changed: (v) async {
-                  final type = StockDocumentType.values.firstWhere(
-                    (t) => t.code == v,
-                  );
-                  if (c.lines.isNotEmpty &&
-                      !await confirmStockAction(
-                        context,
-                        ref,
-                        permission: c.type.permission,
-                        title: 'Đổi loại chứng từ?',
-                        message:
-                            'Các dòng đang nhập sẽ được bỏ để chọn lại đúng loại phiếu.',
-                        confirm: 'Đổi loại',
-                      )) {
-                    return;
-                  }
-                  if (context.mounted && c.current) c.setType(type);
-                },
-              ),
-              OutlinedButton.icon(
-                onPressed: !c.editable
-                    ? null
-                    : () async {
-                        final value = await chooseInventoryWarehouse(
-                          context,
-                          ref,
-                          selectedId: c.warehouse?.id,
-                          followSelector: false,
-                        );
-                        if (!context.mounted || value == null || !c.current) {
-                          return;
-                        }
-                        if (!value.active) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Kho ngừng hoạt động, không thể tạo phiếu mới.',
-                              ),
-                            ),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: !c.editable
+                      ? null
+                      : () async {
+                          final value = await chooseInventoryWarehouse(
+                            context,
+                            ref,
+                            selectedId: c.warehouse?.id,
+                            followSelector: false,
                           );
-                          return;
-                        }
-                        if (c.lines.isNotEmpty &&
-                            value.id != c.warehouse?.id &&
-                            !await confirmStockAction(
-                              context,
-                              ref,
-                              permission: c.type.permission,
-                              title: 'Đổi kho của phiếu?',
-                              message:
-                                  'Các dòng đang nhập sẽ được bỏ. Hãy chọn lại hàng hóa và số dư của kho mới.',
-                              confirm: 'Đổi kho',
-                            )) {
-                          return;
-                        }
-                        if (context.mounted && c.current) {
-                          c.selectWarehouse(value);
-                        }
-                      },
-                icon: const Icon(Icons.warehouse_outlined),
-                label: Text(
-                  c.warehouse == null
-                      ? 'Chọn kho'
-                      : '${c.warehouse!.name} · ${c.warehouse!.code}',
+                          if (!context.mounted || value == null || !c.current) {
+                            return;
+                          }
+                          if (!value.active) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Kho ngừng hoạt động, không thể tạo phiếu mới.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                          if (c.lines.isNotEmpty &&
+                              value.id != c.warehouse?.id &&
+                              !await confirmStockAction(
+                                context,
+                                ref,
+                                permission: c.type.permission,
+                                title: 'Đổi kho của phiếu?',
+                                message:
+                                    'Các dòng đang nhập sẽ được bỏ. Hãy chọn lại hàng hóa và số dư của kho mới.',
+                                confirm: 'Đổi kho',
+                              )) {
+                            return;
+                          }
+                          if (context.mounted && c.current) {
+                            c.selectWarehouse(value);
+                          }
+                        },
+                  icon: const Icon(Icons.warehouse_outlined),
+                  label: Text(
+                    c.warehouse == null
+                        ? 'Chọn kho'
+                        : '${c.warehouse!.name} · ${c.warehouse!.code}',
+                  ),
                 ),
               ),
             ],
@@ -292,57 +297,220 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
               ),
             ),
           for (final row in c.lines.indexed)
-            Card(
-              margin: const EdgeInsets.only(top: 12),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
+            _LineRow(
+              line: row.$2,
+              showTotal: receipt,
+              editable: c.editable,
+              onEdit: () => _line(context, ref, index: row.$1),
+              onRemove: () => c.remove(row.$1),
+            ),
+        ],
+      ),
+    );
+    return Column(
+      children: [
+        Expanded(child: form),
+        // The main button at the bottom, under the lines it saves.
+        _SaveBar(
+          lines: c.lines.length,
+          total: receipt ? _total(c.lines) : null,
+          busy: c.busy,
+          label: c.busy && !c.uncertain
+              ? 'Đang lưu nháp…'
+              : c.uncertain
+              ? 'Thử lại yêu cầu ban đầu'
+              : 'Lưu nháp',
+          onSave: c.busy ? null : save,
+        ),
+      ],
+    );
+  }
+}
+
+/// Provisional sum of the lines, or null when a line cannot be priced.
+String? _total(List<StockDraftLine> lines) {
+  try {
+    var cents = BigInt.zero;
+    for (final line in lines) {
+      cents += stockLineCost(line.input.quantity, line.input.unitCost).cents;
+    }
+    return stockDisplay(
+      StockMoney.parse(stockDecimal(cents, 2), integerDigits: 20),
+    );
+  } on FormatException {
+    return null;
+  }
+}
+
+class _SaveBar extends StatelessWidget {
+  const _SaveBar({
+    required this.lines,
+    required this.total,
+    required this.busy,
+    required this.label,
+    required this.onSave,
+  });
+  final int lines;
+  final String? total;
+  final bool busy;
+  final String label;
+  final VoidCallback? onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      color: colors.surface,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              overflowAlignment: OverflowBarAlignment.end,
+              spacing: 12,
+              overflowSpacing: 8,
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      row.$2.ingredient.ingredientName,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    Text(row.$2.ingredient.baseUnit),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Số lượng: ${inventoryAmount(row.$2.input.quantity, row.$2.ingredient.baseUnit)}',
-                    ),
-                    Text('Đơn giá: ${stockDisplay(row.$2.input.unitCost)}'),
-                    if (row.$2.input.direction != null)
-                      InventoryBadge(
-                        row.$2.input.direction!.label,
-                        warning:
-                            row.$2.input.direction ==
-                            AdjustmentDirection.decrease,
+                      total == null ? '$lines dòng' : '$lines dòng · tạm tính',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
-                    if (row.$2.input.note?.isNotEmpty == true)
-                      Text(row.$2.input.note!),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        TextButton.icon(
-                          onPressed: !c.editable
-                              ? null
-                              : () => _line(context, ref, index: row.$1),
-                          icon: const Icon(Icons.edit_outlined),
-                          label: const Text('Sửa dòng'),
-                        ),
-                        TextButton.icon(
-                          onPressed: !c.editable
-                              ? null
-                              : () => c.remove(row.$1),
-                          icon: const Icon(Icons.delete_outline),
-                          label: const Text('Bỏ dòng'),
-                        ),
-                      ],
                     ),
+                    if (total != null)
+                      Text(
+                        total!,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                   ],
                 ),
+                FilledButton.icon(
+                  onPressed: onSave,
+                  icon: busy
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save_outlined),
+                  label: Text(label),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LineRow extends StatelessWidget {
+  const _LineRow({
+    required this.line,
+    required this.showTotal,
+    required this.editable,
+    required this.onEdit,
+    required this.onRemove,
+  });
+  final StockDraftLine line;
+  final bool showTotal, editable;
+  final VoidCallback onEdit, onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final name = line.ingredient.ingredientName;
+    final unit = line.ingredient.baseUnit;
+    String? total;
+    if (showTotal) {
+      try {
+        total = stockDisplay(
+          stockLineCost(line.input.quantity, line.input.unitCost),
+        );
+      } on FormatException {
+        total = null;
+      }
+    }
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      elevation: 0,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    '${inventoryAmount(line.input.quantity, unit)} × '
+                    '${stockDisplay(line.input.unitCost)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  if (line.input.direction != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: InventoryBadge(
+                        line.input.direction!.label,
+                        warning:
+                            line.input.direction ==
+                            AdjustmentDirection.decrease,
+                      ),
+                    ),
+                  if (line.input.note?.isNotEmpty == true)
+                    Text(line.input.note!, style: theme.textTheme.bodySmall),
+                ],
               ),
             ),
-        ],
+            if (total != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 8, top: 2),
+                child: Text(
+                  total,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            PopupMenuButton<String>(
+              tooltip: 'Sửa hoặc xóa dòng $name',
+              enabled: editable,
+              onSelected: (v) => v == 'edit' ? onEdit() : onRemove(),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'edit', child: Text('Sửa dòng')),
+                PopupMenuItem(
+                  value: 'remove',
+                  child: Text('Bỏ dòng', style: TextStyle(color: colors.error)),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -42,7 +42,10 @@ final Map<String, ShellSection> shellSections = {
   'kitchen-display': ShellSection(
     (s) => KitchenDisplayScreen(key: ValueKey(AccessPolicy.kitchenScope(s))),
   ),
-  'staff': ShellSection((_) => const StaffManagementScreen()),
+  'staff': ShellSection(
+    (_) => const StaffManagementScreen(),
+    actions: const [StaffRefreshAction()],
+  ),
   'menu': ShellSection(
     (s) => MenuManagementScreen(key: ValueKey(AccessPolicy.menuScope(s))),
     actions: const [MenuFilterAction()],

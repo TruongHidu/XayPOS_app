@@ -284,6 +284,15 @@ Finder _qrSwitch(String title) => find.widgetWithText(SwitchListTile, title);
 SwitchListTile _qrTile(WidgetTester tester, String title) =>
     tester.widget<SwitchListTile>(_qrSwitch(title));
 
+/// Cài đặt is an index; each part opens as a page of its own.
+Future<void> _open(WidgetTester tester, String row) =>
+    _tap(tester, _inSettings(row));
+
+Future<void> _back(WidgetTester tester) async {
+  Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
+  await tester.pumpAndSettle();
+}
+
 Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
   // Lay out the scrolled list before hit-testing the new position.
@@ -300,16 +309,22 @@ void main() {
     await _pump(tester, opened: opened);
 
     expect(find.byType(SettingsScreen), findsOneWidget);
-    for (final title in [
-      'Nhà hàng',
-      'Gói dịch vụ',
-      'Tài khoản của tôi',
-      'Ứng dụng',
-    ]) {
+    for (final title in ['Nhà hàng', 'Gói dịch vụ', 'Tài khoản', 'Ứng dụng']) {
       expect(_inSettings(title), findsOneWidget);
     }
+    // Each row sums up its page.
     expect(find.text('Quán Phở'), findsOneWidget);
+    expect(
+      find.text('Gói Chuyên nghiệp · còn 26 ngày (hết hạn 01/12/2026)'),
+      findsOneWidget,
+    );
+    expect(find.text('1.0.0 (1)'), findsOneWidget);
+
+    await _open(tester, 'Quán Phở');
     expect(find.text('NH01'), findsOneWidget);
+    await _back(tester);
+
+    await _open(tester, 'Gói dịch vụ');
     expect(find.text('Gói Chuyên nghiệp'), findsOneWidget);
     expect(find.text('26 ngày'), findsOneWidget);
     expect(find.text('01/12/2026'), findsOneWidget);
@@ -319,8 +334,11 @@ void main() {
     // The app never sells or prices a package.
     expect(find.textContaining('Nâng cấp'), findsNothing);
     expect(find.textContaining('₫'), findsNothing);
+    await _back(tester);
+
+    await _open(tester, 'Nguyễn Văn A');
     expect(find.text('Chủ nhà hàng'), findsWidgets);
-    expect(find.text('1.0.0 (1)'), findsOneWidget);
+    await _back(tester);
 
     expect(find.text('Điều khoản sử dụng'), findsNothing);
     await _tap(tester, find.text('Chính sách quyền riêng tư'));
@@ -331,6 +349,7 @@ void main() {
   testWidgets('owner edits the restaurant profile', (tester) async {
     final (_, settings) = await _pump(tester);
 
+    await _open(tester, 'Quán Phở');
     await _tap(tester, find.byTooltip('Sửa thông tin nhà hàng'));
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Tên nhà hàng'),
@@ -361,8 +380,9 @@ void main() {
 
     expect(_inSettings('Nhà hàng'), findsNothing);
     expect(_inSettings('Gói dịch vụ'), findsNothing);
-    expect(_inSettings('Tài khoản của tôi'), findsOneWidget);
+    expect(_inSettings('Tài khoản'), findsOneWidget);
     expect(_inSettings('Ứng dụng'), findsOneWidget);
+    await _open(tester, 'Nguyễn Văn A');
     expect(find.text('Phục vụ'), findsWidgets);
     expect(find.text('Xóa tài khoản'), findsNothing);
   });
@@ -374,6 +394,7 @@ void main() {
     final (_, settings) = await _pump(tester, exporter: exporter);
 
     expect(_inSettings('QR menu mang đi'), findsOneWidget);
+    await _open(tester, 'QR menu mang đi');
     expect(find.byTooltip('Đổi link menu'), findsNothing);
     await _tap(tester, find.text('Tạo link menu'));
     expect(settings.calls, ['get', 'create', 'get', 'card:AAAA']);
@@ -589,6 +610,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('index and package page fit 320 px at 200% text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pump(tester, size: const Size(320, 1600));
+    expect(tester.takeException(), isNull);
+    // Signing out sits under Tài khoản, apart from the other rows.
+    expect(_inSettings('Đăng xuất'), findsOneWidget);
+    await _open(tester, 'Gói dịch vụ');
+    expect(find.text('Tính năng trong gói (3)'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsNWidgets(3));
+    expect(find.byType(Chip), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('owner adds a transfer account with a normalized body', (
     tester,
   ) async {
@@ -596,6 +631,8 @@ void main() {
     await _pump(tester, transferAccounts: accounts);
 
     expect(_inSettings('Tài khoản nhận chuyển khoản'), findsOneWidget);
+    expect(_inSettings('Chưa cài tài khoản'), findsOneWidget);
+    await _open(tester, 'Tài khoản nhận chuyển khoản');
     await _tap(tester, find.text('Thêm tài khoản'));
     await _tap(tester, find.text('Lưu'));
     expect(find.text('Hãy chọn ngân hàng.'), findsOneWidget);
@@ -647,6 +684,9 @@ void main() {
       );
     await _pump(tester, transferAccounts: accounts);
 
+    // The index shows the bank and the last digits.
+    expect(_inSettings('MB · 9999'), findsOneWidget);
+    await _open(tester, 'Tài khoản nhận chuyển khoản');
     expect(find.text('9999'), findsOneWidget);
     await _tap(tester, find.text('Gỡ tài khoản'));
     expect(find.text('Gỡ tài khoản nhận chuyển khoản?'), findsOneWidget);
@@ -679,6 +719,7 @@ void main() {
     );
 
     expect(_inSettings('Tài khoản nhận chuyển khoản'), findsOneWidget);
+    await _open(tester, 'Tài khoản nhận chuyển khoản');
     expect(find.text('BIN 970999'), findsOneWidget);
     expect(find.byTooltip('Sửa tài khoản nhận chuyển khoản'), findsNothing);
     expect(find.text('Gỡ tài khoản'), findsNothing);

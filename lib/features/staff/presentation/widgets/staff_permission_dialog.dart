@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
+import '../../../../core/ui/widgets/status_badge.dart';
 import '../../domain/entities/permission_catalog_item.dart';
 import '../../domain/entities/staff_member.dart';
 import '../controllers/staff_permission_controller.dart';
@@ -296,7 +297,9 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
                 child: Text(
                   dirty ? '$count thay đổi chưa lưu' : state.successMessage!,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: dirty ? colors.primary : AppColors.success,
+                    color: dirty
+                        ? colors.primary
+                        : context.tone(AppTone.success).foreground,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -317,7 +320,14 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
                   onPressed: canEdit && dirty
                       ? () => controller.saveOverrides(widget.staff.id)
                       : null,
-                  child: Text(state.isSaving ? 'Đang lưu…' : 'Lưu thay đổi'),
+                  // Says how much will be saved.
+                  child: Text(
+                    state.isSaving
+                        ? 'Đang lưu…'
+                        : dirty
+                        ? 'Lưu $count thay đổi'
+                        : 'Lưu thay đổi',
+                  ),
                 ),
               ],
             ),
@@ -373,15 +383,32 @@ class _PermissionGroupCard extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        subtitle: Text(
-          enabled == codes.length
-              ? 'Có tất cả ${codes.length} quyền'
-              : enabled == 0
-              ? 'Chưa có quyền nào trong ${codes.length} quyền'
-              : 'Có $enabled/${codes.length} quyền',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colors.onSurfaceVariant,
-          ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              enabled == codes.length
+                  ? 'Có tất cả ${codes.length} quyền'
+                  : enabled == 0
+                  ? 'Chưa có quyền nào trong ${codes.length} quyền'
+                  : 'Có $enabled/${codes.length} quyền',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            // How much of the group is on, at a glance.
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: AppRadius.pillAll,
+                child: LinearProgressIndicator(
+                  value: codes.isEmpty ? 0 : enabled / codes.length,
+                  minHeight: 4,
+                  backgroundColor: colors.surfaceContainerHighest,
+                ),
+              ),
+            ),
+          ],
         ),
         childrenPadding: const EdgeInsets.only(bottom: 4),
         children: [
@@ -429,6 +456,7 @@ class _PermissionTile extends StatelessWidget {
     final inRole =
         controller.state.config?.rolePermissions.contains(item.code) ?? false;
     final canToggle = controller.canToggle(item.code);
+    final unsaved = controller.state.changedCodes.contains(item.code);
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
@@ -441,7 +469,15 @@ class _PermissionTile extends StatelessWidget {
       key: ValueKey('staff-permission-${item.code}'),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       visualDensity: VisualDensity.compact,
-      title: Text(staffPermissionName(item), style: theme.textTheme.bodyMedium),
+      title: Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(staffPermissionName(item), style: theme.textTheme.bodyMedium),
+          if (unsaved) const StatusBadge(label: 'Chưa lưu', tone: AppTone.info),
+        ],
+      ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -451,7 +487,9 @@ class _PermissionTile extends StatelessWidget {
             Text(
               note,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: enabled ? AppColors.success : colors.error,
+                color: enabled
+                    ? context.tone(AppTone.success).foreground
+                    : colors.error,
                 fontWeight: FontWeight.w600,
               ),
             ),

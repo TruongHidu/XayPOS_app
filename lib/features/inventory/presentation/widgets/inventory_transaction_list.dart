@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../app/theme/app_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
@@ -337,42 +339,15 @@ class InventoryTransactionList extends ConsumerWidget {
               spacing: 12,
               children: [
                 for (final row in c.rows)
-                  Card(
+                  _TransactionTile(
                     key: ValueKey('stock-transaction-${row.id}'),
-                    margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            row.ingredientName,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              InventoryBadge(row.type.label),
-                              change(row),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Text('Kho: ${row.warehouseCode}'),
-                          Text(
-                            'Trước: ${inventoryAmount(row.before, row.unit)}',
-                          ),
-                          Text('Sau: ${inventoryAmount(row.after, row.unit)}'),
-                          Text('Đơn giá: ${price(row)}'),
-                          Text('Nguồn: ${row.source.label}'),
-                          Text(formatLocalDate(row.createdAt)),
-                          Text('Người ghi nhận: ${row.createdBy}'),
-                          const SizedBox(height: 8),
-                          origin(row),
-                        ],
-                      ),
-                    ),
+                    row: row,
+                    details: [
+                      'Kho: ${row.warehouseCode} · Đơn giá: ${price(row)} · '
+                          'Nguồn: ${row.source.label}',
+                      'Người ghi nhận: ${shortId(row.createdBy)}',
+                    ],
+                    origin: origin(row),
                   ),
               ],
             );
@@ -386,6 +361,123 @@ class InventoryTransactionList extends ConsumerWidget {
             onLoadMore: c.loadMore,
           ),
       ],
+    );
+  }
+}
+
+/// One movement in a line: what, when, before → after and the signed change;
+/// tapping it shows where it came from.
+class _TransactionTile extends StatefulWidget {
+  const _TransactionTile({
+    super.key,
+    required this.row,
+    required this.details,
+    required this.origin,
+  });
+  final InventoryTransaction row;
+  final List<String> details;
+  final Widget origin;
+
+  @override
+  State<_TransactionTile> createState() => _TransactionTileState();
+}
+
+class _TransactionTileState extends State<_TransactionTile> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = widget.row;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    // A sign as well as a colour: + green, − amber.
+    final changeColor = context
+        .tone(row.change.negative ? AppTone.warning : AppTone.success)
+        .foreground;
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          row.ingredientName,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          '${row.type.label} · ${formatLocalDate(row.createdAt)}',
+                          style: muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${row.change.negative ? '−${stockDisplay(row.change).replaceFirst('-', '')}' : '+${stockDisplay(row.change)}'} ${row.unit}',
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: changeColor,
+                          ),
+                        ),
+                        Text(
+                          '${stockDisplay(row.before)} → ${inventoryAmount(row.after, row.unit)}',
+                          textAlign: TextAlign.end,
+                          style: muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    _open ? Icons.expand_less : Icons.expand_more,
+                    semanticLabel: _open ? 'Thu gọn' : 'Xem chi tiết',
+                    color: colors.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_open) ...[
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final line in widget.details) Text(line, style: muted),
+                  widget.origin,
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

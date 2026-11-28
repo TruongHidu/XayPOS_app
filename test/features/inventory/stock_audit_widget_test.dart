@@ -124,6 +124,12 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Note and cancel live in the session's labelled "⋮".
+Future<void> _session(WidgetTester tester, String action) async {
+  await _tap(tester, find.byTooltip('Thao tác phiên'));
+  await _tap(tester, find.text(action));
+}
+
 Finder _count(String id, {int epoch = 0}) =>
     find.byKey(ValueKey(('audit-count', id, epoch)));
 String _text(WidgetTester tester, Finder field) => tester
@@ -283,7 +289,8 @@ void main() {
         find.byKey(const ValueKey('stock-audit-stale-notice')),
         findsOneWidget,
       );
-      expect(find.text('Hủy phiên'), findsOneWidget);
+      // Cancelling stays one menu away for the recount.
+      expect(find.byTooltip('Thao tác phiên'), findsOneWidget);
       await _tap(tester, find.text('Xử lý'));
       expect(dialog, findsOneWidget);
 
@@ -341,6 +348,7 @@ void main() {
       expect(find.text('Bảng số đếm'), findsOneWidget);
       expect(_count('ai1'), findsNothing);
       expect(find.text('Hủy phiên'), findsNothing);
+      expect(find.byTooltip('Thao tác phiên'), findsNothing);
       expect(find.text('Lưu số đếm'), findsNothing);
       if (status == 'CONFIRMED') {
         expect(
@@ -352,6 +360,56 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('quick filters, folded row notes and the closing bar', (
+    tester,
+  ) async {
+    final repo = FakeStockAudits()
+      ..rows = [
+        stockAuditItemJson(),
+        stockAuditItemJson(
+          id: 'ai2',
+          ingredient: 'i2',
+          counted: null,
+          note: null,
+        ),
+      ];
+    await pumpAudits(tester, repo: repo, width: 400);
+    // A row without a note shows a button instead of an empty box.
+    expect(find.text('Ghi chú dòng'), findsWidgets);
+    expect(find.text('Chưa đếm'), findsWidgets);
+    await _tap(tester, find.byKey(const ValueKey('audit-quick-Chưa đếm')));
+    expect(repo.itemQueries.last.counted, false);
+    await _tap(tester, find.byKey(const ValueKey('audit-quick-Có chênh lệch')));
+    expect(repo.itemQueries.last.differenceOnly, true);
+    expect(repo.itemQueries.last.counted, isNull);
+    // Progress and the closing button stay at the bottom of the screen.
+    final close = find.text('Chốt kiểm kê');
+    expect(close, findsOneWidget);
+    expect(tester.getBottomLeft(close).dy, greaterThan(1100 - 120));
+    expect(find.textContaining('dòng chênh lệch'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelled session says so and lists no rows as empty', (
+    tester,
+  ) async {
+    final repo = FakeStockAudits()
+      ..value = stockAuditJson(
+        status: 'CANCELLED',
+        itemCount: 0,
+        counted: 0,
+        changed: 0,
+        started: false,
+      )
+      ..rows = [];
+    await pumpAudits(tester, repo: repo, width: 400);
+    expect(find.textContaining('Phiên đã hủy'), findsOneWidget);
+    expect(find.text('Phiên này không có dòng hàng hóa'), findsOneWidget);
+    expect(find.text('Không có hàng hóa nào khớp bộ lọc.'), findsNothing);
+    expect(find.text('Chốt kiểm kê'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('missing audit feature does not mount provider or fetch data', (
     tester,
@@ -372,7 +430,7 @@ void main() {
   ) async {
     final repo = FakeStockAudits();
     final host = await pumpAudits(tester, repo: repo);
-    await _tap(tester, find.text('Sửa ghi chú'));
+    await _session(tester, 'Sửa ghi chú');
     final field = find.widgetWithText(TextField, 'Ghi chú (để trống để xóa)');
     await tester.enterText(field, 'Ghi chú chưa lưu');
     await tester.pumpAndSettle();
@@ -381,7 +439,7 @@ void main() {
       host.container.read(stockAuditDetailProvider('a1')).headerNoteDraft,
       'Ghi chú chưa lưu',
     );
-    await _tap(tester, find.text('Sửa ghi chú'));
+    await _session(tester, 'Sửa ghi chú');
     expect(
       tester
           .widget<TextField>(
@@ -428,7 +486,7 @@ void main() {
     final repo = FakeStockAudits()
       ..value = stockAuditJson(status: 'DRAFT', version: 0);
     final host = await pumpAudits(tester, repo: repo);
-    await _tap(tester, find.text('Sửa ghi chú'));
+    await _session(tester, 'Sửa ghi chú');
     await tester.enterText(
       find.widgetWithText(TextField, 'Ghi chú (để trống để xóa)'),
       'Kiểm kê cuối ca hôm nay',
@@ -455,7 +513,7 @@ void main() {
           events = SessionEvents(),
           auth = await _auth(events: events);
       final host = await pumpAudits(tester, repo: repo, auth: auth);
-      await _tap(tester, find.text('Sửa ghi chú'));
+      await _session(tester, 'Sửa ghi chú');
       events.refreshed(makeAuthSession(permissions: {'INVENTORY_VIEW'}));
       await tester.pumpAndSettle();
       expect(find.text('Sửa ghi chú kiểm kê'), findsNothing);

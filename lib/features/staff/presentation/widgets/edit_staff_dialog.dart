@@ -245,7 +245,11 @@ class _EditStaffDialogState extends State<EditStaffDialog> {
                         ? _selectedRoleCode
                         : null,
                     decoration: const InputDecoration(
-                      labelText: 'Vai trò (Role) *',
+                      labelText: 'Vai trò *',
+                      // The role decides what this person can do.
+                      helperText:
+                          'Quyền mặc định lấy theo vai trò; có thể chỉnh riêng trong Phân quyền.',
+                      helperMaxLines: 3,
                       prefixIcon: Icon(Icons.badge_outlined),
                       border: OutlineInputBorder(),
                     ),

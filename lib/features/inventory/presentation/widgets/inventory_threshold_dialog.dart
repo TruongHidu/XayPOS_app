@@ -9,6 +9,7 @@ import '../../domain/entities/inventory_inputs.dart';
 import '../../domain/entities/inventory_quantity.dart';
 import '../controllers/inventory_controller.dart';
 import 'inventory_widgets.dart';
+import '../../../../app/theme/app_tokens.dart';
 import 'stock_widgets.dart';
 
 class InventoryThresholdDialog extends ConsumerStatefulWidget {
@@ -102,23 +103,38 @@ class _InventoryThresholdDialogState
         if (row != null) ...[
           Text(
             row.ingredientName,
-            style: Theme.of(context).textTheme.titleMedium,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
-          Text('SKU: ${row.ingredientSku ?? '—'}'),
           Text(
-            'Kho: ${c.warehouse?.name ?? row.warehouseCode} · ${row.warehouseCode}',
+            'SKU: ${row.ingredientSku ?? '—'} · '
+            '${c.warehouse?.name ?? row.warehouseCode} · ${row.warehouseCode}',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 12),
-          Text('Trong kho: ${inventoryAmount(row.quantity, row.baseUnit)}'),
-          Text(
-            'Đang giữ: ${inventoryAmount(row.reservedQuantity, row.baseUnit)}',
-          ),
-          Text(
-            'Có thể dùng: ${inventoryAmount(row.availableQuantity, row.baseUnit)}',
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          Text(
-            'Ngưỡng hiện tại: ${inventoryAmount(row.minQuantity, row.baseUnit)}',
+          // Four numbers side by side to compare; the usable one stands out.
+          _MetricGrid(
+            metrics: [
+              ('Trong kho', inventoryAmount(row.quantity, row.baseUnit), false),
+              (
+                'Đang giữ',
+                inventoryAmount(row.reservedQuantity, row.baseUnit),
+                false,
+              ),
+              (
+                'Có thể dùng',
+                inventoryAmount(row.availableQuantity, row.baseUnit),
+                true,
+              ),
+              (
+                'Ngưỡng hiện tại',
+                inventoryAmount(row.minQuantity, row.baseUnit),
+                false,
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -194,5 +210,69 @@ class _InventoryThresholdDialogState
   void dispose() {
     _value.dispose();
     super.dispose();
+  }
+}
+
+/// Label over value, two per row; the highlighted one gets a tinted tile.
+class _MetricGrid extends StatelessWidget {
+  const _MetricGrid({required this.metrics});
+  final List<(String, String, bool)> metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    Widget tile((String, String, bool) metric) {
+      final (label, value, strong) = metric;
+      return Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: strong ? colors.primaryContainer : colors.surfaceContainerLow,
+          borderRadius: AppRadius.smAll,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: strong
+                    ? colors.onPrimaryContainer
+                    : colors.onSurfaceVariant,
+              ),
+            ),
+            Text(
+              value,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: strong ? colors.onPrimaryContainer : null,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        for (var i = 0; i < metrics.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: tile(metrics[i])),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: i + 1 < metrics.length
+                      ? tile(metrics[i + 1])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
   }
 }

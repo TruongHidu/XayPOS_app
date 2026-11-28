@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_saas_app/app/providers.dart';
 import 'package:pos_saas_app/core/result/result.dart';
 import 'package:pos_saas_app/app/shell/app_shell.dart';
-import 'package:pos_saas_app/core/ui/sidebar/app_sidebar_rail.dart';
+import 'package:pos_saas_app/core/ui/widgets/list_states.dart';
+import 'package:pos_saas_app/features/staff/domain/entities/staff_member.dart';
+import 'package:pos_saas_app/features/staff/domain/entities/staff_role.dart';
 import 'package:pos_saas_app/features/staff/domain/entities/staff_permission_config.dart';
 import 'package:pos_saas_app/features/staff/presentation/controllers/staff_permission_controller.dart';
 import 'package:pos_saas_app/features/staff/presentation/widgets/staff_permission_dialog.dart';
@@ -49,6 +51,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  Future<FakeStaffRepository> pumpShell(
+    WidgetTester tester, {
+    Size size = const Size(400, 900),
+    Set<String> permissions = staffPermissions,
+    List<StaffMember>? content,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final auth = makeController(
+      authRepository: FakeAuthRepository()
+        ..restoreResult = Success(makeAuthSession(permissions: permissions)),
+      entitlementRepository: FakeEntitlementRepository()
+        ..result = Success(makeEntitlement(features: staffFeatures)),
+    );
+    await auth.restore();
+    final repo = FakeStaffRepository()..content = content;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authControllerProvider.overrideWith((ref) => auth),
+          staffRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: const MaterialApp(home: AppShell(initialSection: 'staff')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return repo;
+  }
+
   for (final size in [
     const Size(320, 700),
     const Size(800, 900),
@@ -57,94 +90,42 @@ void main() {
     testWidgets(
       'staff list, filters and dialogs use available width at $size',
       (tester) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        final auth = makeController(
-          authRepository: FakeAuthRepository()
-            ..restoreResult = Success(
-              makeAuthSession(permissions: staffPermissions),
-            ),
-          entitlementRepository: FakeEntitlementRepository()
-            ..result = Success(makeEntitlement(features: staffFeatures)),
-        );
-        await auth.restore();
-        final repo = FakeStaffRepository();
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              authControllerProvider.overrideWith((ref) => auth),
-              staffRepositoryProvider.overrideWithValue(repo),
-            ],
-            child: const MaterialApp(home: AppShell(initialSection: 'staff')),
-          ),
-        );
-        await tester.pumpAndSettle();
+        await pumpShell(tester, size: size);
         expect(tester.takeException(), isNull);
-        await tester.scrollUntilVisible(
-          find.text('Alice'),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.pumpAndSettle();
         expect(find.text('Alice'), findsOneWidget);
-        // From 1024 px the section rail takes the left edge.
-        final contentWidth = size.width >= 1024
-            ? size.width - AppSidebarRail.width
-            : size.width;
+        // A compact row, not a tall card with four buttons.
         expect(
-          tester.getSize(find.byType(StaffMemberCard).first).width,
-          closeTo(contentWidth - 32, 0.1),
+          tester.getSize(find.byType(StaffMemberCard).first).height,
+          lessThan(200),
         );
-        if (size.width >= 1440) {
-          expect(
-            tester.getTopLeft(find.text('Đăng nhập cuối')).dy,
-            closeTo(
-              tester.getTopLeft(find.text('Vai trò & trạng thái')).dy,
-              0.1,
-            ),
-          );
-          expect(
-            tester.getTopLeft(find.text('Đăng nhập cuối')).dx,
-            greaterThan(
-              tester.getTopLeft(find.text('Vai trò & trạng thái')).dx,
-            ),
-          );
-        }
-        await tester.scrollUntilVisible(
-          find.text('Bộ lọc và sắp xếp'),
-          -200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Bộ lọc và sắp xếp'));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        final roleFilter = find.byType(DropdownButtonFormField<String>).at(0);
-        final statusFilter = find.byType(DropdownButtonFormField<String>).at(1);
-        if (size.width >= 800) {
-          expect(
-            tester.getTopLeft(statusFilter).dy,
-            closeTo(tester.getTopLeft(roleFilter).dy, 0.1),
-          );
-          expect(
-            tester.getTopLeft(statusFilter).dx,
-            greaterThan(tester.getTopLeft(roleFilter).dx),
-          );
-        }
-        await tester.tap(find.text('Bộ lọc và sắp xếp'));
-        await tester.pumpAndSettle();
-        // The app bar already names the screen; adding is a corner button.
+        // Refreshing moved to the app bar; the screen title lives there too.
+        expect(find.byTooltip('Làm mới'), findsOneWidget);
         expect(find.text('Quản lý nhân viên'), findsNothing);
+        expect(find.text('Số dòng mỗi trang'), findsNothing);
+
+        await tester.tap(find.byTooltip('Bộ lọc'));
+        await tester.pumpAndSettle();
+        expect(find.text('Bộ lọc và sắp xếp'), findsOneWidget);
+        for (final label in [
+          'Vai trò',
+          'Trạng thái',
+          'Sắp xếp theo',
+          'Thứ tự',
+        ]) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        expect(tester.takeException(), isNull);
+        Navigator.of(tester.element(find.text('Bộ lọc và sắp xếp'))).pop();
+        await tester.pumpAndSettle();
+
         final add = find.byTooltip('Thêm nhân viên');
         expect(
           find.ancestor(of: add, matching: find.byType(FloatingActionButton)),
           findsOneWidget,
         );
         expect(tester.getBottomRight(add).dx, greaterThan(size.width - 40));
-        // Phones also have the bottom tab bar under it.
         expect(tester.getBottomRight(add).dy, greaterThan(size.height - 120));
+
         for (final label in [
           'Thêm nhân viên',
           'Chi tiết',
@@ -154,15 +135,11 @@ void main() {
         ]) {
           if (label == 'Thêm nhân viên') {
             await tester.tap(add);
-            await tester.pumpAndSettle();
           } else {
-            await tester.scrollUntilVisible(
-              find.text(label),
-              200,
-              scrollable: find.byType(Scrollable).first,
-            );
+            // Every command now sits in the row's ⋮ sheet.
+            await tester.tap(find.byTooltip('Thao tác cho Alice'));
             await tester.pumpAndSettle();
-            await tester.tap(find.text(label).first);
+            await tester.tap(find.widgetWithText(ListTile, label));
           }
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: label);
@@ -176,6 +153,10 @@ void main() {
             closeTo(size.width - 32, 0.1),
             reason: label,
           );
+          if (label == 'Thêm nhân viên') {
+            expect(find.text('Vai trò *'), findsOneWidget);
+            expect(find.textContaining('Vai trò (Role)'), findsNothing);
+          }
           if (label == 'Thêm nhân viên' && size.width >= 800) {
             final fields = find.descendant(
               of: find.byType(CreateStaffDialog),
@@ -184,10 +165,6 @@ void main() {
             expect(
               tester.getTopLeft(fields.at(1)).dy,
               closeTo(tester.getTopLeft(fields.first).dy, 0.1),
-            );
-            expect(
-              tester.getTopLeft(fields.at(1)).dx,
-              greaterThan(tester.getTopLeft(fields.first).dx),
             );
             await tester.enterText(fields.first, 'Unsaved name');
             tester.view.physicalSize = const Size(320, 700);
@@ -203,6 +180,103 @@ void main() {
       },
     );
   }
+
+  testWidgets('details lead to edit and permissions', (tester) async {
+    await pumpShell(tester);
+    await tester.tap(find.text('Alice'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thông tin nhân viên'), findsOneWidget);
+    expect(find.text('Chưa có số điện thoại'), findsOneWidget);
+    expect(find.text('Hoạt động'), findsWidgets);
+    await tester.tap(
+      find.descendant(of: find.byType(Dialog), matching: find.text('Sửa')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(EditStaffDialog), findsOneWidget);
+    expect(find.text('Thông tin nhân viên'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('protected accounts get no actions and a short reason', (
+    tester,
+  ) async {
+    StaffMember person(String id, String name, String code) => StaffMember(
+      id: id,
+      name: name,
+      email: '$id@example.com',
+      active: true,
+      role: StaffRole(id: 'r-$code', code: code, name: code),
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+    await pumpShell(
+      tester,
+      size: const Size(400, 1200),
+      content: [
+        person('user-1', 'Me', 'MANAGER'),
+        person('o', 'Owner', 'OWNER'),
+        person('c', 'Custom', 'BARISTA'),
+        person('w', 'Walter', 'WAITER'),
+      ],
+    );
+    expect(find.byTooltip('Thao tác cho Me'), findsNothing);
+    expect(find.byTooltip('Thao tác cho Owner'), findsNothing);
+    expect(find.byTooltip('Thao tác cho Custom'), findsNothing);
+    expect(find.byTooltip('Thao tác cho Walter'), findsOneWidget);
+    expect(find.textContaining('Tài khoản của bạn'), findsOneWidget);
+    expect(find.text('Chủ nhà hàng: tài khoản được bảo vệ.'), findsOneWidget);
+    expect(
+      find.text('Vai trò tùy chỉnh: không chỉnh sửa tại đây.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty list invites adding; a miss offers to clear', (
+    tester,
+  ) async {
+    final repo = await pumpShell(tester, content: const []);
+    expect(find.text('Chưa có nhân viên nào.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(EmptyState),
+        matching: find.text('Thêm nhân viên'),
+      ),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextField).first, 'minh');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(repo.queries.last['q'], 'minh');
+    expect(find.text('Không có nhân viên khớp “minh”.'), findsOneWidget);
+    await tester.tap(find.text('Xóa tìm kiếm và bộ lọc'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(repo.queries.last['q'], anyOf(isNull, isEmpty));
+    expect(find.text('Chưa có nhân viên nào.'), findsOneWidget);
+  });
+
+  testWidgets('320 px at 200% text keeps the list and sheet in bounds', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpShell(tester, size: const Size(320, 800));
+    expect(tester.takeException(), isNull);
+    final actions = find.byTooltip('Thao tác cho Alice');
+    await tester.scrollUntilVisible(
+      actions,
+      100,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    await tester.tap(actions);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'permission dialog switches staff without reusing previous config',
     (tester) async {

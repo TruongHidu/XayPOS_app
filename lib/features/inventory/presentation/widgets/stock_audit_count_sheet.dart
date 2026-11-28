@@ -5,6 +5,10 @@ import '../controllers/stock_audit_detail_controller.dart';
 import '../providers/stock_audit_providers.dart';
 import 'inventory_widgets.dart';
 import 'stock_widgets.dart';
+import '../../../../app/theme/app_tokens.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../core/ui/widgets/list_states.dart';
+import '../../../../core/ui/widgets/status_badge.dart';
 
 class StockAuditCountSheet extends ConsumerWidget {
   const StockAuditCountSheet({super.key, required this.auditId});
@@ -16,10 +20,18 @@ class StockAuditCountSheet extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Bảng số đếm', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        const Text(
+        Text(
+          'Bảng số đếm',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        Text(
           'Nhập đúng số lượng đếm được trên kệ, gồm cả hàng đang giữ cho đơn. Tên, đơn vị, tồn hệ thống và giá được lấy tại lúc bắt đầu kiểm kê.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 16),
         StockFilterLayout(
@@ -93,7 +105,31 @@ class StockAuditCountSheet extends ConsumerWidget {
             ];
           },
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (label, counted, difference) in const [
+              ('Tất cả', null, false),
+              ('Chưa đếm', false, false),
+              ('Có chênh lệch', null, true),
+            ])
+              ChoiceChip(
+                key: ValueKey('audit-quick-$label'),
+                label: Text(label),
+                selected:
+                    q.counted == counted && q.differenceOnly == difference,
+                onSelected: (_) => c.filter(
+                  q.copyWith(
+                    counted: () => counted,
+                    differenceOnly: difference,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
         if (c.hasCountDrafts)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
@@ -111,10 +147,17 @@ class StockAuditCountSheet extends ConsumerWidget {
           retry: c.itemsLoading ? null : c.loadItems,
         ),
         if (c.itemsLoaded && c.rows.isEmpty && c.itemFailure == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Text('Không có hàng hóa nào khớp bộ lọc.'),
-          ),
+          // An empty session is not a filter that hides rows.
+          (c.audit?.itemCount ?? 0) == 0
+              ? const EmptyState(
+                  icon: Icons.inventory_2_outlined,
+                  message: 'Phiên này không có dòng hàng hóa',
+                  hint: 'Bảng số đếm trống (0 dòng).',
+                )
+              : const EmptyState(
+                  icon: Icons.search_off,
+                  message: 'Không có hàng hóa nào khớp bộ lọc.',
+                ),
         LayoutBuilder(
           builder: (context, box) {
             final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -210,37 +253,10 @@ class StockAuditCountSheet extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final row in c.rows)
-                  Card(
+                  _CountRow(
                     key: ValueKey('audit-row-${row.id}'),
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            row.name,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          Text('Đơn vị: ${row.unit}'),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Tồn lúc bắt đầu: ${inventoryAmount(row.systemQuantity, row.unit)}',
-                          ),
-                          const SizedBox(height: 12),
-                          _QuantityField(controller: c, row: row),
-                          const SizedBox(height: 8),
-                          _Difference(controller: c, row: row),
-                          const SizedBox(height: 12),
-                          _NoteField(controller: c, row: row),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Giá tham chiếu lúc bắt đầu: ${stockDisplay(row.referenceUnitCostSnapshot)} / ${row.unit}',
-                          ),
-                        ],
-                      ),
-                    ),
+                    controller: c,
+                    row: row,
                   ),
               ],
             );
@@ -293,11 +309,22 @@ class _QuantityField extends StatelessWidget {
               '',
           enabled: controller.editable,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: inventoryField(
-            'Số đếm thực tế',
-            hint: 'Chưa đếm',
-            error: draft?.error,
-          ).copyWith(suffixText: row.unit),
+          decoration:
+              inventoryField(
+                'Số đếm thực tế',
+                hint: 'Nhập số',
+                error: draft?.error,
+              ).copyWith(
+                suffixText: row.unit,
+                enabledBorder: draft == null && row.countedQuantity == null
+                    ? OutlineInputBorder(
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 1.5,
+                        ),
+                      )
+                    : null,
+              ),
           onChanged: (v) => controller.edit(row, rawQuantity: v),
         ),
         const SizedBox(height: 6),
@@ -326,25 +353,57 @@ class _QuantityField extends StatelessWidget {
   }
 }
 
-class _NoteField extends StatelessWidget {
+class _NoteField extends StatefulWidget {
   const _NoteField({required this.controller, required this.row});
   final StockAuditDetailController controller;
   final StockAuditItem row;
+
+  @override
+  State<_NoteField> createState() => _NoteFieldState();
+}
+
+class _NoteFieldState extends State<_NoteField> {
+  bool _open = false;
+
   @override
   Widget build(BuildContext context) {
+    final controller = widget.controller, row = widget.row;
     if (!controller.canManage ||
         controller.audit?.status != StockAuditStatus.counting) {
-      return Text(row.note ?? 'Không có ghi chú');
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          row.note ?? 'Không có ghi chú',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
     }
-    return TextFormField(
-      key: ValueKey(('audit-count-note', row.id, controller.epoch(row.id))),
-      initialValue: controller.draft(row.id)?.note ?? row.note ?? '',
-      enabled: controller.editable,
-      minLines: 1,
-      maxLines: 3,
-      maxLength: 1000,
-      decoration: inventoryField('Ghi chú dòng').copyWith(counterText: ''),
-      onChanged: (v) => controller.edit(row, note: v),
+    final note = controller.draft(row.id)?.note ?? row.note ?? '';
+    if (!_open && note.isEmpty) {
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: controller.editable
+              ? () => setState(() => _open = true)
+              : null,
+          icon: const Icon(Icons.notes, size: 18),
+          label: const Text('Ghi chú dòng'),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: TextFormField(
+        key: ValueKey(('audit-count-note', row.id, controller.epoch(row.id))),
+        initialValue: note,
+        enabled: controller.editable,
+        autofocus: _open && note.isEmpty,
+        minLines: 1,
+        maxLines: 3,
+        maxLength: 1000,
+        decoration: inventoryField('Ghi chú dòng').copyWith(counterText: ''),
+        onChanged: (v) => controller.edit(row, note: v),
+      ),
     );
   }
 }
@@ -357,8 +416,21 @@ class _Difference extends StatelessWidget {
   Widget build(BuildContext context) {
     final draft = controller.draft(row.id);
     final quantity = draft == null ? row.countedQuantity : draft.quantity;
+    final theme = Theme.of(context);
+    final label = Text(
+      'Chênh lệch',
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
     if (quantity == null) {
-      return const Text('Chênh lệch: chưa có số đếm hợp lệ');
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          label,
+          Text('—', style: theme.textTheme.titleMedium),
+        ],
+      );
     }
     final difference = StockAuditDifference.between(
       quantity,
@@ -369,13 +441,19 @@ class _Difference extends StatelessWidget {
         : difference.negative
         ? 'Thiếu ${difference.toString().substring(1).replaceAll('.', ',')} ${row.unit}'
         : 'Thừa +${difference.toString().replaceAll('.', ',')} ${row.unit}';
+    final color = context
+        .tone(difference.isZero ? AppTone.success : AppTone.warning)
+        .foreground;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InventoryBadge(
+        label,
+        Text(
           text,
-          warning: !difference.isZero,
-          positive: difference.isZero,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
         ),
         if (draft != null)
           const Padding(
@@ -383,6 +461,93 @@ class _Difference extends StatelessWidget {
             child: Text('Chênh lệch dự kiến · chưa lưu'),
           ),
       ],
+    );
+  }
+}
+
+/// One item while counting: what the system had, the count box with its unit
+/// and the difference side by side, and the row note folded away.
+class _CountRow extends StatelessWidget {
+  const _CountRow({super.key, required this.controller, required this.row});
+  final StockAuditDetailController controller;
+  final StockAuditItem row;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final counted = row.countedQuantity != null || c.draft(row.id) != null;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    row.name,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                StatusBadge(
+                  label: counted ? 'Đã đếm' : 'Chưa đếm',
+                  tone: counted ? AppTone.success : AppTone.neutral,
+                  icon: counted
+                      ? Icons.check_circle_outline
+                      : Icons.radio_button_unchecked,
+                ),
+              ],
+            ),
+            Text(
+              'Tồn lúc bắt đầu ${inventoryAmount(row.systemQuantity, row.unit)}'
+              ' · Giá tham chiếu ${stockDisplay(row.referenceUnitCostSnapshot)} / ${row.unit}',
+              style: muted,
+            ),
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, box) {
+                final field = _QuantityField(controller: c, row: row);
+                final difference = _Difference(controller: c, row: row);
+                // Side by side while there is room; stacked on a narrow
+                // phone or with large text.
+                if (box.maxWidth >= 300 * scale) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 3, child: field),
+                      const SizedBox(width: 12),
+                      Expanded(flex: 2, child: difference),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [field, const SizedBox(height: 8), difference],
+                );
+              },
+            ),
+            _NoteField(controller: c, row: row),
+          ],
+        ),
+      ),
     );
   }
 }

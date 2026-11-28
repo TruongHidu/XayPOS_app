@@ -216,11 +216,63 @@ void main() {
       auth: await _auth(permissions: {'INVENTORY_VIEW'}),
       location: '/app/inventory/transactions',
     );
-    expect(find.text('Chưa định giá'), findsOneWidget);
-    expect(find.text('Tiêu thụ theo món'), findsOneWidget);
+    // Rows are one line; the type shows there, the rest opens on tap.
+    expect(find.textContaining('Tiêu thụ theo món'), findsOneWidget);
+    final rows = find.byWidgetPredicate(
+      (w) => '${w.key}'.contains('stock-transaction-'),
+    );
+    for (var i = 0; i < rows.evaluate().length; i++) {
+      await _tap(
+        tester,
+        find.descendant(of: rows.at(i), matching: find.byType(InkWell)).first,
+      );
+    }
+    expect(find.textContaining('Chưa định giá'), findsOneWidget);
     expect(find.text('Xem đơn'), findsNothing);
     expect(find.text('ISS-d1'), findsOneWidget);
     expect(ledger.queries, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('create form keeps save and total at the bottom on a phone', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      width: 360,
+      scale: 2,
+      location: '/app/inventory/stock-documents/new',
+    );
+    expect(tester.takeException(), isNull);
+    final save = find.text('Lưu nháp');
+    expect(save, findsOneWidget);
+    // Below the form, at the bottom of the screen.
+    expect(tester.getBottomLeft(save).dy, greaterThan(1000 - 160));
+    expect(find.text('0 dòng · tạm tính'), findsOneWidget);
+    expect(find.byKey(const ValueKey('stock-create-type')), findsOneWidget);
+  });
+  testWidgets('phone ledger rows are one line and open for details', (
+    tester,
+  ) async {
+    final ledger = FakeStockTransactions()
+      ..rows = [StockDocumentDto.transaction(transactionJson())];
+    await _pump(
+      tester,
+      ledger: ledger,
+      width: 360,
+      scale: 2,
+      location: '/app/inventory/transactions',
+    );
+    final row = find.byWidgetPredicate(
+      (w) => '${w.key}'.contains('stock-transaction-'),
+    );
+    expect(row, findsOneWidget);
+    expect(find.textContaining('Người ghi nhận'), findsNothing);
+    await _tap(
+      tester,
+      find.descendant(of: row, matching: find.byType(InkWell)).first,
+    );
+    expect(find.textContaining('Người ghi nhận'), findsOneWidget);
+    expect(find.text('ISS-d1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('ledger filters show names instead of raw IDs', (tester) async {
@@ -532,10 +584,12 @@ void main() {
         balances: balances,
         location: '/app/inventory/stock-documents/new',
       );
-      expect(
-        tester.widget<StockSelect>(find.byType(StockSelect).first).value,
-        'ISSUE',
+      // The type is three buttons; only the allowed one is offered.
+      final type = tester.widget<SegmentedButton<StockDocumentType>>(
+        find.byKey(const ValueKey('stock-create-type')),
       );
+      expect(type.selected, {StockDocumentType.issue});
+      expect(type.segments.map((s) => s.value), [StockDocumentType.issue]);
       expect(
         _container(tester).read(stockDocumentCreateProvider).warehouse?.id,
         'w1',

@@ -16,7 +16,7 @@ const _ceilings = {
   'literal corner radius': 0,
   // `AppColors.grey600` instead of a colour-scheme role such as
   // `colorScheme.onSurfaceVariant`; fixed greys block a dark theme.
-  'fixed neutral grey': 88,
+  'fixed neutral grey': 87,
 };
 
 final _patterns = {

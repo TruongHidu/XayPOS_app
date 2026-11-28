@@ -11,6 +11,8 @@ import '../widgets/inventory_widgets.dart';
 import '../widgets/stock_audit_count_sheet.dart';
 import '../widgets/stock_audit_widgets.dart';
 import '../widgets/stock_widgets.dart';
+import '../../../../app/theme/app_tokens.dart';
+import '../../../../app/theme/app_status_colors.dart';
 
 class StockAuditDetailScreen extends ConsumerWidget {
   const StockAuditDetailScreen({super.key, required this.id});
@@ -104,29 +106,47 @@ class StockAuditDetailScreen extends ConsumerWidget {
           onPressed: c.busy || c.loading ? null : c.load,
           icon: const Icon(Icons.refresh),
         ),
-        if (c.headerEditable)
-          OutlinedButton.icon(
-            onPressed: () => _note(context, ref),
-            icon: const Icon(Icons.edit_note),
-            label: const Text('Sửa ghi chú'),
-          ),
         if (c.headerEditable && a?.status == StockAuditStatus.draft)
           FilledButton.icon(
             onPressed: () => _start(context, ref),
             icon: const Icon(Icons.play_arrow),
             label: const Text('Bắt đầu kiểm kê'),
           ),
-        if (c.canConfirm && a?.status == StockAuditStatus.counting)
-          FilledButton.icon(
-            onPressed: c.canPost ? () => _confirm(context, ref) : null,
-            icon: const Icon(Icons.fact_check_outlined),
-            label: const Text('Chốt kiểm kê'),
-          ),
+        // Less frequent, and cancelling is not undone: kept apart from the
+        // main button.
         if (c.headerEditable)
-          TextButton.icon(
-            onPressed: () => _note(context, ref, cancel: true),
-            icon: const Icon(Icons.cancel_outlined),
-            label: const Text('Hủy phiên'),
+          PopupMenuButton<String>(
+            tooltip: 'Thao tác phiên',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (v) => _note(context, ref, cancel: v == 'cancel'),
+            itemBuilder: (menuContext) => [
+              const PopupMenuItem(
+                value: 'note',
+                child: ListTile(
+                  leading: Icon(Icons.edit_note),
+                  title: Text('Sửa ghi chú'),
+                ),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'cancel',
+                child: ListTile(
+                  leading: Icon(
+                    Icons.cancel_outlined,
+                    color: Theme.of(menuContext).colorScheme.error,
+                  ),
+                  title: Text(
+                    'Hủy phiên',
+                    style: TextStyle(
+                      color: Theme.of(menuContext).colorScheme.error,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Không thay đổi tồn, vẫn giữ bảng số đếm đã lưu',
+                  ),
+                ),
+              ),
+            ],
           ),
       ],
       child: Column(
@@ -153,6 +173,9 @@ class StockAuditDetailScreen extends ConsumerWidget {
           if (c.snapshotStale && a?.status == StockAuditStatus.counting)
             StockAuditStaleNotice(onOpen: () => _stale(context, ref)),
           if (a != null) ...[
+            if (a.status == StockAuditStatus.cancelled ||
+                a.status == StockAuditStatus.confirmed)
+              _ClosedBanner(audit: a),
             Card(
               margin: EdgeInsets.zero,
               child: Padding(
@@ -166,9 +189,6 @@ class StockAuditDetailScreen extends ConsumerWidget {
                       children: [
                         StockAuditStatusBadge(a.status),
                         InventoryBadge(
-                          'Đã đếm ${a.countedItemCount}/${a.itemCount}',
-                        ),
-                        InventoryBadge(
                           '${a.changedItemCount} dòng chênh lệch',
                           warning: a.changedItemCount > 0,
                         ),
@@ -179,29 +199,24 @@ class StockAuditDetailScreen extends ConsumerWidget {
                       '${a.warehouseName} · ${a.warehouseCode}',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    if (a.itemCount > 0)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: LinearProgressIndicator(
-                          value: a.countedItemCount / a.itemCount,
-                          minHeight: 8,
-                        ),
-                      ),
+                    const SizedBox(height: 8),
+                    _CountProgress(audit: a),
+                    const SizedBox(height: 8),
                     if (a.note != null) Text(a.note!),
-                    Text(
-                      'Tạo: ${formatLocalDate(a.createdAt)} · ${a.createdBy}',
-                    ),
-                    if (a.startedAt != null)
+                    for (final (label, at, by) in [
+                      ('Tạo', a.createdAt, a.createdBy),
+                      if (a.startedAt != null)
+                        ('Bắt đầu', a.startedAt!, a.startedBy),
+                      if (a.confirmedAt != null)
+                        ('Chốt', a.confirmedAt!, a.confirmedBy),
+                      if (a.cancelledAt != null)
+                        ('Hủy', a.cancelledAt!, a.cancelledBy),
+                    ])
                       Text(
-                        'Bắt đầu: ${formatLocalDate(a.startedAt!)} · ${a.startedBy ?? '—'}',
-                      ),
-                    if (a.confirmedAt != null)
-                      Text(
-                        'Chốt: ${formatLocalDate(a.confirmedAt!)} · ${a.confirmedBy ?? '—'}',
-                      ),
-                    if (a.cancelledAt != null)
-                      Text(
-                        'Hủy: ${formatLocalDate(a.cancelledAt!)} · ${a.cancelledBy ?? '—'}',
+                        '$label ${formatLocalDate(at)} · ${_shortId(by)}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     if (a.status == StockAuditStatus.confirmed) ...[
                       const SizedBox(height: 12),
@@ -239,65 +254,249 @@ class StockAuditDetailScreen extends ConsumerWidget {
                     'Trong lúc đếm có đơn hàng hoặc phiếu kho mới. Bạn cứ đếm tiếp; hệ thống sẽ tự kiểm tra lại khi chốt.',
                   ),
                 ),
-              if (a.status == StockAuditStatus.counting &&
-                  c.canConfirm &&
-                  !c.canPost &&
-                  !c.snapshotStale)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    c.dirty
-                        ? 'Lưu hết bản nhập trước khi chốt kiểm kê.'
-                        : a.countedItemCount != a.itemCount
-                        ? 'Còn dòng chưa đếm trên toàn phiên. Dùng bộ lọc “Chưa đếm” để tìm.'
-                        : 'Chưa thể chốt khi đang tải, xử lý hoặc cần đối chiếu dữ liệu.',
-                  ),
-                ),
               StockAuditCountSheet(auditId: id),
             ],
           ],
         ],
       ),
     );
+    final counting = a?.status == StockAuditStatus.counting;
+    final showBar = c.dirty || (counting && c.canConfirm);
     return Column(
       children: [
         Expanded(child: page),
-        if (c.dirty)
-          Material(
-            color: Theme.of(context).colorScheme.surface,
-            child: SafeArea(
-              top: false,
-              child: Container(
-                decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                  ),
-                ),
-                padding: const EdgeInsets.all(12),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 12,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+        if (showBar && a != null)
+          _AuditBar(
+            audit: a,
+            controller: c,
+            onConfirm: counting && c.canConfirm
+                ? (c.canPost ? () => _confirm(context, ref) : null)
+                : null,
+            showConfirm: counting && c.canConfirm,
+          ),
+      ],
+    );
+  }
+}
+
+String _shortId(String? id) {
+  if (id == null || id.isEmpty) return '—';
+  return id.length > 16
+      ? '${id.substring(0, 8)}…${id.substring(id.length - 6)}'
+      : id;
+}
+
+/// "Đã đếm 1/3" as a number and a labelled bar.
+class _CountProgress extends StatelessWidget {
+  const _CountProgress({required this.audit});
+  final StockAuditDetail audit;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = audit;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Đã đếm ${a.countedItemCount}/${a.itemCount}',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        if (a.itemCount > 0) ...[
+          const SizedBox(height: 6),
+          Semantics(
+            label: 'Đã đếm ${a.countedItemCount} trên ${a.itemCount} dòng',
+            excludeSemantics: true,
+            child: ClipRRect(
+              borderRadius: AppRadius.pillAll,
+              child: LinearProgressIndicator(
+                value: a.countedItemCount / a.itemCount,
+                minHeight: 8,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Says plainly that a closed session is read only.
+class _ClosedBanner extends StatelessWidget {
+  const _ClosedBanner({required this.audit});
+  final StockAuditDetail audit;
+
+  @override
+  Widget build(BuildContext context) {
+    final cancelled = audit.status == StockAuditStatus.cancelled;
+    final at = cancelled ? audit.cancelledAt : audit.confirmedAt;
+    final tone = context.tone(cancelled ? AppTone.neutral : AppTone.success);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: tone.background,
+          border: Border.all(color: tone.border),
+          borderRadius: AppRadius.mdAll,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                cancelled ? Icons.cancel_outlined : Icons.check_circle_outline,
+                color: tone.foreground,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${c.dirtyCount} dòng chưa lưu${c.headerNoteDraft != null ? ' · Có ghi chú chưa lưu' : ''}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      '${cancelled ? 'Phiên đã hủy' : 'Phiên đã chốt'}'
+                      '${at == null ? '' : ' lúc ${formatLocalDate(at)}'}',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: tone.foreground,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    FilledButton.icon(
-                      key: const ValueKey('audit-save-drafts'),
-                      onPressed: c.canSaveDrafts ? c.saveDrafts : null,
-                      icon: const Icon(Icons.save_outlined),
-                      label: const Text('Lưu bản nhập'),
+                    Text(
+                      cancelled
+                          ? 'Không thay đổi tồn. Chỉ xem, không sửa được.'
+                          : 'Chỉ xem, không sửa được.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: tone.foreground,
+                      ),
                     ),
                   ],
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Always in reach while counting: progress, why closing is locked, unsaved
+/// rows and the closing button, so nobody scrolls back up after the last row.
+class _AuditBar extends StatelessWidget {
+  const _AuditBar({
+    required this.audit,
+    required this.controller,
+    required this.onConfirm,
+    required this.showConfirm,
+  });
+  final StockAuditDetail audit;
+  final StockAuditDetailController controller;
+  final VoidCallback? onConfirm;
+  final bool showConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller, a = audit;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final reason = !showConfirm || c.canPost || c.snapshotStale
+        ? null
+        : c.dirty
+        ? 'Lưu hết bản nhập trước khi chốt kiểm kê.'
+        : a.countedItemCount != a.itemCount
+        ? 'Còn dòng chưa đếm trên toàn phiên. Dùng bộ lọc “Chưa đếm” để tìm.'
+        : 'Chưa thể chốt khi đang tải, xử lý hoặc cần đối chiếu dữ liệu.';
+    return Material(
+      color: colors.surface,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (reason != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(reason, style: muted),
+                  ),
+                if (c.dirty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: OverflowBar(
+                      alignment: MainAxisAlignment.spaceBetween,
+                      overflowAlignment: OverflowBarAlignment.end,
+                      spacing: 12,
+                      overflowSpacing: 6,
+                      children: [
+                        Text(
+                          '${c.dirtyCount} dòng chưa lưu${c.headerNoteDraft != null ? ' · Có ghi chú chưa lưu' : ''}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        OutlinedButton.icon(
+                          key: const ValueKey('audit-save-drafts'),
+                          onPressed: c.canSaveDrafts ? c.saveDrafts : null,
+                          icon: const Icon(Icons.save_outlined),
+                          label: const Text('Lưu bản nhập'),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (showConfirm)
+                  OverflowBar(
+                    alignment: MainAxisAlignment.spaceBetween,
+                    overflowAlignment: OverflowBarAlignment.end,
+                    spacing: 12,
+                    overflowSpacing: 6,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text:
+                                  'Đã đếm ${a.countedItemCount}/${a.itemCount}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            TextSpan(
+                              text: ' · ${a.changedItemCount} dòng chênh lệch',
+                              style: muted,
+                            ),
+                          ],
+                        ),
+                      ),
+                      FilledButton.icon(
+                        onPressed: c.busy ? null : onConfirm,
+                        icon: c.busy
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.fact_check_outlined),
+                        label: const Text('Chốt kiểm kê'),
+                      ),
+                    ],
+                  ),
+              ],
             ),
           ),
-      ],
+        ),
+      ),
     );
   }
 }
@@ -409,7 +608,18 @@ class _AuditNoteEditorState extends ConsumerState<_AuditNoteEditor> {
       title: widget.cancel ? 'Hủy phiên kiểm kê?' : 'Sửa ghi chú kiểm kê',
       busy: c.busy,
       actions: [
+        if (widget.cancel)
+          TextButton(
+            onPressed: c.busy ? null : () => Navigator.of(context).pop(),
+            child: const Text('Không hủy'),
+          ),
         FilledButton(
+          style: widget.cancel
+              ? FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  foregroundColor: Theme.of(context).colorScheme.onError,
+                )
+              : null,
           onPressed: !c.headerEditable
               ? null
               : () async {
