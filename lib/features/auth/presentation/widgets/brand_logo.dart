@@ -30,13 +30,16 @@ class XayPosWordmark extends StatelessWidget {
           child: const CustomPaint(painter: _XayPosMarkPainter()),
         ),
         SizedBox(width: height * 0.24),
-        Text(
-          'Xây POS',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: height * 0.62,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.5,
+        // Wraps instead of overflowing on a narrow phone with large text.
+        Flexible(
+          child: Text(
+            'Xây POS',
+            style: TextStyle(
+              color: AppColors.primary,
+              fontSize: height * 0.62,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.5,
+            ),
           ),
         ),
       ],

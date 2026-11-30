@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_saas_app/app/app.dart';
 import 'package:pos_saas_app/app/providers.dart';
+import 'package:pos_saas_app/core/errors/failure.dart';
 import 'package:pos_saas_app/core/platform/external_link_opener.dart';
+import 'package:pos_saas_app/core/result/result.dart';
 import 'package:pos_saas_app/app/shell/app_shell.dart';
 import 'package:pos_saas_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/login_credentials.dart';
@@ -120,11 +122,69 @@ void main() {
     final controller = await _unauthenticatedController();
     await _pumpApp(tester, controller);
 
-    expect(
-      tester.getSize(find.byKey(const Key('email-field'))).width,
-      closeTo(1400, 0.1),
-    );
+    // A wide landscape screen: the brand on the left, the form kept at a
+    // readable width on the right.
+    final field = find.byKey(const Key('email-field'));
+    expect(tester.getSize(field).width, closeTo(420, 0.1));
+    expect(tester.getTopLeft(field).dx, greaterThan(1440 / 2));
+    expect(find.text('Xây POS'), findsOneWidget);
+    expect(find.text('Đăng nhập để bắt đầu ca làm việc'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('phone at 200% text and with the keyboard up stays usable', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final controller = await _unauthenticatedController();
+    await _pumpApp(tester, controller);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Gmail'), findsOneWidget);
+
+    // The brand shrinks to one line so the fields stay in view.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(find.text('Đăng nhập để bắt đầu ca làm việc'), findsNothing);
+    expect(find.text('Xây POS'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a refused login shows a banner above the fields', (
+    tester,
+  ) async {
+    final controller = makeController(
+      authRepository: FakeAuthRepository()
+        ..loginResult = const Error(
+          Failure(
+            type: FailureType.unauthorized,
+            code: 'INVALID_CREDENTIALS',
+            message: 'Email hoặc mật khẩu không đúng.',
+          ),
+        ),
+    );
+    await controller.restore();
+    await _pumpApp(tester, controller);
+    await tester.enterText(
+      find.byKey(const Key('email-field')),
+      'owner@gmail.com',
+    );
+    await tester.enterText(find.byKey(const Key('password-field')), 'wrong');
+    await tester.tap(find.byKey(const Key('login-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Không đăng nhập được'), findsOneWidget);
+    expect(find.byKey(const Key('login-error')), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Không đăng nhập được')).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('email-field'))).dy),
+    );
+    // The email stays for the next try.
+    expect(find.text('owner@gmail.com'), findsOneWidget);
   });
 
   testWidgets('password visibility can be toggled', (tester) async {

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/network/api_error_mapper.dart';
+import '../../../../core/network/retry_after.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/qr_request.dart';
 import '../../domain/entities/qr_request_messages.dart';
@@ -25,14 +26,7 @@ class QrRequestRepositoryImpl implements QrRequestRepository {
       );
     } on Object catch (e) {
       if (e is DioException && e.response?.statusCode == 429) {
-        final header = e.response?.headers.value('retry-after');
-        final deadline = _httpDate(header);
-        final serverNow =
-            _httpDate(e.response?.headers.value('date')) ?? DateTime.now();
-        final seconds =
-            int.tryParse(header ?? '') ??
-            deadline?.difference(serverNow).inSeconds ??
-            30;
+        final seconds = retryAfterDelay(e.response)?.inSeconds ?? 30;
         return Error(
           QrCooldownFailure(Duration(seconds: seconds < 1 ? 1 : seconds)),
         );
@@ -51,41 +45,6 @@ class QrRequestRepositoryImpl implements QrRequestRepository {
               ),
       );
     }
-  }
-
-  static DateTime? _httpDate(String? header) {
-    if (header == null) return null;
-    final parsed = DateTime.tryParse(header);
-    if (parsed != null) return parsed;
-    final match = RegExp(
-      r'^\w{3}, (\d{2}) (\w{3}) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$',
-    ).firstMatch(header);
-    if (match == null) return null;
-    final month =
-        const [
-          'Jan',
-          'Feb',
-          'Mar',
-          'Apr',
-          'May',
-          'Jun',
-          'Jul',
-          'Aug',
-          'Sep',
-          'Oct',
-          'Nov',
-          'Dec',
-        ].indexOf(match[2]!) +
-        1;
-    if (month == 0) return null;
-    return DateTime.utc(
-      int.parse(match[3]!),
-      month,
-      int.parse(match[1]!),
-      int.parse(match[4]!),
-      int.parse(match[5]!),
-      int.parse(match[6]!),
-    );
   }
 
   @override

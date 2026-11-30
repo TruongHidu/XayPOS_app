@@ -1,0 +1,8 @@
+# Copy to android/key.properties (gitignored) and fill in the upload key.
+# Create the key once, then back up the .jks file and both passwords:
+#   keytool -genkey -v -keystore <path>\xaypos-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+# Keep the .jks file outside the repository. Use forward slashes in the path.
+storeFile=C:/path/to/xaypos-upload.jks
+storePassword=
+keyAlias=upload
+keyPassword=

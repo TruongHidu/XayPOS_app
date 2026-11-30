@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +13,9 @@ import '../../helpers/auth_fakes.dart';
 
 const _subscribe = ValueKey('subscribe-button');
 const _recheck = ValueKey('subscription-recheck');
+
+/// The web payment link is only offered outside the store apps.
+final _desktop = TargetPlatformVariant.only(TargetPlatform.windows);
 
 Future<(List<Uri>, FakeEntitlementRepository)> _pump(
   WidgetTester tester, {
@@ -68,13 +70,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened, [Uri.parse('https://xaypos.hiducourse.click/onboarding')]);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: _desktop);
 
   testWidgets('an expired package is offered as a renewal', (tester) async {
     await _pump(tester, status: SubscriptionStatus.inactive);
     expect(find.text('Gia hạn gói'), findsOneWidget);
     expect(find.textContaining('đã hết hạn'), findsOneWidget);
-  });
+  }, variant: _desktop);
 
   testWidgets('the server saying the package expired offers a renewal', (
     tester,
@@ -90,7 +92,7 @@ void main() {
     );
     expect(find.text('Gia hạn gói'), findsOneWidget);
     expect(find.text('Đăng ký gói'), findsNothing);
-  });
+  }, variant: _desktop);
 
   testWidgets('never having a package offers to subscribe', (tester) async {
     await _pump(
@@ -103,17 +105,38 @@ void main() {
     );
     expect(find.text('Đăng ký gói'), findsOneWidget);
     expect(find.text('Gia hạn gói'), findsNothing);
-  });
+  }, variant: _desktop);
 
   testWidgets('re-checking after paying says when it is not active yet', (
     tester,
   ) async {
     final (_, entitlements) = await _pump(tester);
+    // Two numbered steps, and the account being paid for.
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Đang đăng nhập: owner@example.com'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(_recheck));
     await tester.tap(find.byKey(_recheck));
     await tester.pumpAndSettle();
+    // Said in place, under the steps, not in a passing snackbar.
+    expect(find.text('Chưa thấy gói hoạt động'), findsOneWidget);
     expect(find.textContaining('Gói chưa hoạt động'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
     expect(entitlements.calls, greaterThanOrEqualTo(2));
-  });
+  }, variant: _desktop);
+
+  testWidgets('blocking screens fit 320 px at 200% text', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pump(tester);
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.byKey(_subscribe));
+    expect(tester.takeException(), isNull);
+  }, variant: _desktop);
 
   testWidgets('a manager is told to ask the owner instead', (tester) async {
     await _pump(tester, role: UserRole.manager);
@@ -121,14 +144,20 @@ void main() {
     expect(find.text('Vui lòng liên hệ chủ nhà hàng.'), findsOneWidget);
   });
 
-  testWidgets('iOS never sends the owner out to pay', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    try {
+  testWidgets(
+    'the store apps never send the owner out to pay',
+    (tester) async {
       await _pump(tester);
       expect(find.byKey(_subscribe), findsNothing);
+      expect(
+        find.text('Vui lòng chọn hoặc mua gói để tiếp tục.'),
+        findsOneWidget,
+      );
       expect(find.text('Đăng xuất'), findsOneWidget);
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 }

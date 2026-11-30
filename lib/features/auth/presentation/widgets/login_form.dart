@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../../app/theme/app_theme.dart';
-import '../controllers/login_form_controller.dart';
-import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../controllers/login_form_controller.dart';
 
 class LoginForm extends StatelessWidget {
   const LoginForm({
@@ -29,17 +28,26 @@ class LoginForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Above the fields, where it is read before trying again.
+            if (generalError != null) ...[
+              _ErrorBanner(message: generalError!),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             _LoginTextField(
               key: const Key('email-field'),
               controller: controller.emailController,
               focusNode: controller.emailFocusNode,
-              hintText: 'Gmail',
+              label: 'Gmail',
+              hintText: 'ten@gmail.com',
+              icon: Icons.mail_outline,
               errorText: emailError,
               enabled: !isLoading,
               keyboardType: TextInputType.emailAddress,
@@ -47,12 +55,14 @@ class LoginForm extends StatelessWidget {
               autofillHints: const [AutofillHints.email],
               onSubmitted: (_) => controller.focusPassword(),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: AppSpacing.lg),
             _LoginTextField(
               key: const Key('password-field'),
               controller: controller.passwordController,
               focusNode: controller.passwordFocusNode,
-              hintText: 'Mật khẩu',
+              label: 'Mật khẩu',
+              hintText: 'Nhập mật khẩu',
+              icon: Icons.lock_outline,
               errorText: passwordError,
               enabled: !isLoading,
               obscureText: controller.obscurePassword,
@@ -61,6 +71,7 @@ class LoginForm extends StatelessWidget {
               onSubmitted: (_) {
                 if (!isLoading) onLogin();
               },
+              // The icon shows what tapping does, and says so aloud.
               suffix: IconButton(
                 key: const Key('password-visibility-button'),
                 onPressed: isLoading
@@ -71,68 +82,58 @@ class LoginForm extends StatelessWidget {
                     : 'Ẩn mật khẩu',
                 icon: Icon(
                   controller.obscurePassword
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  size: 21,
-                  color: AppColors.grey400,
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
                 ),
               ),
             ),
-            if (generalError != null) ...[
-              const SizedBox(height: 14),
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  generalError!,
-                  key: const Key('login-error'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.error,
-                    fontSize: 14,
-                  ),
+            const SizedBox(height: AppSpacing.xl),
+            FilledButton(
+              key: const Key('login-button'),
+              onPressed: isLoading ? null : onLogin,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadius.buttonAll,
+                ),
+                textStyle: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
-            const SizedBox(height: 22),
-            SizedBox(
-              height: 48,
-              child: FilledButton(
-                key: const Key('login-button'),
-                onPressed: isLoading ? null : onLogin,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.primaryColor,
-                  foregroundColor: Colors.white,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.buttonAll,
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                child: isLoading
-                    ? const SizedBox.square(
-                        dimension: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: Colors.white,
+              child: isLoading
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: colors.onSurfaceVariant,
+                          ),
                         ),
-                      )
-                    : const Text('Đăng nhập'),
-              ),
+                        const SizedBox(width: AppSpacing.sm + 2),
+                        const Flexible(child: Text('Đang đăng nhập…')),
+                      ],
+                    )
+                  : const Text('Đăng nhập'),
             ),
             if (onRegister != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm),
               Wrap(
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text(
+                  Text(
                     'Chưa có tài khoản?',
-                    style: TextStyle(color: AppColors.grey600, fontSize: 14),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
                   TextButton(
                     key: const Key('register-button'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 44),
+                    ),
                     onPressed: isLoading ? null : onRegister,
                     child: const Text('Đăng ký nhà hàng'),
                   ),
@@ -146,11 +147,67 @@ class LoginForm extends StatelessWidget {
   }
 }
 
+/// What went wrong on the last try, in the server's own words.
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = context.tone(AppTone.danger);
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: t.background,
+          border: Border.all(color: t.border),
+          borderRadius: AppRadius.smAll,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.error_outline, size: 20, color: t.foreground),
+              const SizedBox(width: AppSpacing.sm + 2),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Không đăng nhập được',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: t.foreground,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      message,
+                      key: const Key('login-error'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: t.foreground,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LoginTextField extends StatelessWidget {
   const _LoginTextField({
     super.key,
     required this.controller,
+    required this.label,
     required this.hintText,
+    required this.icon,
     required this.enabled,
     required this.textInputAction,
     required this.onSubmitted,
@@ -163,7 +220,8 @@ class _LoginTextField extends StatelessWidget {
   });
 
   final TextEditingController controller;
-  final String hintText;
+  final String label, hintText;
+  final IconData icon;
   final bool enabled;
   final String? errorText;
   final TextInputAction textInputAction;
@@ -176,9 +234,10 @@ class _LoginTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const border = OutlineInputBorder(
+    final colors = Theme.of(context).colorScheme;
+    final border = OutlineInputBorder(
       borderRadius: AppRadius.buttonAll,
-      borderSide: BorderSide(color: AppColors.grey300, width: 1.2),
+      borderSide: BorderSide(color: colors.outline),
     );
     return TextField(
       controller: controller,
@@ -188,36 +247,38 @@ class _LoginTextField extends StatelessWidget {
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       autofillHints: autofillHints,
+      autocorrect: false,
+      enableSuggestions: !obscureText && keyboardType == null,
       onSubmitted: onSubmitted,
-      style: const TextStyle(color: AppColors.grey900, fontSize: 16),
+      style: Theme.of(context).textTheme.bodyLarge,
       decoration: InputDecoration(
+        // The label stays above the box, so it is never lost while typing.
+        labelText: label,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         hintText: hintText,
         errorText: errorText,
-        hintStyle: const TextStyle(color: AppColors.grey400, fontSize: 16),
+        prefixIcon: Icon(icon),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
+          horizontal: AppSpacing.md,
           vertical: 14,
         ),
         suffixIcon: suffix,
         suffixIconConstraints: suffix == null
             ? null
             : const BoxConstraints(minHeight: 48, minWidth: 48),
+        border: border,
         enabledBorder: border,
-        disabledBorder: border,
+        disabledBorder: border.copyWith(
+          borderSide: BorderSide(color: colors.outlineVariant),
+        ),
         errorBorder: border.copyWith(
-          borderSide: BorderSide(color: Theme.of(context).colorScheme.error),
+          borderSide: BorderSide(color: colors.error),
         ),
         focusedErrorBorder: border.copyWith(
-          borderSide: BorderSide(
-            color: Theme.of(context).colorScheme.error,
-            width: 1.3,
-          ),
+          borderSide: BorderSide(color: colors.error, width: 1.5),
         ),
         focusedBorder: border.copyWith(
-          borderSide: const BorderSide(
-            color: AppTheme.primaryColor,
-            width: 1.3,
-          ),
+          borderSide: BorderSide(color: colors.primary, width: 1.5),
         ),
       ),
     );

@@ -3,11 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
-import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_status_colors.dart';
 import '../../../core/config/environment.dart';
 import '../../../core/platform/external_link_opener.dart';
 import '../../auth/domain/entities/user_role.dart';
+import '../../auth/presentation/widgets/support_footer.dart';
 import '../../subscription/domain/entities/entitlement.dart';
+import 'widgets/block_message.dart';
+
+/// Web and desktop may link to the web payment page; the store apps may not.
+bool get _canLinkToPayment =>
+    kIsWeb ||
+    (defaultTargetPlatform != TargetPlatform.iOS &&
+        defaultTargetPlatform != TargetPlatform.android);
 
 class AccessMessageScreen extends ConsumerStatefulWidget {
   const AccessMessageScreen({
@@ -24,8 +32,9 @@ class AccessMessageScreen extends ConsumerStatefulWidget {
 
   /// Lets the owner buy or renew a package on the web, then re-check here.
   /// Only the owner can buy (the web page is owner-only), and the offer is
-  /// left out on iOS, where App Store rules forbid sending users outside the
-  /// app to pay for a digital service.
+  /// left out of the store apps (iOS and Android), where App Store and Google
+  /// Play rules forbid sending users outside the app to pay for a digital
+  /// service.
   final bool offerSubscription;
 
   @override
@@ -35,6 +44,9 @@ class AccessMessageScreen extends ConsumerStatefulWidget {
 
 class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
   bool _checking = false;
+
+  /// Shown under the steps after a re-check that found no active package.
+  String? _notActiveYet;
 
   Future<void> _openSubscription() async {
     final uri = Uri.tryParse(Environment.subscribeUrl);
@@ -47,14 +59,23 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
       }
     }
     if (!opened && mounted) {
-      _notice('Không mở được trang đăng ký gói. Vui lòng thử lại.');
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Không mở được trang đăng ký gói. Vui lòng thử lại.'),
+          ),
+        );
     }
   }
 
   /// After paying on the web: reload the package; the router moves on once
   /// it is active.
   Future<void> _recheck() async {
-    setState(() => _checking = true);
+    setState(() {
+      _checking = true;
+      _notActiveYet = null;
+    });
     try {
       await ref.read(authControllerProvider).revalidateAccess();
     } finally {
@@ -67,101 +88,101 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
         .session
         ?.subscriptionStatus;
     if (status != SubscriptionStatus.active) {
-      _notice('Gói chưa hoạt động. Nếu vừa thanh toán, vui lòng đợi ít phút.');
+      setState(
+        () => _notActiveYet =
+            'Gói chưa hoạt động. Nếu vừa thanh toán, vui lòng đợi ít phút.',
+      );
     }
   }
-
-  void _notice(String message) => ScaffoldMessenger.maybeOf(context)
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
 
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(authControllerProvider);
     final session = controller.state.session;
-    final isOwner = session?.authenticatedUser.role == UserRole.owner;
+    final user = session?.authenticatedUser;
+    final isOwner = user?.role == UserRole.owner;
     final message = isOwner
         ? widget.ownerMessage
         : widget.staffMessage ?? widget.ownerMessage;
-    final offer =
-        widget.offerSubscription &&
-        isOwner &&
-        defaultTargetPlatform != TargetPlatform.iOS;
+    final offer = widget.offerSubscription && isOwner && _canLinkToPayment;
     final renewing = session?.subscriptionStatus == SubscriptionStatus.inactive;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Xây POS')),
-      body: Center(
-        child: SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Icon(
-                    offer
-                        ? Icons.workspace_premium_outlined
-                        : Icons.info_outline,
-                    size: 56,
-                    color: offer ? AppColors.primary : null,
+    final logout = TextButton.icon(
+      onPressed: _checking ? null : controller.logout,
+      icon: const Icon(Icons.logout),
+      label: const Text('Đăng xuất'),
+    );
+    return BlockMessage(
+      icon: offer || widget.offerSubscription
+          ? Icons.workspace_premium_outlined
+          : Icons.lock_outline,
+      tone: offer ? AppTone.primary : AppTone.neutral,
+      title: widget.title,
+      message: offer && renewing
+          ? 'Gói dịch vụ đã hết hạn hoặc tạm ngưng. Gia hạn để tiếp tục bán hàng.'
+          : message,
+      // Paying for the wrong restaurant is easy to avoid when it is named.
+      account: offer && user != null
+          ? BlockAccount(
+              name: user.restaurantName ?? user.name,
+              email: user.email,
+            )
+          : null,
+      actions: offer
+          ? [
+              BlockStep(
+                number: 1,
+                current: true,
+                caption: 'Mở trang Xây POS trên trình duyệt để thanh toán.',
+                child: FilledButton.icon(
+                  key: const ValueKey('subscribe-button'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    widget.title,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    offer && renewing
-                        ? 'Gói dịch vụ đã hết hạn hoặc tạm ngưng. Gia hạn để tiếp tục bán hàng.'
-                        : message,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  if (offer) ...[
-                    SizedBox(
-                      height: 48,
-                      child: FilledButton.icon(
-                        key: const ValueKey('subscribe-button'),
-                        onPressed: _checking ? null : _openSubscription,
-                        icon: const Icon(Icons.open_in_new),
-                        label: Text(renewing ? 'Gia hạn gói' : 'Đăng ký gói'),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Mở trang Xây POS trên trình duyệt. Thanh toán xong, quay lại đây và nhấn "Tôi đã đăng ký xong".',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: AppColors.grey600),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      key: const ValueKey('subscription-recheck'),
-                      onPressed: _checking ? null : _recheck,
-                      icon: _checking
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.refresh),
-                      label: const Text('Tôi đã đăng ký xong'),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  TextButton.icon(
-                    onPressed: controller.logout,
-                    icon: const Icon(Icons.logout),
-                    label: const Text('Đăng xuất'),
-                  ),
-                ],
+                  onPressed: _checking ? null : _openSubscription,
+                  icon: const Icon(Icons.open_in_new),
+                  label: Text(renewing ? 'Gia hạn gói' : 'Đăng ký gói'),
+                ),
               ),
-            ),
-          ),
-        ),
-      ),
+              BlockStep(
+                number: 2,
+                caption:
+                    'Thanh toán xong, quay lại đây và bấm để kiểm tra gói.',
+                child: OutlinedButton.icon(
+                  key: const ValueKey('subscription-recheck'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: _checking ? null : _recheck,
+                  icon: _checking
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh),
+                  label: Text(
+                    _checking ? 'Đang kiểm tra gói…' : 'Tôi đã đăng ký xong',
+                  ),
+                ),
+              ),
+              if (_notActiveYet != null)
+                BlockNotice(
+                  title: 'Chưa thấy gói hoạt động',
+                  message: _notActiveYet!,
+                ),
+              Center(child: logout),
+            ]
+          : [
+              // Nothing to fix here: signing out is the way on.
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: controller.logout,
+                icon: const Icon(Icons.logout),
+                label: const Text('Đăng xuất'),
+              ),
+            ],
+      footer: const SupportLinks(),
     );
   }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../features/access/presentation/widgets/block_message.dart';
+import 'theme/app_status_colors.dart';
 import 'theme/app_theme.dart';
 
 class StartupConfigurationErrorApp extends StatefulWidget {
@@ -26,65 +28,31 @@ class _StartupConfigurationErrorAppState
     }
   }
 
+  /// The same layout as every other blocking screen. It runs before the app
+  /// and its providers exist, so it has no support links.
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Xây POS',
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light,
-    home: Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Icon(Icons.error_outline, size: 48),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Không tải được cấu hình',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Hãy cập nhật hoặc cài lại ứng dụng, sau đó thử lại.',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton.icon(
-                        onPressed: _retrying ? null : _retry,
-                        icon: _retrying
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.refresh),
-                        label: const Text('Thử lại'),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+    home: BlockMessage(
+      icon: Icons.settings_suggest_outlined,
+      tone: AppTone.warning,
+      title: 'Không tải được cấu hình',
+      message: 'Hãy cập nhật hoặc cài lại ứng dụng, sau đó thử lại.',
+      actions: [
+        FilledButton.icon(
+          onPressed: _retrying ? null : _retry,
+          icon: _retrying
+              ? const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.refresh),
+          label: const Text('Thử lại'),
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
         ),
-      ),
+      ],
     ),
   );
 }

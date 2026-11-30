@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -5,9 +7,19 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The upload key stays outside git: android/key.properties (see
+// key.properties.example) points at the .jks file kept off the repository.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+
 android {
     namespace = "nvt.xaypos.app"
-    compileSdk = flutter.compileSdkVersion
+    // Google Play requires API 36 for new apps and updates from 31/8/2026.
+    compileSdk = 36
     ndkVersion = "27.0.12077973"
 
     compileOptions {
@@ -24,19 +36,42 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
+        // Both come from `version:` in pubspec.yaml; never set them here.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Never the debug key: Google Play rejects it, and a debug-signed
+            // install can never be updated by the real build.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 }
+
+// Fails at packaging (after R8 has run) instead of shipping an unsigned build.
+tasks.matching { it.name == "packageRelease" || it.name == "signReleaseBundle" }
+    .configureEach {
+        doFirst {
+            check(keystorePropertiesFile.exists()) {
+                "android/key.properties is missing: release builds must be " +
+                    "signed with the upload key (see android/key.properties.example)."
+            }
+        }
+    }
 
 flutter {
     source = "../.."

@@ -1,11 +1,76 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/theme/app_colors.dart';
-import 'brand_logo.dart';
+import '../../../../core/config/environment.dart';
+import '../../../../core/platform/external_link_opener.dart';
 import '../../../../app/theme/app_tokens.dart';
 
-/// Brand mark and ways to reach Xây POS under the login form. The website
-/// link is left out when no address is configured.
+/// Ways to reach Xây POS: the hotline and, when configured, the website.
+/// Used under the login form and on every screen that blocks the app.
+class SupportLinks extends ConsumerWidget {
+  const SupportLinks({super.key, this.stackActions});
+
+  /// Null decides from the width and the text size.
+  final bool? stackActions;
+
+  static String get _phone => Environment.supportPhone;
+
+  /// Only a real web address is offered; anything else stays hidden.
+  static Uri? get website {
+    final uri = Uri.tryParse(Environment.supportWebUrl);
+    return uri != null &&
+            (uri.scheme == 'https' || uri.scheme == 'http') &&
+            uri.host.isNotEmpty
+        ? uri
+        : null;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    Future<void> open(Uri uri, String fallback) async {
+      var opened = false;
+      try {
+        opened = await ref.read(externalLinkOpenerProvider)(uri);
+      } on Object {
+        opened = false;
+      }
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(fallback)));
+      }
+    }
+
+    final web = website;
+    Widget footer(bool stack) => SupportFooter(
+      phone: _phone,
+      onCall: () => open(
+        Uri(scheme: 'tel', path: _phone.replaceAll(RegExp(r'[^0-9+]'), '')),
+        'Không mở được trình gọi. Hotline: $_phone',
+      ),
+      webLabel: web?.host.replaceFirst('www.', ''),
+      onWeb: web == null
+          ? null
+          : () => open(web, 'Không mở được trang ${web.host}.'),
+      stackActions: stack,
+    );
+    // A known answer skips the LayoutBuilder, which cannot report an
+    // intrinsic height.
+    if (stackActions != null) return footer(stackActions!);
+    return LayoutBuilder(
+      builder: (context, box) => footer(shouldStack(context, box.maxWidth)),
+    );
+  }
+
+  /// Hotline and website side by side only when both fit on one line.
+  static bool shouldStack(BuildContext context, double width) {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return width < 370 * scale.clamp(1, 1.5);
+  }
+}
+
+/// Hotline and website links with a one-line hint. The website link is left
+/// out when no address is configured.
 class SupportFooter extends StatelessWidget {
   const SupportFooter({
     super.key,
@@ -27,10 +92,11 @@ class SupportFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final actions = [
       _FooterAction(
         key: const ValueKey('support-call'),
-        icon: Icons.phone,
+        icon: Icons.phone_outlined,
         text: 'Gọi ',
         highlightedText: phone,
         semanticsLabel: 'Gọi hotline $phone',
@@ -48,30 +114,33 @@ class SupportFooter extends StatelessWidget {
     ];
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        const XayPosWordmark(),
-        const SizedBox(height: 25),
         if (stackActions || actions.length == 1)
           Wrap(
             alignment: WrapAlignment.center,
-            spacing: 16,
-            runSpacing: 6,
+            spacing: AppSpacing.lg,
+            runSpacing: 0,
             children: actions,
           )
         else
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              actions.first,
-              Container(
-                width: 1,
-                height: 20,
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                color: AppColors.grey200,
-              ),
-              actions.last,
+              Flexible(child: actions.first),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(child: actions.last),
             ],
           ),
+        Text(
+          webLabel == null
+              ? 'Cần hỗ trợ? Gọi hotline Xây POS'
+              : 'Cần hỗ trợ? Gọi hoặc truy cập trang Xây POS',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
       ],
     );
   }
@@ -95,6 +164,8 @@ class _FooterAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Semantics(
       link: true,
       label: semanticsLabel,
@@ -102,37 +173,37 @@ class _FooterAction extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: AppRadius.smAll,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: AppColors.grey500),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text.rich(
-                  TextSpan(
-                    text: text,
-                    children: [
-                      if (highlightedText != null)
-                        TextSpan(
-                          text: highlightedText,
-                          style: const TextStyle(
-                            color: AppColors.primary,
-                            decoration: TextDecoration.underline,
-                            decorationColor: AppColors.primary,
+        child: ConstrainedBox(
+          // Comfortable to tap with a thumb.
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: colors.primary),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text.rich(
+                    TextSpan(
+                      text: text,
+                      children: [
+                        if (highlightedText != null)
+                          TextSpan(
+                            text: highlightedText,
+                            style: TextStyle(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.grey900,
-                    fontSize: 14,
+                      ],
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

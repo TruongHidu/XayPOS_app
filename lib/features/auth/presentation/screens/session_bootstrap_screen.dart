@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/providers.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../access/presentation/widgets/block_message.dart';
+import '../widgets/support_footer.dart';
 
+/// The session could not be restored or its access loaded: the same layout
+/// as every other blocking screen, with "Thử lại" as the main button.
 class SessionBootstrapScreen extends ConsumerWidget {
   const SessionBootstrapScreen({super.key});
 
@@ -10,43 +15,33 @@ class SessionBootstrapScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.watch(authControllerProvider);
     final state = controller.state;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SizedBox(
-            width: double.infinity,
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(Icons.cloud_off_outlined, size: 56),
-                  const SizedBox(height: 20),
-                  Text(
-                    state.message ?? 'Không thể tải phiên đăng nhập.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton.icon(
-                    onPressed: state.isBusy ? null : controller.retry,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Thử lại'),
-                  ),
-                  if (state.session != null) ...[
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: state.isBusy ? null : controller.logout,
-                      child: const Text('Đăng xuất'),
-                    ),
-                  ],
-                ],
-              ),
+    return BlockMessage(
+      icon: Icons.cloud_off_outlined,
+      tone: AppTone.warning,
+      title: 'Chưa vào được ứng dụng',
+      message: state.message ?? 'Không thể tải phiên đăng nhập.',
+      actions: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: state.isBusy ? null : controller.retry,
+          icon: state.isBusy
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.refresh),
+          label: const Text('Thử lại'),
+        ),
+        if (state.session != null)
+          Center(
+            child: TextButton.icon(
+              onPressed: state.isBusy ? null : controller.logout,
+              icon: const Icon(Icons.logout),
+              label: const Text('Đăng xuất'),
             ),
           ),
-        ),
-      ),
+      ],
+      footer: const SupportLinks(),
     );
   }
 }

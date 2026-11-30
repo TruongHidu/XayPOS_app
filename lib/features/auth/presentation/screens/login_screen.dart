@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../app/providers.dart';
+import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/config/environment.dart';
 import '../../../../core/platform/external_link_opener.dart';
 import '../controllers/auth_state.dart';
@@ -11,6 +12,9 @@ import '../widgets/brand_logo.dart';
 import '../widgets/login_form.dart';
 import '../widgets/support_footer.dart';
 
+/// Phone: the brand once on top, the form, support at the bottom. A wide
+/// landscape screen puts the brand in a panel on the left and keeps the
+/// form at a readable width on the right.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -19,8 +23,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  static const _horizontalPadding = 20.0;
-  static const _inlineFooterMinWidth = 370.0;
+  static const _greeting = 'Đăng nhập để bắt đầu ca làm việc';
 
   late final LoginFormController _formController;
 
@@ -36,43 +39,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  final String _phone = Environment.supportPhone;
-
-  /// Only a real web address is offered; anything else stays hidden.
-  final Uri? _website = () {
-    final uri = Uri.tryParse(Environment.supportWebUrl);
-    return uri != null &&
-            (uri.scheme == 'https' || uri.scheme == 'http') &&
-            uri.host.isNotEmpty
-        ? uri
-        : null;
-  }();
-
-  Future<void> _call() => _open(
-    Uri(scheme: 'tel', path: _phone.replaceAll(RegExp(r'[^0-9+]'), '')),
-    fallback: 'Không mở được trình gọi. Hotline: $_phone',
-  );
-
-  Future<void> _register() {
+  Future<void> _register() async {
     final uri = Uri.tryParse(Environment.registerUrl);
     if (uri == null || !uri.hasScheme) {
       _showMessage('Chưa có trang đăng ký.');
-      return Future.value();
+      return;
     }
-    return _open(uri, fallback: 'Không mở được trang đăng ký ${uri.host}.');
-  }
-
-  Future<void> _openWebsite() =>
-      _open(_website!, fallback: 'Không mở được trang ${_website.host}.');
-
-  Future<void> _open(Uri uri, {required String fallback}) async {
     var opened = false;
     try {
       opened = await ref.read(externalLinkOpenerProvider)(uri);
     } on Object {
       opened = false;
     }
-    if (!opened && mounted) _showMessage(fallback);
+    if (!opened && mounted) {
+      _showMessage('Không mở được trang đăng ký ${uri.host}.');
+    }
   }
 
   void _showMessage(String message) {
@@ -98,62 +79,193 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ? authState.message
         : null;
     final isLoading = authState.status == AuthStatus.authenticating;
+    final form = AutofillGroup(
+      child: LoginForm(
+        controller: _formController,
+        isLoading: isLoading,
+        emailError: authState.fieldErrors['email'],
+        passwordError: authState.fieldErrors['password'],
+        generalError: loginError,
+        onLogin: _login,
+        onRegister: _register,
+      ),
+    );
 
+    // Read above the Scaffold, which hides the keyboard from its body.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final footerWidth = constraints.maxWidth - 2 * _horizontalPadding;
-            final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-            final stackFooterActions =
-                footerWidth < _inlineFooterMinWidth * textScale.clamp(1, 1.5);
-
-            return SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.symmetric(
-                horizontal: _horizontalPadding,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 55),
-                      const AppLogo(size: 72),
-                      const SizedBox(height: 42),
-                      SizedBox(
-                        width: double.infinity,
-                        child: AutofillGroup(
-                          child: LoginForm(
-                            controller: _formController,
-                            isLoading: isLoading,
-                            emailError: authState.fieldErrors['email'],
-                            passwordError: authState.fieldErrors['password'],
-                            generalError: loginError,
-                            onLogin: _login,
-                            onRegister: _register,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      SizedBox(
-                        width: double.infinity,
-                        child: SupportFooter(
-                          phone: _phone,
-                          onCall: _call,
-                          webLabel: _website?.host.replaceFirst('www.', ''),
-                          onWeb: _website == null ? null : _openWebsite,
-                          stackActions: stackFooterActions,
-                        ),
-                      ),
-                      const SizedBox(height: 27),
-                    ],
-                  ),
-                ),
-              ),
-            );
+            final wide =
+                constraints.maxWidth >= 840 &&
+                constraints.maxWidth > constraints.maxHeight;
+            return wide
+                ? _WideLayout(form: form, greeting: _greeting)
+                : _PhoneLayout(
+                    form: form,
+                    greeting: _greeting,
+                    minHeight: constraints.maxHeight,
+                    keyboard: keyboard,
+                    stackSupport: SupportLinks.shouldStack(
+                      context,
+                      constraints.maxWidth - 2 * AppSpacing.xxl,
+                    ),
+                  );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _PhoneLayout extends StatelessWidget {
+  const _PhoneLayout({
+    required this.form,
+    required this.greeting,
+    required this.minHeight,
+    required this.keyboard,
+    required this.stackSupport,
+  });
+  final Widget form;
+  final String greeting;
+  final double minHeight;
+  final bool keyboard, stackSupport;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // With the keyboard up, the brand shrinks to one line so the fields and
+    // the button stay in view.
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: minHeight),
+        child: IntrinsicHeight(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (keyboard) ...[
+                const SizedBox(height: AppSpacing.lg),
+                const Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: XayPosWordmark(height: 36),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ] else ...[
+                const Spacer(),
+                const SizedBox(height: AppSpacing.xxl),
+                const Center(child: AppLogo(size: 64)),
+                const SizedBox(height: AppSpacing.sm + 2),
+                Text(
+                  'Xây POS',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  greeting,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxl),
+              ],
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: form,
+              ),
+              const Spacer(),
+              if (!keyboard) ...[
+                const SizedBox(height: AppSpacing.xxl),
+                SupportLinks(stackActions: stackSupport),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WideLayout extends StatelessWidget {
+  const _WideLayout({required this.form, required this.greeting});
+  final Widget form;
+  final String greeting;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 5,
+          child: ColoredBox(
+            color: colors.primaryContainer,
+            child: const Padding(
+              padding: EdgeInsets.all(AppSpacing.xxxl),
+              child: Column(
+                children: [
+                  Spacer(),
+                  AppLogo(size: 96),
+                  SizedBox(height: AppSpacing.lg),
+                  _BrandName(),
+                  Spacer(),
+                  SupportLinks(stackActions: true),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 6,
+          child: Center(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.all(AppSpacing.xxxl),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      greeting,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxl),
+                    form,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BrandName extends StatelessWidget {
+  const _BrandName();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      'Xây POS',
+      textAlign: TextAlign.center,
+      style: theme.textTheme.headlineMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+        color: theme.colorScheme.onPrimaryContainer,
       ),
     );
   }

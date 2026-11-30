@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../errors/failure.dart';
 import 'api_error_dto.dart';
+import 'retry_after.dart';
 
 abstract final class ApiErrorMapper {
   static Failure fromException(Object error) {
@@ -626,6 +627,19 @@ abstract final class ApiErrorMapper {
         fieldErrors: apiError.fieldErrors,
         message: 'Email hoặc mật khẩu không đúng',
       ),
+      // Kept as internal, like before they were mapped, so callers that treat
+      // internal failures as transient keep doing so; only the text changes.
+      'LOGIN_TEMPORARILY_LOCKED' || 'TOO_MANY_REQUESTS' => Failure(
+        type: FailureType.internal,
+        code: apiError.code,
+        fieldErrors: apiError.fieldErrors,
+        message: _retryLater(
+          apiError.code == 'LOGIN_TEMPORARILY_LOCKED'
+              ? 'Bạn đã nhập sai quá nhiều lần.'
+              : 'Bạn đã gửi quá nhiều yêu cầu.',
+          retryAfterDelay(error.response),
+        ),
+      ),
       'RESTAURANT_INACTIVE' => Failure(
         type: FailureType.restaurantInactive,
         code: apiError.code,
@@ -741,6 +755,13 @@ abstract final class ApiErrorMapper {
             : 'Đã xảy ra lỗi. Vui lòng thử lại.',
       ),
     };
+  }
+
+  /// Rounds up to whole minutes so the user never retries too early.
+  static String _retryLater(String reason, Duration? delay) {
+    if (delay == null) return '$reason Vui lòng thử lại sau ít phút.';
+    final minutes = (delay.inSeconds / 60).ceil();
+    return '$reason Vui lòng thử lại sau ${minutes < 1 ? 1 : minutes} phút.';
   }
 
   static bool _isNetworkError(DioException error) {
