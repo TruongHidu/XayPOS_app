@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart' show currentSessionProvider;
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../../inventory/presentation/widgets/stock_widgets.dart'
     show stockDetailLocation;
@@ -14,6 +15,7 @@ import '../providers/cashbook_providers.dart';
 import '../../../../app/theme/app_tokens.dart';
 import 'cashbook_common.dart';
 import 'cashbook_entries_table.dart';
+import 'cashbook_format.dart';
 import 'cashbook_series_chart.dart';
 import 'cashbook_summary_cards.dart';
 import 'expense_detail_dialog.dart';
@@ -25,6 +27,7 @@ class CashbookFlowTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(cashbookFlowProvider);
     final categories = ref.watch(cashbookCategoriesProvider).value;
     final session = ref.watch(currentSessionProvider);
@@ -57,8 +60,8 @@ class CashbookFlowTab extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         CashbookCard(
-          title: 'Giao dịch thu chi',
-          subtitle: 'Thu từ thanh toán thành công và phiếu chi còn hiệu lực',
+          title: l10n.cashbookEntriesCardTitle,
+          subtitle: l10n.cashbookEntriesCardSubtitle,
           icon: Icons.receipt_long_outlined,
           child: CashbookPanelView(
             panel: c.entries,
@@ -79,8 +82,9 @@ class CashbookFlowTab extends ConsumerWidget {
                   EndlessListFooter(
                     hasMore: value.data.hasNextPage,
                     failureMessage: c.endless.failure?.message,
-                    endLabel:
-                        'Đã hiển thị tất cả ${value.data.totalElements} giao dịch',
+                    endLabel: l10n.cashbookEntriesShowingAll(
+                      value.data.totalElements,
+                    ),
                     onLoadMore: c.loadMoreEntries,
                   ),
               ],
@@ -105,8 +109,9 @@ class CashbookFlowTab extends ConsumerWidget {
     CashbookEntry entry,
     AppSession? session,
   ) {
+    final l10n = context.l10n;
     if (entry.orderId != null) {
-      final label = entry.orderCode ?? 'Đơn hàng';
+      final label = entry.orderCode ?? l10n.cashbookSourceOrderFallback;
       return (
         label: label,
         open: AccessPolicy.canOrders(session, 'ORDER_VIEW')
@@ -118,7 +123,7 @@ class CashbookFlowTab extends ConsumerWidget {
     }
     if (entry.stockDocumentId != null) {
       return (
-        label: entry.sourceDocumentCode ?? 'Phiếu nhập',
+        label: entry.sourceDocumentCode ?? l10n.cashbookSourceReceiptFallback,
         open: AccessPolicy.canInventory(session, 'INVENTORY_VIEW')
             ? () => context.push(stockDetailLocation(entry.stockDocumentId!))
             : null,
@@ -150,22 +155,22 @@ class _FlowCriteriaState extends State<_FlowCriteria> {
         category,
   ];
 
-  Widget _type() {
+  Widget _type(AppLocalizations l10n) {
     final c = widget.controller;
     return SegmentedButton<CashbookEntryType?>(
       key: const ValueKey('cashbook-flow-type'),
       showSelectedIcon: false,
-      segments: const [
-        ButtonSegment(value: null, label: Text('Tất cả')),
+      segments: [
+        ButtonSegment(value: null, label: Text(l10n.commonAll)),
         ButtonSegment(
           value: CashbookEntryType.income,
-          icon: Icon(Icons.south_west, size: 16),
-          label: Text('Thu'),
+          icon: const Icon(Icons.south_west, size: 16),
+          label: Text(l10n.cashbookEntryIncome),
         ),
         ButtonSegment(
           value: CashbookEntryType.expense,
-          icon: Icon(Icons.north_east, size: 16),
-          label: Text('Chi'),
+          icon: const Icon(Icons.north_east, size: 16),
+          label: Text(l10n.cashbookEntryExpense),
         ),
       ],
       selected: {c.filter.type},
@@ -173,45 +178,46 @@ class _FlowCriteriaState extends State<_FlowCriteria> {
     );
   }
 
-  Widget _category({double? width}) {
+  Widget _category(AppLocalizations l10n, {double? width}) {
     final c = widget.controller;
     return CashbookDropdown<String>(
-      label: 'Danh mục',
+      label: l10n.cashbookCategoryLabel,
       width: width ?? 200,
       value: c.filter.categoryCode,
       items: [
-        (null, 'Tất cả danh mục'),
+        (null, l10n.cashbookAllCategories),
         for (final category in _typed) (category.code, category.name),
       ],
       onChanged: c.setCategory,
     );
   }
 
-  Widget _method({double width = 170}) {
+  Widget _method(AppLocalizations l10n, {double width = 170}) {
     final c = widget.controller;
     return CashbookDropdown<CashbookPaymentMethod>(
-      label: 'Phương thức',
+      label: l10n.cashbookMethodLabel,
       width: width,
       value: c.filter.paymentMethod,
       items: [
-        (null, 'Tất cả'),
-        for (final m in CashbookPaymentMethod.values) (m, m.label),
+        (null, l10n.commonAll),
+        for (final m in CashbookPaymentMethod.values)
+          (m, cashbookPaymentMethodLabel(m, l10n)),
       ],
       onChanged: c.setPaymentMethod,
     );
   }
 
-  Widget _search() => CashbookSearchField(
+  Widget _search(AppLocalizations l10n) => CashbookSearchField(
     initial: widget.controller.queryText,
-    hint: 'Tìm mã, người nhận, ghi chú…',
+    hint: l10n.cashbookSearchHint,
     onChanged: widget.controller.setQuery,
   );
 
-  Widget? _clear() => widget.controller.filter.hasCriteria
+  Widget? _clear(AppLocalizations l10n) => widget.controller.filter.hasCriteria
       ? TextButton.icon(
           onPressed: widget.controller.clearCriteria,
           icon: const Icon(Icons.filter_alt_off_outlined),
-          label: const Text('Bỏ lọc'),
+          label: Text(l10n.cashbookClearFilterBtn),
         )
       : null;
 
@@ -221,48 +227,55 @@ class _FlowCriteriaState extends State<_FlowCriteria> {
     showDragHandle: true,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (sheet) => ListenableBuilder(
-      listenable: widget.controller,
-      builder: (sheet, _) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          0,
-          AppSpacing.lg,
-          AppSpacing.xxl,
+    builder: (sheet) {
+      final l10n = sheet.l10n;
+      return ListenableBuilder(
+        listenable: widget.controller,
+        builder: (sheet, _) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.xxl,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.cashbookFilterEntriesTitle,
+                style: Theme.of(sheet).textTheme.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              _category(l10n, width: double.infinity),
+              const SizedBox(height: AppSpacing.md),
+              _method(l10n, width: double.infinity),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton(
+                onPressed: () => Navigator.of(sheet).pop(),
+                child: Text(l10n.cashbookDoneBtn),
+              ),
+            ],
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Lọc giao dịch', style: Theme.of(sheet).textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.lg),
-            _category(width: double.infinity),
-            const SizedBox(height: AppSpacing.md),
-            _method(width: double.infinity),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton(
-              onPressed: () => Navigator.of(sheet).pop(),
-              child: const Text('Xong'),
-            ),
-          ],
-        ),
-      ),
-    ),
+      );
+    },
   );
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final phone = MediaQuery.sizeOf(context).width < 600;
-    final clear = _clear();
+    final clear = _clear(l10n);
     if (!phone) {
       return Wrap(
         spacing: AppSpacing.md,
         runSpacing: AppSpacing.md,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          _type(),
-          SizedBox(width: 260, child: _search()),
-          _category(),
-          _method(),
+          _type(l10n),
+          SizedBox(width: 260, child: _search(l10n)),
+          _category(l10n),
+          _method(l10n),
           ?clear,
         ],
       );
@@ -277,9 +290,9 @@ class _FlowCriteriaState extends State<_FlowCriteria> {
       children: [
         Row(
           children: [
-            Expanded(child: _type()),
+            Expanded(child: _type(l10n)),
             IconButton(
-              tooltip: 'Tìm giao dịch',
+              tooltip: l10n.cashbookSearchEntriesTooltip,
               onPressed: () => setState(() => _searchOpen = !_searchOpen),
               icon: Icon(showSearch ? Icons.search_off : Icons.search),
             ),
@@ -300,12 +313,15 @@ class _FlowCriteriaState extends State<_FlowCriteria> {
                 label: Text('$active'),
                 child: const Icon(Icons.filter_list),
               ),
-              label: const Text('Danh mục'),
+              label: Text(l10n.cashbookCategoryLabel),
             ),
             ?clear,
           ],
         ),
-        if (showSearch) ...[const SizedBox(height: AppSpacing.sm), _search()],
+        if (showSearch) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _search(l10n),
+        ],
       ],
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../reports/domain/entities/report_enums.dart';
 import '../../../reports/domain/entities/report_money.dart';
 import '../../domain/entities/reference_margin_enums.dart';
@@ -33,10 +34,10 @@ class _MarginSeriesState extends State<MarginSeries> {
   bool _table = false;
   int? _selected;
   final List<bool> _visible = [true, true, true];
-  static const _labels = [
-    'Doanh số thuần đủ giá vốn',
-    'Giá vốn tham chiếu',
-    'Lãi tham chiếu',
+  List<String> _seriesLabels(AppLocalizations l10n) => [
+    l10n.marginSummaryCoveredNetSales,
+    l10n.marginSortRefCost,
+    l10n.marginSortRefMargin,
   ];
   static const _rightInset = 12.0;
 
@@ -54,6 +55,8 @@ class _MarginSeriesState extends State<MarginSeries> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final labels = _seriesLabels(l10n);
     final theme = Theme.of(context);
     final colors = [
       theme.colorScheme.primary,
@@ -63,7 +66,7 @@ class _MarginSeriesState extends State<MarginSeries> {
     final points = widget.points;
     final drawable = points.every((p) => _values(p).every((v) => v.isFinite));
     return MarginSectionCard(
-      title: 'Xu hướng nhóm đủ giá vốn (${widget.currency})',
+      title: l10n.marginSeriesTitle(widget.currency),
       icon: Icons.show_chart,
       trailing: Wrap(
         spacing: 8,
@@ -72,7 +75,7 @@ class _MarginSeriesState extends State<MarginSeries> {
         children: [
           for (final granularity in ReportGranularity.values)
             ChoiceChip(
-              label: Text(granularity.label),
+              label: Text(marginGranularityLabel(granularity, l10n)),
               selected: widget.granularity == granularity,
               onSelected: widget.loading
                   ? null
@@ -83,7 +86,9 @@ class _MarginSeriesState extends State<MarginSeries> {
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => setState(() => _table = !_table),
             icon: Icon(_table ? Icons.show_chart : Icons.table_chart_outlined),
-            label: Text(_table ? 'Xem biểu đồ' : 'Xem bảng'),
+            label: Text(
+              _table ? l10n.marginSeriesViewChart : l10n.marginSeriesViewTable,
+            ),
           ),
         ],
       ),
@@ -91,9 +96,7 @@ class _MarginSeriesState extends State<MarginSeries> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (points.isEmpty)
-            const MarginNotice(
-              message: 'Chưa có dữ liệu xu hướng trong kỳ này.',
-            )
+            MarginNotice(message: l10n.marginSeriesEmpty)
           else if (_table || !drawable)
             _buildTable(context)
           else ...[
@@ -101,7 +104,7 @@ class _MarginSeriesState extends State<MarginSeries> {
               spacing: 8,
               runSpacing: 4,
               children: [
-                for (var i = 0; i < _labels.length; i++)
+                for (var i = 0; i < labels.length; i++)
                   FilterChip(
                     avatar: Icon(
                       i == 0
@@ -112,7 +115,7 @@ class _MarginSeriesState extends State<MarginSeries> {
                       size: 16,
                       color: colors[i],
                     ),
-                    label: Text(_labels[i]),
+                    label: Text(labels[i]),
                     selected: _visible[i],
                     onSelected: (value) {
                       if (!value && _visible.where((v) => v).length == 1) {
@@ -150,7 +153,7 @@ class _MarginSeriesState extends State<MarginSeries> {
           ],
           const SizedBox(height: 12),
           Text(
-            'Tỷ lệ tổng nằm ở phần Tổng quan; không lấy trung bình tỷ lệ các kỳ.',
+            l10n.marginSeriesFooterNote,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.outline,
             ),
@@ -161,6 +164,7 @@ class _MarginSeriesState extends State<MarginSeries> {
   }
 
   Widget _buildChart(BuildContext context, List<Color> colors) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final points = widget.points;
     final values = points.map(_values).toList();
@@ -205,8 +209,7 @@ class _MarginSeriesState extends State<MarginSeries> {
         }
 
         return Semantics(
-          label:
-              'Biểu đồ giá vốn và lãi tham chiếu. Chọn Xem bảng để đọc từng kỳ.',
+          label: l10n.marginSeriesChartSemantics,
           child: MouseRegion(
             onHover: (event) => select(event.localPosition),
             child: GestureDetector(
@@ -253,6 +256,8 @@ class _MarginSeriesState extends State<MarginSeries> {
   }
 
   Widget _buildDetail(BuildContext context) {
+    final l10n = context.l10n;
+    final labels = _seriesLabels(l10n);
     final theme = Theme.of(context);
     final points = widget.points;
     final index = _selected;
@@ -268,9 +273,7 @@ class _MarginSeriesState extends State<MarginSeries> {
           children: [
             Icon(Icons.touch_app_outlined, color: theme.colorScheme.outline),
             const SizedBox(width: 8),
-            const Expanded(
-              child: Text('Chạm hoặc rê chuột lên biểu đồ để xem từng kỳ.'),
-            ),
+            Expanded(child: Text(l10n.marginSeriesTouchHint)),
           ],
         ),
       );
@@ -287,8 +290,15 @@ class _MarginSeriesState extends State<MarginSeries> {
         children: [
           Text(
             widget.granularity == ReportGranularity.month
-                ? 'Tháng ${marginBucketLabel(point.bucketStartDate, widget.granularity)}'
-                : 'Ngày ${point.bucketStartDate.formatDisplay()}',
+                ? l10n.marginSeriesMonthLabel(
+                    marginBucketLabel(
+                      point.bucketStartDate,
+                      widget.granularity,
+                    ),
+                  )
+                : l10n.marginSeriesDayLabel(
+                    point.bucketStartDate.formatDisplay(),
+                  ),
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -300,13 +310,16 @@ class _MarginSeriesState extends State<MarginSeries> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Hoàn tất: ${metrics.completedOrderCount} đơn · Đủ giá vốn: ${metrics.fullyCostedOrderCount} đơn',
+            l10n.marginSeriesDetailCounts(
+              metrics.completedOrderCount,
+              metrics.fullyCostedOrderCount,
+            ),
             style: theme.textTheme.bodySmall,
           ),
           const Divider(height: 16),
-          for (var i = 0; i < _labels.length; i++)
+          for (var i = 0; i < labels.length; i++)
             MarginAmountRow(
-              label: _labels[i],
+              label: labels[i],
               value: marginMoney(
                 [
                   metrics.coveredNetSalesAmount,
@@ -314,14 +327,15 @@ class _MarginSeriesState extends State<MarginSeries> {
                   metrics.coveredReferenceMarginAmount,
                 ][i],
                 currency,
+                l10n,
               ),
               emphasis: i == 2,
               negative:
                   i == 2 && metrics.coveredReferenceMarginAmount.isNegative,
             ),
           MarginAmountRow(
-            label: 'Tỷ lệ lãi của kỳ',
-            value: marginPercent(metrics.coveredReferenceMarginPercent),
+            label: l10n.marginSeriesPeriodRate,
+            value: marginPercent(metrics.coveredReferenceMarginPercent, l10n),
             unknown: metrics.coveredReferenceMarginPercent == null,
           ),
         ],
@@ -354,6 +368,7 @@ class _MarginSeriesState extends State<MarginSeries> {
   }
 
   Widget _buildTable(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scale = marginTextScale(context);
     final currency = widget.currency;
@@ -361,7 +376,7 @@ class _MarginSeriesState extends State<MarginSeries> {
       SizedBox(
         width: 150 * scale,
         child: Text(
-          marginMoney(value, currency),
+          marginMoney(value, currency, l10n),
           textAlign: TextAlign.right,
           style: TextStyle(
             color: margin && value.isNegative ? theme.colorScheme.error : null,
@@ -381,13 +396,16 @@ class _MarginSeriesState extends State<MarginSeries> {
         headingTextStyle: theme.textTheme.labelLarge?.copyWith(
           fontWeight: FontWeight.bold,
         ),
-        columns: const [
-          DataColumn(label: Text('Kỳ')),
-          DataColumn(label: Text('Đủ giá / hoàn tất'), numeric: true),
-          DataColumn(label: Text('Doanh số thuần'), numeric: true),
-          DataColumn(label: Text('Giá vốn'), numeric: true),
-          DataColumn(label: Text('Lãi tham chiếu'), numeric: true),
-          DataColumn(label: Text('Tỷ lệ lãi'), numeric: true),
+        columns: [
+          DataColumn(label: Text(l10n.marginSeriesColPeriod)),
+          DataColumn(
+            label: Text(l10n.marginSeriesColCostedCompleted),
+            numeric: true,
+          ),
+          DataColumn(label: Text(l10n.marginSortNetSales), numeric: true),
+          DataColumn(label: Text(l10n.marginColCost), numeric: true),
+          DataColumn(label: Text(l10n.marginSortRefMargin), numeric: true),
+          DataColumn(label: Text(l10n.marginColMarginRate), numeric: true),
         ],
         rows: [
           for (final point in widget.points)
@@ -413,7 +431,10 @@ class _MarginSeriesState extends State<MarginSeries> {
                 money(point.metrics.coveredReferenceMarginAmount, margin: true),
                 DataCell(
                   Text(
-                    marginPercent(point.metrics.coveredReferenceMarginPercent),
+                    marginPercent(
+                      point.metrics.coveredReferenceMarginPercent,
+                      l10n,
+                    ),
                   ),
                 ),
               ],

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/table_entities.dart';
 import '../../domain/entities/table_inputs.dart';
@@ -111,10 +112,10 @@ class TableTransferController extends TableController {
     switch (response) {
       case Success(value: final value):
         if (value.id != sessionId) {
-          sessionFailure = const Failure(
+          sessionFailure = Failure(
             type: FailureType.internal,
             code: 'INVALID_TABLE_RESPONSE',
-            message: 'Máy chủ trả về phiên bàn không đúng yêu cầu.',
+            message: currentL10n.tableErrUnexpectedSession,
           );
         } else {
           currentSession = value;
@@ -194,7 +195,7 @@ class TableTransferController extends TableController {
   }
 
   Future<Result<TableSessionTransferResult>> submit() async {
-    if (!canSubmit || busy) return const Error(TableController.expired);
+    if (!canSubmit || busy) return Error(TableController.expired);
     final baseline = currentSession!;
     final input = TransferTableSessionInput(
       targetTableId: selected!.id,
@@ -207,7 +208,7 @@ class TableTransferController extends TableController {
       failure =
           validation ??
           TableController.validation({
-            'idempotencyKey': 'Key phải không trống và tối đa 100 ký tự.',
+            'idempotencyKey': currentL10n.tableErrInvalidIdempotencyKey,
           });
       changed();
       return Error(failure!);
@@ -222,21 +223,21 @@ class TableTransferController extends TableController {
   }
 
   Future<Result<TableSessionTransferResult>> retry() async {
-    if (!canRetry) return const Error(TableController.expired);
+    if (!canRetry) return Error(TableController.expired);
     return _execute();
   }
 
   Future<Result<TableSessionTransferResult>> _execute() async {
     final intent = _intent;
     if (intent == null || !can('TABLE_TRANSFER')) {
-      return const Error(TableController.expired);
+      return Error(TableController.expired);
     }
     if (!events.lockTransfer(sessionId)) {
-      return const Error(
+      return Error(
         Failure(
           type: FailureType.conflict,
           code: 'TABLE_BUSY',
-          message: 'Phiên này đang có thao tác chuyển bàn khác.',
+          message: currentL10n.tableErrTransferBusy,
         ),
       );
     }
@@ -251,14 +252,14 @@ class TableTransferController extends TableController {
         intent.input,
         intent.key,
       );
-      if (!isCurrent) return const Error(TableController.expired);
+      if (!isCurrent) return Error(TableController.expired);
       switch (response) {
         case Success(value: final value):
           if (value.session.id != sessionId) {
-            failure = const Failure(
+            failure = Failure(
               type: FailureType.internal,
               code: 'INVALID_TABLE_RESPONSE',
-              message: 'Kết quả chuyển bàn không đúng phiên yêu cầu.',
+              message: currentL10n.tableErrTransferResultMismatch,
             );
             uncertain = true;
             events.markTransferUnresolved(sessionId, true);

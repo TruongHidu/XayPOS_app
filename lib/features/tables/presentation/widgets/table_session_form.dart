@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/table_entities.dart';
 import '../../domain/entities/table_inputs.dart';
@@ -140,42 +141,42 @@ class _TableSessionFormState extends ConsumerState<TableSessionForm> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     ref.watch(tableSessionControllerProvider(_tableId));
     final allowed = _session != null
         ? _session!.status == TableSessionStatus.open
         : _table!.canOpen;
     return TableFormLayout(
       title: widget.cancel
-          ? 'Hủy phiên mở nhầm'
+          ? l10n.tableCancelWrongSessionTitle
           : _session == null
-          ? 'Mở phiên phục vụ'
-          : 'Sửa phiên phục vụ',
+          ? l10n.tableOpenSessionTitle
+          : l10n.tableEditSessionTitle,
       busy: _busy,
       onSubmit: !allowed || tableNeedsReload(_failure) ? null : _save,
-      submitLabel: widget.cancel ? 'Xác nhận hủy phiên' : 'Lưu',
+      submitLabel: widget.cancel
+          ? l10n.tableConfirmCancelSession
+          : l10n.commonSave,
       children: [
         Text(
-          'Bàn ${_table?.code ?? _session!.tableCode}${_session == null ? '' : ' • ${_session!.sessionCode}'}',
+          '${l10n.tableTableWithCode(_table?.code ?? _session!.tableCode)}${_session == null ? '' : ' • ${_session!.sessionCode}'}',
         ),
-        if (!allowed)
-          const Text('Trạng thái hiện tại không cho phép thao tác này.'),
+        if (!allowed) Text(l10n.tableActionNotAllowedState),
         TableFailurePanel(failure: _failure, onReload: _reload),
         Form(
           key: _form,
           child: Column(
             children: widget.cancel
                 ? [
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                      child: Text(
-                        'Chỉ hủy phiên đã mở nhầm. Đây không phải thao tác thanh toán hay đóng bàn sau thanh toán.',
-                      ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Text(l10n.tableCancelWrongSessionNote),
                     ),
                     TextFormField(
                       controller: _reason,
                       maxLines: 3,
                       decoration: tableField(
-                        'Lý do hủy',
+                        l10n.tableCancelReasonLabel,
                         error: _errors['reason'],
                       ),
                       validator: (v) =>
@@ -190,8 +191,8 @@ class _TableSessionFormState extends ConsumerState<TableSessionForm> {
                       controller: _guests,
                       keyboardType: TextInputType.number,
                       decoration: tableField(
-                        'Số khách',
-                        helper: 'Có thể lớn hơn sức chứa của bàn.',
+                        l10n.tableGuestCountLabel,
+                        helper: l10n.tableGuestCountHelper,
                         error: _errors['guestCount'],
                       ),
                       validator: (v) => TableValidation.number(
@@ -206,7 +207,10 @@ class _TableSessionFormState extends ConsumerState<TableSessionForm> {
                     TextFormField(
                       controller: _note,
                       maxLines: 3,
-                      decoration: tableField('Ghi chú', error: _errors['note']),
+                      decoration: tableField(
+                        l10n.tableNoteLabel,
+                        error: _errors['note'],
+                      ),
                       validator: (v) => TableValidation.text(v, 2000),
                       onChanged: (_) => setState(() => _errors.remove('note')),
                     ),

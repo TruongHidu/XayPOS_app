@@ -49,7 +49,7 @@ class MenuGroupController extends MenuListController<MenuGroup> {
     String id,
     UpdateMenuGroupInput input,
   ) async {
-    if (input.isEmpty) return const Error(MenuListController.emptyUpdate);
+    if (input.isEmpty) return Error(MenuListController.emptyUpdate);
     final errors = MenuValidation.groupPatch(input);
     if (errors.isNotEmpty) return Error(MenuListController.validation(errors));
     return mutate(

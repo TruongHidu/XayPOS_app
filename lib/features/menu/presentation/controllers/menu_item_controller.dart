@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/menu_group.dart';
 import '../../domain/entities/menu_item.dart';
@@ -76,11 +77,11 @@ class MenuItemController extends MenuListController<MenuItem> {
   /// Nothing on the list changes until the item is saved with the returned URL.
   Future<Result<String>> uploadImage(Uint8List bytes, String filename) async {
     if (!can('MENU_CREATE') && !can('MENU_UPDATE')) {
-      return const Error(MenuListController.expired);
+      return Error(MenuListController.expired);
     }
     final result = await _uploadImage(bytes, filename);
     if (result case Error(failure: final failure)) await report(failure);
-    return isCurrent ? result : const Error(MenuListController.expired);
+    return isCurrent ? result : Error(MenuListController.expired);
   }
 
   Future<Result<MenuItem>> create(
@@ -90,7 +91,7 @@ class MenuItemController extends MenuListController<MenuItem> {
     final errors = MenuValidation.item(input);
     if (selectedGroup != null &&
         (!selectedGroup.active || selectedGroup.id != input.groupId)) {
-      errors['groupId'] = 'Chỉ được chọn nhóm đang hoạt động.';
+      errors['groupId'] = currentL10n.menuSelectActiveGroupOnly;
     }
     if (errors.isNotEmpty) return Error(MenuListController.validation(errors));
     return mutate(
@@ -103,7 +104,7 @@ class MenuItemController extends MenuListController<MenuItem> {
   }
 
   Future<Result<MenuItem>> update(String id, UpdateMenuItemInput input) async {
-    if (input.isEmpty) return const Error(MenuListController.emptyUpdate);
+    if (input.isEmpty) return Error(MenuListController.emptyUpdate);
     final errors = MenuValidation.itemPatch(input);
     if (errors.isNotEmpty) return Error(MenuListController.validation(errors));
     return mutate(
@@ -125,12 +126,11 @@ class MenuItemController extends MenuListController<MenuItem> {
     AvailabilityStatus status,
   ) async {
     if (!baseline.active) {
-      return const Error(
+      return Error(
         Failure(
           type: FailureType.conflict,
           code: 'INVALID_MENU_ITEM_TRANSITION',
-          message:
-              'Món đang ngừng bán. Hãy bật món trước khi đổi tình trạng có hàng.',
+          message: currentL10n.menuEnableItemBeforeAvailability,
         ),
       );
     }
@@ -147,11 +147,11 @@ class MenuItemController extends MenuListController<MenuItem> {
     MenuItemGroupSummary? group,
   ) async {
     if (group != null && !group.active) {
-      return const Error(
+      return Error(
         Failure(
           type: FailureType.conflict,
           code: 'MENU_GROUP_INACTIVE',
-          message: 'Không thể chuyển món vào nhóm đã ngừng hoạt động.',
+          message: currentL10n.menuCannotMoveToInactiveGroup,
         ),
       );
     }

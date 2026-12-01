@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/inventory_alert.dart';
 import '../../domain/entities/inventory_alert_query.dart';
@@ -35,10 +36,10 @@ class InventoryAlertPollingController extends ChangeNotifier {
   }
 
   static const _pageSize = 100, _maxPages = 10, _localAckCapacity = 512;
-  static const _invalidResponse = Failure(
+  static Failure get _invalidResponse => Failure(
     type: FailureType.internal,
     code: 'INVALID_INVENTORY_ALERT_POLL_RESPONSE',
-    message: 'Chưa tải được cập nhật cảnh báo. Hệ thống sẽ thử lại.',
+    message: currentL10n.invErrAlertPollInvalid,
   );
   final GetInventoryAlerts get;
   final InventoryEvents events;

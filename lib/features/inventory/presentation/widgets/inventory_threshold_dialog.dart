@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/inventory_entities.dart';
 import '../../domain/entities/inventory_inputs.dart';
@@ -44,9 +45,12 @@ class _InventoryThresholdDialogState
       _baseline = row;
       _value.text = row.minQuantity.toString();
     }
+    final l10n = context.l10n;
     final verification = c.events.verification(c.key);
     return InventoryDialogFrame(
-      title: widget.edit ? 'Cập nhật ngưỡng tồn' : 'Chi tiết tồn kho',
+      title: widget.edit
+          ? l10n.invThresholdDialogEditTitle
+          : l10n.invThresholdDialogViewTitle,
       busy: c.loading || c.busy,
       canClose: !InventoryController.unknown(verification),
       actions: [
@@ -64,7 +68,7 @@ class _InventoryThresholdDialogState
                   );
                 },
           icon: const Icon(Icons.history),
-          label: const Text('Xem biến động'),
+          label: Text(l10n.invViewMovements),
         ),
         if (widget.edit)
           FilledButton(
@@ -96,7 +100,7 @@ class _InventoryThresholdDialogState
                       });
                     }
                   },
-            child: const Text('Lưu ngưỡng'),
+            child: Text(l10n.invSaveThreshold),
           ),
       ],
       children: [
@@ -108,7 +112,7 @@ class _InventoryThresholdDialogState
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           Text(
-            'SKU: ${row.ingredientSku ?? '—'} · '
+            '${l10n.invSkuPrefix(row.ingredientSku ?? '—')} · '
             '${c.warehouse?.name ?? row.warehouseCode} · ${row.warehouseCode}',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -118,19 +122,23 @@ class _InventoryThresholdDialogState
           // Four numbers side by side to compare; the usable one stands out.
           _MetricGrid(
             metrics: [
-              ('Trong kho', inventoryAmount(row.quantity, row.baseUnit), false),
               (
-                'Đang giữ',
+                l10n.invInStockCol,
+                inventoryAmount(row.quantity, row.baseUnit),
+                false,
+              ),
+              (
+                l10n.invReservedCol,
                 inventoryAmount(row.reservedQuantity, row.baseUnit),
                 false,
               ),
               (
-                'Có thể dùng',
+                l10n.invAvailableCol,
                 inventoryAmount(row.availableQuantity, row.baseUnit),
                 true,
               ),
               (
-                'Ngưỡng hiện tại',
+                l10n.invCurrentThreshold,
                 inventoryAmount(row.minQuantity, row.baseUnit),
                 false,
               ),
@@ -141,18 +149,19 @@ class _InventoryThresholdDialogState
             spacing: 6,
             runSpacing: 6,
             children: [
-              if (!row.configured) const InventoryBadge('Chưa cấu hình'),
-              if (row.lowStock) const InventoryBadge('Tồn thấp', warning: true),
+              if (!row.configured) InventoryBadge(l10n.invBadgeNotConfigured),
+              if (row.lowStock)
+                InventoryBadge(l10n.invBadgeLowStock, warning: true),
               if (row.minQuantity == InventoryQuantity.zero)
-                const InventoryBadge('Đã tắt cảnh báo'),
+                InventoryBadge(l10n.invBadgeAlertDisabled),
               if (!row.ingredientActive)
-                const InventoryBadge('Hàng hóa ngừng hoạt động'),
+                InventoryBadge(l10n.invBadgeItemInactive),
             ],
           ),
           if (c.warehouse?.active == false)
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Text('Kho ngừng hoạt động, chỉ có thể xem số dư.'),
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(l10n.invWarehouseInactiveBalanceOnly),
             ),
           if (widget.edit) ...[
             const SizedBox(height: 20),
@@ -163,22 +172,17 @@ class _InventoryThresholdDialogState
                 decimal: true,
               ),
               decoration: inventoryField(
-                'Ngưỡng tối thiểu',
-                hint: 'Ví dụ: 10.5',
+                l10n.invMinThresholdLabel,
+                hint: l10n.invMinThresholdHint,
                 error: _error,
               ).copyWith(suffixText: row.baseUnit),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Nhập 0 để tắt cảnh báo. Cảnh báo xuất hiện khi tồn nhỏ hơn hoặc bằng ngưỡng. Dùng dấu chấm cho phần thập phân, tối đa 3 chữ số.',
-            ),
+            Text(l10n.invMinThresholdHelper),
           ],
         ],
         InventoryFailurePanel(failure: _failure ?? c.failure ?? verification),
-        if (verification != null)
-          const Text(
-            'Giữ nguyên bản đang nhập. Hãy tải lại và đối chiếu dữ liệu trước khi lưu tiếp.',
-          ),
+        if (verification != null) Text(l10n.invKeepDraftReloadReconcile),
         if (c.failure != null || verification != null)
           OutlinedButton(
             onPressed: c.loading || c.busy
@@ -200,7 +204,7 @@ class _InventoryThresholdDialogState
                       _failure = null;
                     });
                   },
-            child: const Text('Tải lại để đối chiếu'),
+            child: Text(l10n.invReloadToReconcile),
           ),
       ],
     );

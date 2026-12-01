@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/inventory_entities.dart';
 import '../../domain/entities/inventory_queries.dart';
@@ -102,7 +103,9 @@ class WarehouseSelectorController extends InventoryController {
     final q = query;
     if (!q.valid) {
       loading = false;
-      failure = InventoryController.invalid({'q': 'Từ khóa tối đa 100 ký tự.'});
+      failure = InventoryController.invalid({
+        'q': currentL10n.invErrKeywordMax,
+      });
       changed();
       return;
     }

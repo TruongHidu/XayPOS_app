@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../app/providers.dart';
 import '../../../order/domain/entities/order_entities.dart';
 import '../../domain/entities/kitchen_queue.dart';
@@ -32,26 +33,36 @@ class KitchenActionConfirmationDialog extends ConsumerWidget {
       });
       return const SizedBox.shrink();
     }
+    final l10n = context.l10n;
     final allowed =
         currentScope == scope &&
         (wholeOrder
             ? actions.canReadyOrder(item.orderId)
             : actions.canAct(item, KitchenAction.markReady));
+    final seating = item.serviceType == ServiceType.takeaway
+        ? l10n.orderLabelServiceTakeaway
+        : (item.seating.isEmpty ? l10n.orderLabelServiceDineIn : item.seating);
     return AlertDialog(
-      title: Text(wholeOrder ? 'Ready cả đơn?' : 'Xác nhận món đã xong?'),
+      title: Text(
+        wholeOrder
+            ? l10n.kitchenConfirmReadyOrderTitle
+            : l10n.kitchenConfirmReadyItemTitle,
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '${item.orderCode} · ${item.seating.isEmpty ? 'Tại bàn' : item.seating}',
-            ),
+            Text('${item.orderCode} · $seating'),
             const SizedBox(height: 12),
             Text(
               wholeOrder
-                  ? 'Tất cả món chưa xong của đơn sẽ chuyển sang Đã xong cùng lúc.'
-                  : '${item.quantity} ${item.unit} · ${item.itemName}\nXác nhận hoàn thành toàn bộ số lượng của dòng này.',
+                  ? l10n.kitchenConfirmReadyOrderBody
+                  : l10n.kitchenConfirmReadyItemBody(
+                      '${item.quantity}',
+                      item.unit,
+                      item.itemName,
+                    ),
             ),
             if (wholeOrder)
               for (final row
@@ -66,18 +77,16 @@ class KitchenActionConfirmationDialog extends ConsumerWidget {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     '${row.quantity} ${row.unit} · ${row.itemName}'
-                    '${row.itemStatus == OrderItemStatus.pending ? ' (chưa bắt đầu nấu)' : ''}',
+                    '${row.itemStatus == OrderItemStatus.pending ? l10n.kitchenNotStartedSuffix : ''}',
                   ),
                 ),
             if (item.note?.trim().isNotEmpty == true && !wholeOrder) ...[
               const SizedBox(height: 8),
-              Text('Ghi chú: ${item.note}'),
+              Text(l10n.tableNotePrefix(item.note!)),
             ],
             if (!allowed) ...[
               const SizedBox(height: 12),
-              const Text(
-                'Dữ liệu hoặc quyền thao tác đã thay đổi. Hãy quay lại để kiểm tra.',
-              ),
+              Text(l10n.kitchenConfirmChangedNotice),
             ],
           ],
         ),
@@ -85,12 +94,14 @@ class KitchenActionConfirmationDialog extends ConsumerWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Quay lại'),
+          child: Text(l10n.authDeletionBack),
         ),
         FilledButton(
           onPressed: allowed ? () => Navigator.of(context).pop(true) : null,
           child: Text(
-            wholeOrder ? 'Xác nhận Ready cả đơn' : 'Xác nhận đã xong',
+            wholeOrder
+                ? l10n.kitchenConfirmReadyOrderAction
+                : l10n.kitchenConfirmReadyItemAction,
           ),
         ),
       ],

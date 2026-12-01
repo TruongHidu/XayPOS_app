@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../domain/entities/inventory_entities.dart';
@@ -11,12 +12,15 @@ import '../controllers/inventory_controller.dart';
 import '../controllers/inventory_events.dart';
 import 'inventory_widgets.dart';
 
-String warehouseActionLabel(WarehouseAction action) => switch (action) {
-  WarehouseAction.enable => 'Bật kho',
-  WarehouseAction.disable => 'Tắt kho',
-  WarehouseAction.makeDefault => 'Đặt mặc định',
-  WarehouseAction.delete => 'Xóa kho',
-};
+String warehouseActionLabel(WarehouseAction action, [AppLocalizations? l10n]) {
+  final t = l10n ?? currentL10n;
+  return switch (action) {
+    WarehouseAction.enable => t.invWarehouseEnable,
+    WarehouseAction.disable => t.invWarehouseDisable,
+    WarehouseAction.makeDefault => t.invWarehouseMakeDefault,
+    WarehouseAction.delete => t.invWarehouseDelete,
+  };
+}
 
 class WarehouseActionDialog extends ConsumerStatefulWidget {
   const WarehouseActionDialog({super.key, required this.id, this.action});
@@ -75,8 +79,11 @@ class _WarehouseActionDialogState extends ConsumerState<WarehouseActionDialog> {
             : action == WarehouseAction.makeDefault
             ? !row.active
             : false);
+    final l10n = context.l10n;
     return InventoryDialogFrame(
-      title: action == null ? 'Chi tiết kho' : warehouseActionLabel(action),
+      title: action == null
+          ? l10n.invWarehouseDetailTitle
+          : warehouseActionLabel(action, l10n),
       busy: pending || _loading,
       canClose: !InventoryController.unknown(verification),
       actions: [
@@ -103,55 +110,52 @@ class _WarehouseActionDialogState extends ConsumerState<WarehouseActionDialog> {
                     }
                   },
             child: Text(
-              'Xác nhận ${warehouseActionLabel(action).toLowerCase()}',
+              l10n.invConfirmAction(
+                warehouseActionLabel(action, l10n).toLowerCase(),
+              ),
             ),
           ),
       ],
       children: [
         if (row != null) ...[
           Text(row.name, style: Theme.of(context).textTheme.titleMedium),
-          Text('Mã kho: ${row.code}'),
+          Text(l10n.invWarehouseCodeLabel(row.code)),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               InventoryBadge(
-                row.active ? 'Đang hoạt động' : 'Ngừng hoạt động',
+                row.active ? l10n.invActiveBadge : l10n.invInactiveBadge,
                 positive: row.active,
               ),
               if (row.isDefault)
-                const InventoryBadge('Mặc định', positive: true),
+                InventoryBadge(l10n.invDefaultBadge, positive: true),
             ],
           ),
           const SizedBox(height: 12),
-          Text('Ngày tạo: ${formatLocalDate(row.createdAt)}'),
-          Text('Cập nhật: ${formatLocalDate(row.updatedAt)}'),
+          Text(l10n.invCreatedDateLabel(formatLocalDate(row.createdAt))),
+          Text(l10n.invUpdatedDateLabel(formatLocalDate(row.updatedAt))),
           if (action != null)
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: Text(switch (action) {
-                WarehouseAction.delete =>
-                  'Xóa mềm kho này? Mã kho vẫn được giữ và không thể dùng để tạo kho khác.',
-                WarehouseAction.disable =>
-                  'Ngừng sử dụng kho này? Kho chỉ được tắt khi không còn số lượng tồn khác 0.',
-                WarehouseAction.enable => 'Cho phép kho này hoạt động trở lại?',
+                WarehouseAction.delete => l10n.invWarehouseDeletePrompt,
+                WarehouseAction.disable => l10n.invWarehouseDisablePrompt,
+                WarehouseAction.enable => l10n.invWarehouseEnablePrompt,
                 WarehouseAction.makeDefault =>
-                  'Đặt kho này làm mặc định? Kho mặc định hiện tại sẽ được thay thế.',
+                  l10n.invWarehouseMakeDefaultPrompt,
               }),
             ),
-          if (!valid)
-            const Text('Thao tác không khả dụng với trạng thái kho hiện tại.'),
+          if (!valid) Text(l10n.invErrWarehouseActionInvalid),
         ],
         InventoryFailurePanel(
           failure: _failure ?? verification,
           retry: pending || _loading ? null : _load,
-          label: 'Tải lại để đối chiếu',
+          label: l10n.invReloadToReconcile,
         ),
         if (InventoryController.unknown(verification))
-          const Text(
-            'Cần tải lại để xác định kết quả trước khi đóng hoặc gửi tiếp.',
-          ),
+          Text(l10n.invReloadBeforeCloseOrRetry),
       ],
     );
   }

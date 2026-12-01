@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../domain/entities/report_enums.dart';
 import '../../domain/entities/report_page.dart';
@@ -30,6 +31,7 @@ class TopItemsTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final isMobile = MediaQuery.sizeOf(context).width < 700;
 
@@ -57,7 +59,7 @@ class TopItemsTable extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Món bán chạy ($currencyCode)',
+                      l10n.reportTopItemsTitle(currencyCode),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -72,14 +74,14 @@ class TopItemsTable extends StatelessWidget {
                     // Sort By Dropdown
                     DropdownButton<TopItemSortBy>(
                       value: sortBy,
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: TopItemSortBy.itemSalesAmount,
-                          child: Text('Sắp theo: Tiền bán món'),
+                          child: Text(l10n.reportTopItemsSortSales),
                         ),
                         DropdownMenuItem(
                           value: TopItemSortBy.quantity,
-                          child: Text('Sắp theo: Số lượng'),
+                          child: Text(l10n.reportTopItemsSortQty),
                         ),
                       ],
                       onChanged: (val) {
@@ -89,8 +91,8 @@ class TopItemsTable extends StatelessWidget {
                     // Direction toggle, named in words as well as by the arrow.
                     Tooltip(
                       message: direction == ReportSortDirection.desc
-                          ? 'Giảm dần (Cao -> Thấp)'
-                          : 'Tăng dần (Thấp -> Cao)',
+                          ? l10n.reportTopItemsDescTooltip
+                          : l10n.reportTopItemsAscTooltip,
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 48),
@@ -103,8 +105,8 @@ class TopItemsTable extends StatelessWidget {
                         ),
                         label: Text(
                           direction == ReportSortDirection.desc
-                              ? 'Giảm dần'
-                              : 'Tăng dần',
+                              ? l10n.commonDescending
+                              : l10n.commonAscending,
                         ),
                         onPressed: onToggleDirection,
                       ),
@@ -121,22 +123,22 @@ class TopItemsTable extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 40),
                 alignment: Alignment.center,
                 child: Text(
-                  'Không có món nào bán được trong khoảng này.',
+                  l10n.reportTopItemsEmpty,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.outline,
                   ),
                 ),
               )
             else if (isMobile)
-              _buildMobileList(theme)
+              _buildMobileList(context, theme)
             else
-              _buildDesktopTable(theme),
+              _buildDesktopTable(context, theme),
 
             if (page.content.isNotEmpty)
               EndlessListFooter(
                 hasMore: page.hasNextPage,
                 failureMessage: loadMoreFailure,
-                endLabel: 'Đã hiển thị tất cả ${page.totalElements} món',
+                endLabel: l10n.reportTopItemsShowingAll(page.totalElements),
                 onLoadMore: onLoadMore,
               ),
 
@@ -160,7 +162,7 @@ class TopItemsTable extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Chỉ tính món trong các đơn hoàn tất. Tiền bán món không phải lợi nhuận.',
+                      l10n.reportTopItemsDisclaimer,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.outline,
                       ),
@@ -175,19 +177,23 @@ class TopItemsTable extends StatelessWidget {
     );
   }
 
-  Widget _buildDesktopTable(ThemeData theme) {
+  Widget _buildDesktopTable(BuildContext context, ThemeData theme) {
+    final l10n = context.l10n;
     const startRank = 1;
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
-        columns: const [
-          DataColumn(label: Text('#')),
-          DataColumn(label: Text('Tên món')),
-          DataColumn(label: Text('Đơn vị')),
-          DataColumn(label: Text('Số lượng bán'), numeric: true),
-          DataColumn(label: Text('Tiền bán món'), numeric: true),
-          DataColumn(label: Text('Số đơn có món'), numeric: true),
+        columns: [
+          const DataColumn(label: Text('#')),
+          DataColumn(label: Text(l10n.reportTopItemsColName)),
+          DataColumn(label: Text(l10n.reportTopItemsColUnit)),
+          DataColumn(label: Text(l10n.reportTopItemsColQty), numeric: true),
+          DataColumn(label: Text(l10n.reportTopItemsColSales), numeric: true),
+          DataColumn(
+            label: Text(l10n.reportTopItemsColOrderCount),
+            numeric: true,
+          ),
         ],
         rows: page.content.asMap().entries.map((entry) {
           final index = entry.key;
@@ -234,7 +240,9 @@ class TopItemsTable extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
-              DataCell(Text('${row.completedOrderCount} đơn')),
+              DataCell(
+                Text(l10n.reportTopItemsOrderCountVal(row.completedOrderCount)),
+              ),
             ],
           );
         }).toList(),
@@ -244,7 +252,8 @@ class TopItemsTable extends StatelessWidget {
 
   /// Rank, name and amount on one line, what was sold below, then a thin
   /// bar comparing the amount with the best seller loaded (picture only).
-  Widget _buildMobileList(ThemeData theme) {
+  Widget _buildMobileList(BuildContext context, ThemeData theme) {
+    final l10n = context.l10n;
     final colors = theme.colorScheme;
     final top = page.content
         .map((row) => row.itemSalesAmount.minorUnits)
@@ -300,7 +309,11 @@ class TopItemsTable extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Đã bán: ${row.formattedQuantity} ${row.unit} (${row.completedOrderCount} đơn)',
+                      l10n.reportTopItemsMobileSold(
+                        row.formattedQuantity,
+                        row.unit,
+                        row.completedOrderCount,
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),

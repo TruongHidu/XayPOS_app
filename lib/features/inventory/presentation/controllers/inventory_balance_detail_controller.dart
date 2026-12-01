@@ -1,4 +1,5 @@
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/inventory_entities.dart';
 import '../../domain/entities/inventory_inputs.dart';
@@ -45,11 +46,10 @@ class InventoryBalanceDetailController extends InventoryController {
     ++_generation;
     loading = false;
     _baselineVerified = false;
-    failure = const Failure(
+    failure = Failure(
       type: FailureType.conflict,
       code: 'CONCURRENT_INVENTORY_UPDATE',
-      message:
-          'Tồn hoặc lượng giữ chỗ vừa thay đổi. Hãy tải lại để đối chiếu trước khi sửa ngưỡng.',
+      message: currentL10n.invErrConcurrentBalance,
     );
     changed();
   }
@@ -114,14 +114,13 @@ class InventoryBalanceDetailController extends InventoryController {
     InventoryBalance baseline,
     UpdateInventoryThresholdInput input,
   ) async {
-    if (!canSave) return const Error(InventoryController.denied);
+    if (!canSave) return Error(InventoryController.denied);
     if (baseline.key != balance!.key ||
         baseline.version != balance!.version ||
         input.expectedVersion != baseline.version) {
       return Error(
         InventoryController.invalid({
-          'expectedVersion':
-              'Dữ liệu tồn đã thay đổi. Hãy tải lại để kiểm tra.',
+          'expectedVersion': currentL10n.invErrBalanceChanged,
         }),
       );
     }

@@ -1,4 +1,5 @@
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/inventory_entities.dart';
 import '../../domain/entities/inventory_queries.dart';
@@ -151,24 +152,24 @@ class StockDocumentCreateController extends InventoryController {
     int? index,
   }) {
     if (!editable || !can(type.permission)) {
-      return const Error(InventoryController.denied);
+      return Error(InventoryController.denied);
     }
     final errors = StockDocumentValidation.line(type, input);
     if (ingredient.warehouseId != warehouse?.id ||
         ingredient.stockItemId != input.stockItemId ||
         type == StockDocumentType.receipt && !ingredient.ingredientActive) {
-      errors['ingredientId'] = 'Hàng hóa không phù hợp phiếu/kho hiện tại.';
+      errors['ingredientId'] = currentL10n.invErrItemMismatch;
     }
     if (index != null && (index < 0 || index >= _lines.length)) {
-      errors['items'] = 'Dòng không còn tồn tại.';
+      errors['items'] = currentL10n.invErrLineNotFound;
     }
     if (_lines.indexed.any(
       (row) => row.$1 != index && row.$2.input.stockItemId == input.stockItemId,
     )) {
-      errors['ingredientId'] = 'Hàng hóa đã có trong phiếu.';
+      errors['ingredientId'] = currentL10n.invErrItemAlreadyInDoc;
     }
     if (index == null && _lines.length >= 100) {
-      errors['items'] = 'Tạo mới tối đa 100 dòng.';
+      errors['items'] = currentL10n.invErrCreateMaxLines;
     }
     if (errors.isNotEmpty) return Error(InventoryController.invalid(errors));
     final row = StockDraftLine(ingredient, input);
@@ -194,7 +195,7 @@ class StockDocumentCreateController extends InventoryController {
 
   Future<Result<StockDocumentDetail>> save() async {
     if (!can(type.permission) || busy || result != null) {
-      return const Error(InventoryController.denied);
+      return Error(InventoryController.denied);
     }
     if (intent == null) {
       final input = CreateStockDocumentInput(
@@ -215,7 +216,7 @@ class StockDocumentCreateController extends InventoryController {
         'create-warehouse',
         () => getWarehouse(input.warehouseId),
       );
-      if (!current) return const Error(InventoryController.denied);
+      if (!current) return Error(InventoryController.denied);
       checking = false;
       if (checked case Error(failure: final f)) {
         failure = f;
@@ -225,7 +226,7 @@ class StockDocumentCreateController extends InventoryController {
       final fresh = (checked as Success<Warehouse>).value;
       if (!fresh.active || fresh.id != input.warehouseId) {
         failure = InventoryController.invalid({
-          'warehouseId': 'Kho đã ngừng hoạt động hoặc không còn hợp lệ.',
+          'warehouseId': currentL10n.invErrWarehouseInactiveOrInvalid,
         });
         changed();
         return Error(failure!);
@@ -235,7 +236,7 @@ class StockDocumentCreateController extends InventoryController {
     final pending = intent!;
     if (!can(pending.input.type.permission) ||
         !events.lock(InventoryEvents.stockCreateKey)) {
-      return const Error(InventoryController.busy);
+      return Error(InventoryController.busy);
     }
     failure = null;
     changed();
@@ -244,7 +245,7 @@ class StockDocumentCreateController extends InventoryController {
       // only this immutable intent and key, never a new creation payload.
       final response = await create(pending.key, pending.input);
       if (!can(pending.input.type.permission)) {
-        return const Error(InventoryController.denied);
+        return Error(InventoryController.denied);
       }
       switch (response) {
         case Success(value: final value):
@@ -278,7 +279,7 @@ class StockDocumentCreateController extends InventoryController {
         case Error(failure: final error):
           failure = error;
           await report(error);
-          if (!current) return const Error(InventoryController.denied);
+          if (!current) return Error(InventoryController.denied);
           if (InventoryController.unknown(error) ||
               error.code == 'IDEMPOTENCY_KEY_REUSED') {
             events.requireVerification(InventoryEvents.stockCreateKey, error);
@@ -292,7 +293,7 @@ class StockDocumentCreateController extends InventoryController {
         failure = InventoryController.invalidResponse;
         events.requireVerification(InventoryEvents.stockCreateKey, failure!);
       }
-      return const Error(InventoryController.invalidResponse);
+      return Error(InventoryController.invalidResponse);
     } finally {
       if (current) {
         events.unlock(InventoryEvents.stockCreateKey);

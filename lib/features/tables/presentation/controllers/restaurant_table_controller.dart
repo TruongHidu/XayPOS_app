@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/table_entities.dart';
 import '../../domain/entities/table_inputs.dart';
@@ -108,7 +109,9 @@ class RestaurantTableController extends TableListController<RestaurantTable> {
     invalid: b.occupied
         ? TableController.occupied
         : area != null && !area.active
-        ? TableController.validation({'areaId': 'Chọn khu vực đang hoạt động.'})
+        ? TableController.validation({
+            'areaId': currentL10n.tableErrSelectActiveArea,
+          })
         : null,
     change: (v) => TableChange(TableChangeKind.table, v.id),
   );

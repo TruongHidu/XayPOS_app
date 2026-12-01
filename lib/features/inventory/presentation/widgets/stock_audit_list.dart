@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../../app/theme/app_tokens.dart';
@@ -19,9 +20,10 @@ class StockAuditList extends ConsumerWidget {
   const StockAuditList({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canViewStockAudits(session)) {
-      return const Text('Bạn chưa có quyền hoặc tính năng kiểm kê kho.');
+      return Text(l10n.invNoAuditAccess);
     }
     final c = ref.watch(stockAuditListProvider), q = c.query;
     final info = context.tone(AppTone.info);
@@ -44,7 +46,7 @@ class StockAuditList extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Kiểm kê toàn bộ hàng hóa được theo dõi tại thời điểm bắt đầu. Nên thực hiện cuối ca hoặc lúc ít giao dịch.',
+                    l10n.invAuditListInfoBanner,
                     style: Theme.of(
                       context,
                     ).textTheme.bodySmall?.copyWith(color: info.foreground),
@@ -57,7 +59,7 @@ class StockAuditList extends ConsumerWidget {
         const SizedBox(height: 12),
         StockFilterLayout(
           listenable: c,
-          title: 'Bộ lọc kiểm kê',
+          title: l10n.invFilterAudits,
           onRefresh: c.load,
           activeCount: () => [
             c.query.status,
@@ -70,7 +72,7 @@ class StockAuditList extends ConsumerWidget {
             initialValue: q.q,
             maxLength: 100,
             decoration: inventoryField(
-              'Tìm mã hoặc ghi chú kiểm kê',
+              l10n.invSearchAuditCodeOrNote,
             ).copyWith(prefixIcon: const Icon(Icons.search), counterText: ''),
             onChanged: c.search,
           ),
@@ -78,11 +80,12 @@ class StockAuditList extends ConsumerWidget {
             final q = c.query;
             return [
               StockSelect(
-                label: 'Trạng thái kiểm kê',
+                label: l10n.invAuditStatusFilter,
                 value: q.status?.code ?? 'all',
                 items: {
-                  'all': 'Tất cả trạng thái',
-                  for (final s in StockAuditStatus.values) s.code: s.label,
+                  'all': l10n.invAllStatuses,
+                  for (final s in StockAuditStatus.values)
+                    s.code: stockAuditStatusLabel(s, l10n),
                 },
                 changed: (v) => c.filter(
                   q.copyWith(
@@ -93,20 +96,23 @@ class StockAuditList extends ConsumerWidget {
                 ),
               ),
               StockSelect(
-                label: 'Sắp xếp',
+                label: l10n.invSort,
                 value: q.sortBy,
-                items: const {
-                  'createdAt': 'Ngày tạo',
-                  'startedAt': 'Bắt đầu',
-                  'updatedAt': 'Cập nhật',
-                  'auditCode': 'Mã kiểm kê',
+                items: {
+                  'createdAt': l10n.invSortCreatedAt,
+                  'startedAt': l10n.invAuditEventStarted,
+                  'updatedAt': l10n.invSortUpdatedAt,
+                  'auditCode': l10n.invAuditCode,
                 },
                 changed: (v) => c.filter(q.copyWith(sortBy: v)),
               ),
               StockSelect(
-                label: 'Thứ tự',
+                label: l10n.commonOrder,
                 value: q.direction,
-                items: const {'desc': 'Mới/lớn trước', 'asc': 'Cũ/nhỏ trước'},
+                items: {
+                  'desc': l10n.invSortNewestLargest,
+                  'asc': l10n.invSortOldestSmallest,
+                },
                 changed: (v) => c.filter(q.copyWith(direction: v)),
               ),
               Wrap(
@@ -127,13 +133,13 @@ class StockAuditList extends ConsumerWidget {
                     icon: const Icon(Icons.warehouse_outlined),
                     label: Text(
                       q.warehouseId == null
-                          ? 'Tất cả kho'
-                          : 'Kho: ${q.warehouseId}',
+                          ? l10n.invAllWarehouses
+                          : l10n.invWarehousePrefix(q.warehouseId!),
                     ),
                   ),
                   if (q.warehouseId != null)
                     IconButton(
-                      tooltip: 'Bỏ lọc kho',
+                      tooltip: l10n.invClearWarehouseFilter,
                       onPressed: () =>
                           c.filter(q.copyWith(warehouseId: () => null)),
                       icon: const Icon(Icons.close),
@@ -154,11 +160,11 @@ class StockAuditList extends ConsumerWidget {
           retry: c.loading ? null : c.load,
         ),
         if (c.failure != null && c.hasLoaded)
-          const Text('Đang giữ kết quả lần tải trước.'),
+          Text(l10n.invKeepingPreviousResults),
         if (c.hasLoaded && c.rows.isEmpty && c.failure == null)
-          const EmptyState(
+          EmptyState(
             icon: Icons.fact_check_outlined,
-            message: 'Chưa có phiên kiểm kê phù hợp.',
+            message: l10n.invEmptyAudits,
           ),
         LayoutBuilder(
           builder: (context, box) {
@@ -174,13 +180,13 @@ class StockAuditList extends ConsumerWidget {
                     ),
                     dataRowMinHeight: 88,
                     dataRowMaxHeight: 120,
-                    columns: const [
-                      DataColumn(label: Text('Phiên kiểm kê')),
-                      DataColumn(label: Text('Kho')),
-                      DataColumn(label: Text('Trạng thái')),
-                      DataColumn(label: Text('Tiến độ')),
-                      DataColumn(label: Text('Ngày tạo')),
-                      DataColumn(label: Text('Thao tác')),
+                    columns: [
+                      DataColumn(label: Text(l10n.invAuditSessionCol)),
+                      DataColumn(label: Text(l10n.invWarehouseCol)),
+                      DataColumn(label: Text(l10n.invStatus)),
+                      DataColumn(label: Text(l10n.invProgressCol)),
+                      DataColumn(label: Text(l10n.invSortCreatedAt)),
+                      DataColumn(label: Text(l10n.invActionsCol)),
                     ],
                     rows: [
                       for (final row in c.rows)
@@ -216,7 +222,11 @@ class StockAuditList extends ConsumerWidget {
                             DataCell(StockAuditStatusBadge(row.status)),
                             DataCell(
                               Text(
-                                '${row.countedItemCount}/${row.itemCount} đã đếm\n${row.changedItemCount} dòng chênh lệch',
+                                l10n.invAuditProgressCell(
+                                  row.countedItemCount,
+                                  row.itemCount,
+                                  row.changedItemCount,
+                                ),
                               ),
                             ),
                             DataCell(Text(formatLocalDate(row.createdAt))),
@@ -224,7 +234,7 @@ class StockAuditList extends ConsumerWidget {
                               TextButton(
                                 onPressed: () =>
                                     context.push(stockAuditLocation(row.id)),
-                                child: const Text('Chi tiết'),
+                                child: Text(l10n.invDetail),
                               ),
                             ),
                           ],
@@ -253,7 +263,7 @@ class StockAuditList extends ConsumerWidget {
           EndlessListFooter(
             hasMore: c.hasMore,
             failureMessage: c.endless.failure?.message,
-            endLabel: 'Đã hiển thị tất cả ${c.totalElements} phiếu kiểm kê',
+            endLabel: l10n.invEndAudits(c.totalElements),
             onLoadMore: c.loadMore,
           ),
       ],
@@ -269,6 +279,7 @@ class _AuditRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final (tone, icon) = switch (row.status) {
@@ -323,14 +334,20 @@ class _AuditRow extends StatelessWidget {
                       children: [
                         StockAuditStatusBadge(row.status),
                         InventoryBadge(
-                          'Đã đếm ${row.countedItemCount}/${row.itemCount}',
+                          l10n.invCountedProgress(
+                            row.countedItemCount,
+                            row.itemCount,
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${row.warehouseName} · ${row.changedItemCount} dòng chênh lệch · '
-                      'Tạo ${formatLocalDate(row.createdAt)}',
+                      l10n.invAuditCardMeta(
+                        row.warehouseName,
+                        row.changedItemCount,
+                        formatLocalDate(row.createdAt),
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -360,16 +377,17 @@ class StockAuditCreateFab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(stockAuditListProvider);
     if (!c.canManage) return const SizedBox.shrink();
     final create = ref.watch(stockAuditCreateProvider);
     final resume = create.uncertain || create.dirty && create.result == null;
     return FloatingActionButton(
       tooltip: create.uncertain
-          ? 'Đối chiếu yêu cầu tạo'
+          ? l10n.invReconcileCreateTooltip
           : resume
-          ? 'Tiếp tục phiên đang soạn'
-          : 'Tạo kiểm kê',
+          ? l10n.invContinueDraftAuditTooltip
+          : l10n.invCreateAuditTitle,
       onPressed: create.busy
           ? null
           : () {

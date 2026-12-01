@@ -8,6 +8,7 @@ import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../menu/domain/entities/menu_item.dart';
 import '../../domain/entities/order_inputs.dart';
@@ -20,6 +21,7 @@ import '../controllers/order_draft_controller.dart';
 import '../widgets/menu_item_sheet.dart';
 import '../widgets/order_cart_layout.dart';
 import '../widgets/order_exit_guard.dart';
+import '../widgets/order_labels.dart';
 import '../widgets/order_menu_item_card.dart';
 import '../widgets/order_menu_picker.dart';
 import '../widgets/order_widgets.dart';
@@ -85,9 +87,9 @@ class _OrderCreateBodyState extends ConsumerState<_OrderCreateBody> {
         (widget.tableId != null && widget.sessionId != null) ||
         !OrderAccessPolicy.isUuid(widget.tableId ?? widget.sessionId)) {
       setState(
-        () => _failure = const Failure(
+        () => _failure = Failure(
           type: FailureType.validation,
-          message: 'Thông tin bàn/phiên không hợp lệ. Chỉ dùng một tham chiếu.',
+          message: context.l10n.orderInvalidTableSessionRef,
         ),
       );
       return;
@@ -143,7 +145,7 @@ class _OrderCreateBodyState extends ConsumerState<_OrderCreateBody> {
               OrderFailurePanel(failure: _failure, retry: _resolve),
               TextButton(
                 onPressed: () => context.go('/app/order-create'),
-                child: const Text('Chọn lại bàn'),
+                child: Text(context.l10n.orderReselectTable),
               ),
             ],
           )
@@ -234,7 +236,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
     if (int.tryParse(_guests.text) == null &&
         !(widget.contextInput.fromTable && _guests.text.trim().isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Số khách phải là số nguyên.')),
+        SnackBar(content: Text(context.l10n.orderGuestCountIntegerError)),
       );
       setState(() => _infoOpen = true);
       return;
@@ -321,6 +323,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
     final workspace = ref.read(orderServiceContextProvider);
     final result = await workspace.selectTable(id);
     if (!mounted || !draft.current || !workspace.current) return;
+    final l10n = context.l10n;
     switch (result) {
       case Error(failure: final error):
         ScaffoldMessenger.of(
@@ -332,14 +335,20 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
           ref,
           permission: 'ORDER_VIEW',
           child: AlertDialog(
-            title: const Text('Bàn đã có đơn đang phục vụ'),
+            title: Text(l10n.orderTableHasServingTitle),
             content: Text(
-              '${order.summary.orderCode}\nTổng: ${orderMoney(BigInt.from(order.summary.totalAmount.minorUnits), currency: order.summary.currencyCode)}\nGiỏ đang nhập được giữ nguyên, không chuyển thành gọi thêm.',
+              l10n.orderTableHasServingBody(
+                order.summary.orderCode,
+                orderMoney(
+                  BigInt.from(order.summary.totalAmount.minorUnits),
+                  currency: order.summary.currencyCode,
+                ),
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Giữ giỏ, quay lại'),
+                child: Text(l10n.orderKeepCartBack),
               ),
             ],
           ),
@@ -349,8 +358,8 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
           context,
           ref,
           'ORDER_CREATE',
-          'Dùng trạng thái bàn mới?',
-          'Hiện chưa có đơn đang phục vụ. Giữ giỏ và chủ động gửi một yêu cầu mới?',
+          l10n.orderUseNewTableStateTitle,
+          l10n.orderUseNewTableStateBody,
         );
         if (mounted && confirmed && draft.current) {
           draft.acknowledgeTableContext(latest);
@@ -375,6 +384,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
 
   /// Name first (used to call the customer at pickup); phone and note fold away.
   Widget _takeawayCustomer(OrderDraftController d) {
+    final l10n = context.l10n;
     final expanded =
         _moreInfo || _phone.text.isNotEmpty || _note.text.isNotEmpty;
     InputDecoration field(String hint, IconData icon) => InputDecoration(
@@ -406,13 +416,15 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                     textInputAction: TextInputAction.done,
                     onChanged: (_) => _fields(d),
                     decoration: field(
-                      'Tên khách (để gọi khi lấy món)',
+                      l10n.orderTakeawayNameHint,
                       Icons.person_outline,
                     ),
                   ),
                 ),
                 IconButton(
-                  tooltip: expanded ? 'Ẩn SĐT và ghi chú' : 'Thêm SĐT, ghi chú',
+                  tooltip: expanded
+                      ? l10n.orderHidePhoneAndNote
+                      : l10n.orderAddPhoneAndNote,
                   onPressed: () => setState(() => _moreInfo = !expanded),
                   icon: Icon(
                     expanded ? Icons.expand_less : Icons.add_comment_outlined,
@@ -430,7 +442,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                   maxLength: 30,
                   keyboardType: TextInputType.phone,
                   onChanged: (_) => _fields(d),
-                  decoration: field('Số điện thoại', Icons.phone_outlined),
+                  decoration: field(l10n.orderPhoneLabel, Icons.phone_outlined),
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -443,7 +455,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                   minLines: 1,
                   maxLines: 2,
                   onChanged: (_) => _fields(d),
-                  decoration: field('Ghi chú đơn', Icons.notes),
+                  decoration: field(l10n.orderOrderNoteLabel, Icons.notes),
                 ),
               ),
             ],
@@ -456,6 +468,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
   /// One cart line: name and amount, a quick − n +, then its note and the
   /// quantity/note editor and removal.
   Widget _cartLine(OrderDraftController d, OrderDraftLine line) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final danger = context.tone(AppTone.danger);
@@ -477,7 +490,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
               child: Text(
-                'Bỏ món',
+                l10n.orderRemoveItem,
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: colors.onError,
                   fontWeight: FontWeight.w700,
@@ -524,7 +537,9 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         OrderStepButton(
-                          tooltip: 'Bớt 1 ${line.item.name} trong giỏ',
+                          tooltip: l10n.orderCartStepMinusTooltip(
+                            line.item.name,
+                          ),
                           icon: Icons.remove,
                           onPressed: locked
                               ? null
@@ -538,7 +553,9 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                         ),
                         OrderQuantityText(line.quantity),
                         OrderStepButton(
-                          tooltip: 'Thêm 1 ${line.item.name} trong giỏ',
+                          tooltip: l10n.orderCartStepPlusTooltip(
+                            line.item.name,
+                          ),
                           icon: Icons.add,
                           filled: true,
                           onPressed: locked
@@ -566,7 +583,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                         vertical: 2,
                       ),
                       child: Text(
-                        'Ghi chú: ${line.note}',
+                        l10n.orderNotePrefix(line.note!),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: warning.foreground,
                         ),
@@ -584,12 +601,12 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                       TextButton.icon(
                         onPressed: locked ? null : () => _edit(d, line),
                         icon: const Icon(Icons.edit_note),
-                        label: const Text('Số lượng / ghi chú'),
+                        label: Text(l10n.orderQuantitySlashNote),
                       ),
                       TextButton.icon(
                         onPressed: locked ? null : () => _removeLine(d, line),
                         icon: const Icon(Icons.delete_outline),
-                        label: const Text('Bỏ món'),
+                        label: Text(l10n.orderRemoveItem),
                         style: TextButton.styleFrom(
                           foregroundColor: danger.foreground,
                         ),
@@ -608,6 +625,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
   /// Name, phone and guest count: optional at a table, so folded away. The
   /// fields stay mounted while folded, so the form still checks them.
   Widget _customerInfo(OrderDraftController d) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final optional = widget.contextInput.fromTable;
@@ -620,19 +638,26 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
             key: const ValueKey('order-customer-info'),
             minTileHeight: 56,
             leading: Icon(Icons.person_outline, color: colors.onSurfaceVariant),
-            title: Text('Thông tin khách', style: theme.textTheme.titleSmall),
+            title: Text(
+              l10n.orderCustomerInfoTitle,
+              style: theme.textTheme.titleSmall,
+            ),
             subtitle: ListenableBuilder(
               listenable: Listenable.merge([_name, _guests]),
               builder: (context, _) {
                 final name = _name.text.trim();
                 final guests = _guests.text.trim();
+                final guestInt = int.tryParse(guests);
                 return Text(
                   [
-                    if (optional) 'Không bắt buộc',
+                    if (optional) l10n.orderOptionalLabel,
                     if (name.isNotEmpty) name,
-                    if (!optional && guests.isNotEmpty) '$guests khách',
+                    if (!optional && guests.isNotEmpty)
+                      guestInt != null
+                          ? l10n.orderGuestsCount(guestInt)
+                          : '$guests ${l10n.orderGuestCountLabel.toLowerCase()}',
                     if (name.isEmpty && (optional || guests.isEmpty))
-                      'Chưa nhập',
+                      l10n.orderNotEntered,
                   ].join(' · '),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
@@ -661,8 +686,8 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                     readOnly: d.frozen,
                     maxLength: 100,
                     onChanged: (_) => _fields(d),
-                    decoration: const InputDecoration(
-                      labelText: 'Tên khách (không bắt buộc)',
+                    decoration: InputDecoration(
+                      labelText: l10n.orderCustomerNameOptional,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -672,8 +697,8 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                     maxLength: 30,
                     onChanged: (_) => _fields(d),
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Số điện thoại (không bắt buộc)',
+                    decoration: InputDecoration(
+                      labelText: l10n.orderPhoneOptional,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -684,8 +709,8 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                     onChanged: (_) => _fields(d),
                     decoration: InputDecoration(
                       labelText: optional
-                          ? 'Số khách (không bắt buộc)'
-                          : 'Số khách',
+                          ? l10n.orderGuestCountOptional
+                          : l10n.orderGuestCountLabel,
                       hintText: widget.contextInput.guestCount.toString(),
                     ),
                     validator: (v) {
@@ -694,7 +719,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                       }
                       final n = int.tryParse(v ?? '');
                       return n == null || n < 1 || n > 32767
-                          ? 'Nhập số từ 1 đến 32767'
+                          ? l10n.orderGuestCountRangeError
                           : null;
                     },
                   ),
@@ -710,6 +735,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
   /// Amount and the send button: under the screen on phones, at the foot of
   /// the cart pane when it sits beside the menu.
   Widget _footer(OrderDraftController d, {required bool pane}) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final label = theme.textTheme.bodySmall?.copyWith(
@@ -727,8 +753,8 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
       children: [
         Wrap(
           children: [
-            Text('${d.lines.length} món', style: label),
-            Text(' · Tạm tính', style: label),
+            Text(l10n.orderItemsCount(d.lines.length), style: label),
+            Text(l10n.orderSubtotalSuffix, style: label),
           ],
         ),
         Text(
@@ -762,7 +788,12 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
             ),
             const SizedBox(width: AppSpacing.sm),
           ],
-          Text(d.busy ? 'Đang gửi…' : 'Gửi đơn'),
+          Flexible(
+            child: Text(
+              d.busy ? l10n.orderSendingOrder : l10n.orderSendOrder,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
@@ -780,8 +811,8 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                   Expanded(
                     child: Text(
                       widget.contextInput.fromTable
-                          ? 'Bạn chưa có quyền gửi đơn hoặc mở bàn, nhưng vẫn có thể lưu nháp.'
-                          : 'Bạn chưa có quyền gửi đơn, nhưng vẫn có thể lưu nháp.',
+                          ? l10n.orderNoSubmitTableDraftHint
+                          : l10n.orderNoSubmitDraftHint,
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
@@ -791,7 +822,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                         d.busy || d.uncertain || !d.canPick || d.lines.isEmpty
                         ? null
                         : () => _submit(d, OrderSubmissionMode.draft),
-                    child: const Text('Tạo nháp'),
+                    child: Text(l10n.orderCreateDraft),
                   ),
               ],
             ),
@@ -831,12 +862,17 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 48),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text('Xem đơn'),
-                            SizedBox(width: AppSpacing.xs),
-                            Icon(Icons.expand_less, size: 20),
+                            Flexible(
+                              child: Text(
+                                l10n.orderViewCart,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            const Icon(Icons.expand_less, size: 20),
                           ],
                         ),
                       ),
@@ -875,6 +911,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final d = ref.watch(orderDraftProvider(widget.contextInput));
     d.adoptSeatingHint(widget.contextInput);
     _draft = d;
@@ -901,13 +938,11 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
 
     final title =
         widget.contextInput.tableName ??
-        (widget.contextInput.serviceType == ServiceType.takeaway
-            ? 'Mang đi'
-            : widget.contextInput.serviceType.label);
+        serviceTypeLabel(l10n, widget.contextInput.serviceType);
 
     final statusText = widget.contextInput.sessionAlreadyOpen
-        ? 'Đang phục vụ'
-        : 'Chưa gửi đơn';
+        ? l10n.orderStatusServing
+        : l10n.orderStatusNotSent;
 
     final Widget menuPane = OrderMenuPicker(
       permission: 'ORDER_CREATE',
@@ -928,20 +963,20 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
           if (d.lines.isEmpty && removedLine == null)
             EmptyState(
               icon: Icons.shopping_cart_outlined,
-              message: 'Chưa chọn món nào.',
-              hint: beside ? 'Chạm + ở món bên trái để thêm.' : null,
+              message: l10n.orderCartEmpty,
+              hint: beside ? l10n.orderCartEmptyWideHint : null,
               action: beside
                   ? null
                   : OutlinedButton(
                       onPressed: _showMenu,
-                      child: const Text('Chọn món'),
+                      child: Text(l10n.orderPickItems),
                     ),
             )
           else
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: Text(
-                'MÓN ĐÃ CHỌN',
+                l10n.orderSelectedItemsHeader,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                   letterSpacing: 0.6,
@@ -963,7 +998,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
               maxLength: 2000,
               maxLines: 3,
               onChanged: (_) => _fields(d),
-              decoration: const InputDecoration(labelText: 'Ghi chú đơn'),
+              decoration: InputDecoration(labelText: l10n.orderOrderNoteLabel),
             ),
           ],
         ],
@@ -1006,7 +1041,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                   children: [
                     IconButton(
                       icon: const Icon(Icons.arrow_back),
-                      tooltip: 'Quay lại',
+                      tooltip: l10n.commonBack,
                       onPressed: _onBack,
                     ),
                     const SizedBox(width: AppSpacing.xs),
@@ -1035,7 +1070,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                     ),
                     PopupMenuButton<String>(
                       icon: const Icon(Icons.more_vert),
-                      tooltip: 'Thao tác khác',
+                      tooltip: l10n.orderMoreActions,
                       itemBuilder: (context) => [
                         if (_takeaway && d.canDraft && d.canSubmit)
                           PopupMenuItem(
@@ -1046,14 +1081,14 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                                 d.canPick &&
                                 d.lines.isNotEmpty,
                             onTap: () => _submit(d, OrderSubmissionMode.draft),
-                            child: const Text('Lưu nháp (chưa gửi bếp)'),
+                            child: Text(l10n.orderSaveDraftMenu),
                           ),
                         if (widget.contextInput.tableId != null &&
                             d.can('ORDER_VIEW'))
                           PopupMenuItem(
                             value: 'check_table',
                             onTap: () => _checkTable(d),
-                            child: const Text('Kiểm tra bàn'),
+                            child: Text(l10n.orderCheckTableMenu),
                           ),
                         PopupMenuItem(
                           value: 'refresh',
@@ -1062,7 +1097,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                               orderMenuPickerProvider('ORDER_CREATE'),
                             );
                           },
-                          child: const Text('Làm mới menu'),
+                          child: Text(l10n.orderRefreshMenu),
                         ),
                       ],
                     ),
@@ -1072,27 +1107,30 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
             );
 
             final phoneTabBar = tabs(_tabController, [
-              const Tab(text: 'Chọn món'),
+              Tab(text: l10n.orderPickItems),
               Tab(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Flexible(
-                      child: Text('Giỏ', overflow: TextOverflow.fade),
+                    Flexible(
+                      child: Text(
+                        l10n.orderCartTab,
+                        overflow: TextOverflow.fade,
+                      ),
                     ),
                     const SizedBox(width: AppSpacing.xs),
                     OrderCartCount(d.lines.length),
                   ],
                 ),
               ),
-              if (hasHistory) const Tab(text: 'Lịch sử trong phiên'),
+              if (hasHistory) Tab(text: l10n.orderSessionHistoryTab),
             ]);
 
             final notices = <Widget>[
               OrderFailurePanel(
                 failure: d.failure,
                 retry: d.canRetry ? d.retry : null,
-                label: 'Kiểm tra lại lần gửi này',
+                label: l10n.orderRecheckSubmission,
                 cart: shortageCartOf(d.lines),
                 onEditCart: _showCart,
               ),
@@ -1101,22 +1139,18 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                   padding: const EdgeInsets.all(AppSpacing.xs),
                   child: TextButton(
                     onPressed: d.busy ? null : () => _checkTable(d),
-                    child: const Text('Kiểm tra đơn của bàn'),
+                    child: Text(l10n.orderCheckTableOrders),
                   ),
                 ),
               if (d.keyConflict)
-                const Padding(
-                  padding: EdgeInsets.all(AppSpacing.sm),
-                  child: Text(
-                    'Lần gửi này trùng với một lần gửi trước nhưng nội dung khác. Đừng gửi lại, hãy nhờ người quản lý kiểm tra đơn.',
-                  ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Text(l10n.orderKeyConflictNotice),
                 ),
               if (d.uncertain)
-                const Padding(
-                  padding: EdgeInsets.all(AppSpacing.sm),
-                  child: Text(
-                    'Chưa xác định đơn đã được tạo hay chưa. Giỏ đã khóa; thử lại giữ nguyên yêu cầu và key.',
-                  ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Text(l10n.orderCreateUncertainNotice),
                 ),
             ];
 
@@ -1137,9 +1171,9 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                                   children: [
                                     ColoredBox(
                                       color: colors.surface,
-                                      child: tabs(_wideTabs, const [
-                                        Tab(text: 'Chọn món'),
-                                        Tab(text: 'Lịch sử trong phiên'),
+                                      child: tabs(_wideTabs, [
+                                        Tab(text: l10n.orderPickItems),
+                                        Tab(text: l10n.orderSessionHistoryTab),
                                       ]),
                                     ),
                                     Expanded(
@@ -1166,7 +1200,7 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
                             child: Column(
                               children: [
                                 OrderCartPaneHeader(
-                                  title: 'Giỏ',
+                                  title: l10n.orderCartTab,
                                   count: d.lines.length,
                                 ),
                                 Expanded(child: cartPane(beside: true)),

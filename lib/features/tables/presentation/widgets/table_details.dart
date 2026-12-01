@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../../core/ui/widgets/qr_preview.dart';
@@ -35,11 +36,12 @@ class _TableDetailsState extends ConsumerState<TableDetails> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final c = ref.watch(tableDetailControllerProvider(widget.id)), t = c.value;
     final sessions = ref.watch(tableSessionControllerProvider(widget.id));
     final theme = Theme.of(context);
     return TableFormLayout(
-      title: t == null ? 'Chi tiết bàn' : t.name,
+      title: t == null ? l10n.tableDetailTitle : t.name,
       busy: false,
       onSubmit: null,
       showSubmit: false,
@@ -52,7 +54,7 @@ class _TableDetailsState extends ConsumerState<TableDetails> {
             children: [
               Expanded(
                 child: Text(
-                  'Mã bàn ${t.code}',
+                  l10n.tableCodePrefix(t.code),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -66,32 +68,32 @@ class _TableDetailsState extends ConsumerState<TableDetails> {
           const SizedBox(height: AppSpacing.sm),
           TableInfoRow(
             icon: Icons.layers_outlined,
-            label: 'Khu vực',
-            value: t.area?.name ?? 'Chưa gán khu vực',
+            label: l10n.tableAreaLabel,
+            value: t.area?.name ?? l10n.tableUnassignedArea,
           ),
           TableInfoRow(
             icon: Icons.event_seat_outlined,
-            label: 'Sức chứa',
-            value: '${t.capacity} người',
+            label: l10n.tableCapacityLabel,
+            value: l10n.tableCapacityPeople(t.capacity),
           ),
           TableInfoRow(
             icon: Icons.format_list_numbered,
-            label: 'Thứ tự hiển thị',
+            label: l10n.tableDisplayOrder,
             value: '${t.displayOrder}',
           ),
           TableInfoRow(
             icon: Icons.event_outlined,
-            label: 'Tạo',
+            label: l10n.tableCreatedLabel,
             value: tableDate(t.createdAt),
           ),
           TableInfoRow(
             icon: Icons.update,
-            label: 'Cập nhật',
+            label: l10n.settingsTransferUpdatedLabel,
             value: tableDate(t.updatedAt),
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            'Phiên hiện tại',
+            l10n.tableCurrentSessionHeading,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),
@@ -105,7 +107,7 @@ class _TableDetailsState extends ConsumerState<TableDetails> {
           if (!sessions.currentLoading &&
               sessions.currentFailure == null &&
               sessions.current == null)
-            const Text('Bàn chưa có phiên đang mở.'),
+            Text(l10n.tableNoOpenSession),
           if (sessions.current != null)
             TableSessionCard(session: sessions.current!),
           Align(
@@ -118,7 +120,7 @@ class _TableDetailsState extends ConsumerState<TableDetails> {
                 child: TableSessionHistory(tableId: widget.id),
               ),
               icon: const Icon(Icons.history),
-              label: const Text('Xem lịch sử phiên'),
+              label: Text(l10n.tableViewSessionHistory),
             ),
           ),
         ],
@@ -133,6 +135,7 @@ class TableBadges extends StatelessWidget {
   final RestaurantTable table;
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final available = table.status == TableStatus.available;
     final guests = table.currentSession?.guestCount;
     return Wrap(
@@ -140,7 +143,9 @@ class TableBadges extends StatelessWidget {
       runSpacing: AppSpacing.xs,
       children: [
         StatusBadge(
-          label: available ? 'Hoạt động' : 'Ngừng hoạt động',
+          label: available
+              ? l10n.tableStatusActiveShort
+              : l10n.settingsStatusInactive,
           tone: available ? AppTone.success : AppTone.neutral,
           icon: available
               ? Icons.check_circle_outline
@@ -148,8 +153,10 @@ class TableBadges extends StatelessWidget {
         ),
         StatusBadge(
           label: table.occupied
-              ? 'Có khách${guests == null ? '' : ' · $guests người'}'
-              : 'Trống',
+              ? (guests == null
+                    ? l10n.tableOccupied
+                    : l10n.tableOccupiedWithGuests(guests))
+              : l10n.tableEmpty,
           tone: table.occupied ? AppTone.warning : AppTone.info,
           icon: table.occupied
               ? Icons.groups_outlined
@@ -258,44 +265,51 @@ class _TableSessionCardState extends ConsumerState<TableSessionCard> {
             ? 'TABLE_CLOSE'
             : 'TABLE_OPEN',
         child: action == 'detail'
-            ? TableFormLayout(
-                title: b.sessionCode,
-                busy: false,
-                onSubmit: null,
-                showSubmit: false,
-                children: [
-                  ...sessionInfo(b),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+            ? Builder(
+                builder: (dialogContext) {
+                  final l10n = dialogContext.l10n;
+                  return TableFormLayout(
+                    title: b.sessionCode,
+                    busy: false,
+                    onSubmit: null,
+                    showSubmit: false,
                     children: [
-                      if (b.status == TableSessionStatus.open &&
-                          ref
-                              .read(tableSessionControllerProvider(b.tableId))
-                              .can('TABLE_TRANSFER'))
-                        FilledButton.tonalIcon(
-                          onPressed: () => showTableTransferDialog(
-                            context,
-                            ref,
-                            sessionId: b.id,
+                      ...sessionInfo(b, l10n),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (b.status == TableSessionStatus.open &&
+                              ref
+                                  .read(
+                                    tableSessionControllerProvider(b.tableId),
+                                  )
+                                  .can('TABLE_TRANSFER'))
+                            FilledButton.tonalIcon(
+                              onPressed: () => showTableTransferDialog(
+                                context,
+                                ref,
+                                sessionId: b.id,
+                              ),
+                              icon: const Icon(Icons.swap_horiz),
+                              label: Text(l10n.tableTransfer),
+                            ),
+                          OutlinedButton.icon(
+                            onPressed: () => showTableDialog(
+                              context,
+                              ref,
+                              permission: 'TABLE_VIEW',
+                              child: TableTransferHistoryView(sessionId: b.id),
+                            ),
+                            icon: const Icon(Icons.history),
+                            label: Text(l10n.tableTransferHistory),
                           ),
-                          icon: const Icon(Icons.swap_horiz),
-                          label: const Text('Chuyển bàn'),
-                        ),
-                      OutlinedButton.icon(
-                        onPressed: () => showTableDialog(
-                          context,
-                          ref,
-                          permission: 'TABLE_VIEW',
-                          child: TableTransferHistoryView(sessionId: b.id),
-                        ),
-                        icon: const Icon(Icons.history),
-                        label: const Text('Lịch sử chuyển bàn'),
+                        ],
                       ),
                     ],
-                  ),
-                ],
+                  );
+                },
               )
             : TableSessionForm(session: b, cancel: action == 'cancel'),
       );
@@ -306,6 +320,7 @@ class _TableSessionCardState extends ConsumerState<TableSessionCard> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final s = widget.session,
         c = ref.watch(tableSessionControllerProvider(s.tableId));
     return Card(
@@ -314,20 +329,20 @@ class _TableSessionCardState extends ConsumerState<TableSessionCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ...sessionInfo(s),
+            ...sessionInfo(s, l10n),
             Wrap(
               spacing: 8,
               children: [
                 TextButton(
                   onPressed: _opening ? null : () => _action('detail'),
-                  child: const Text('Chi tiết phiên'),
+                  child: Text(l10n.tableSessionDetail),
                 ),
                 if (s.status == TableSessionStatus.open && c.can('TABLE_OPEN'))
                   TextButton(
                     onPressed: _opening || c.pending('session:${s.id}')
                         ? null
                         : () => _action('edit'),
-                    child: const Text('Sửa phiên'),
+                    child: Text(l10n.tableEditSession),
                   ),
                 if (s.status == TableSessionStatus.open &&
                     c.can('TABLE_TRANSFER'))
@@ -340,18 +355,18 @@ class _TableSessionCardState extends ConsumerState<TableSessionCard> {
                         ? null
                         : () => _action('transfer'),
                     icon: const Icon(Icons.swap_horiz),
-                    label: const Text('Chuyển bàn'),
+                    label: Text(l10n.tableTransfer),
                   ),
                 TextButton(
                   onPressed: _opening ? null : () => _action('transferHistory'),
-                  child: const Text('Lịch sử chuyển bàn'),
+                  child: Text(l10n.tableTransferHistory),
                 ),
                 if (s.status == TableSessionStatus.open && c.can('TABLE_CLOSE'))
                   TextButton(
                     onPressed: _opening || c.pending('session:${s.id}')
                         ? null
                         : () => _action('cancel'),
-                    child: const Text('Hủy mở nhầm'),
+                    child: Text(l10n.tableCancelMistakenOpen),
                   ),
               ],
             ),
@@ -362,24 +377,27 @@ class _TableSessionCardState extends ConsumerState<TableSessionCard> {
   }
 }
 
-List<Widget> sessionInfo(TableSession s) => [
-  Text(
-    '${s.tableCode} • ${s.tableName}',
-    style: const TextStyle(fontWeight: FontWeight.bold),
-  ),
-  Text(s.sessionCode),
-  Text(
-    '${switch (s.status) {
-      TableSessionStatus.open => 'Đang phục vụ',
-      TableSessionStatus.cancelled => 'Đã hủy',
-      TableSessionStatus.closed => 'Đã đóng',
-    }} • ${s.guestCount} khách',
-  ),
-  Text('Mở: ${tableDate(s.openedAt)}'),
-  if (s.note != null) Text('Ghi chú: ${s.note}'),
-  if (s.closedAt != null) Text('Kết thúc: ${tableDate(s.closedAt!)}'),
-  if (s.cancelReason != null) Text('Lý do hủy: ${s.cancelReason}'),
-];
+List<Widget> sessionInfo(TableSession s, [AppLocalizations? l10n]) {
+  final t = l10n ?? currentL10n;
+  return [
+    Text(
+      '${s.tableCode} • ${s.tableName}',
+      style: const TextStyle(fontWeight: FontWeight.bold),
+    ),
+    Text(s.sessionCode),
+    Text(
+      '${switch (s.status) {
+        TableSessionStatus.open => t.tableSessionServing,
+        TableSessionStatus.cancelled => t.orderLabelStatusCancelled,
+        TableSessionStatus.closed => t.tableSessionClosed,
+      }} • ${t.tableGuestsCount(s.guestCount)}',
+    ),
+    Text(t.tableOpenedAt(tableDate(s.openedAt))),
+    if (s.note != null) Text(t.tableNotePrefix(s.note!)),
+    if (s.closedAt != null) Text(t.tableClosedAt(tableDate(s.closedAt!))),
+    if (s.cancelReason != null) Text(t.tableCancelReasonPrefix(s.cancelReason!)),
+  ];
+}
 
 class TableSessionHistory extends ConsumerStatefulWidget {
   const TableSessionHistory({super.key, required this.tableId});
@@ -402,9 +420,10 @@ class _TableSessionHistoryState extends ConsumerState<TableSessionHistory> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final c = ref.watch(tableSessionControllerProvider(widget.tableId));
     return TableFormLayout(
-      title: 'Lịch sử phiên phục vụ',
+      title: l10n.tableSessionHistoryTitle,
       busy: false,
       onSubmit: null,
       showSubmit: false,
@@ -412,16 +431,17 @@ class _TableSessionHistoryState extends ConsumerState<TableSessionHistory> {
         DropdownButtonFormField<TableSessionStatus?>(
           isExpanded: true,
           value: c.query.sessionStatus,
-          decoration: tableField('Trạng thái phiên'),
+          decoration: tableField(l10n.tableSessionStatusLabel),
           items: [
-            const DropdownMenuItem(value: null, child: Text('Tất cả')),
+            DropdownMenuItem(value: null, child: Text(l10n.tableAll)),
             for (final s in TableSessionStatus.values)
               DropdownMenuItem(
                 value: s,
                 child: Text(switch (s) {
-                  TableSessionStatus.open => 'Đang phục vụ',
-                  TableSessionStatus.cancelled => 'Đã hủy',
-                  TableSessionStatus.closed => 'Đã đóng',
+                  TableSessionStatus.open => l10n.tableSessionServing,
+                  TableSessionStatus.cancelled =>
+                    l10n.orderLabelStatusCancelled,
+                  TableSessionStatus.closed => l10n.tableSessionClosed,
                 }),
               ),
           ],
@@ -452,7 +472,7 @@ class _TableSessionHistoryState extends ConsumerState<TableSessionHistory> {
               },
               child: Text(
                 c.query.openedFrom == null
-                    ? 'Lọc ngày mở'
+                    ? l10n.tableFilterOpenDate
                     : '${tableDate(c.query.openedFrom!)} – ${tableDate(c.query.openedTo!)}',
               ),
             ),
@@ -464,7 +484,7 @@ class _TableSessionHistoryState extends ConsumerState<TableSessionHistory> {
                     openedTo: () => null,
                   ),
                 ),
-                child: const Text('Bỏ lọc ngày'),
+                child: Text(l10n.tableClearDateFilter),
               ),
             TextButton(
               onPressed: () => c.setQuery(
@@ -474,12 +494,12 @@ class _TableSessionHistoryState extends ConsumerState<TableSessionHistory> {
               ),
               child: Text(
                 c.query.direction == 'desc'
-                    ? 'Mới nhất trước'
-                    : 'Cũ nhất trước',
+                    ? l10n.tableNewestFirst
+                    : l10n.tableOldestFirst,
               ),
             ),
             IconButton(
-              tooltip: 'Tải lại lịch sử',
+              tooltip: l10n.tableReloadHistory,
               onPressed: c.load,
               icon: const Icon(Icons.refresh),
             ),
@@ -487,7 +507,7 @@ class _TableSessionHistoryState extends ConsumerState<TableSessionHistory> {
         ),
         if (c.loading) const LinearProgressIndicator(),
         TableFailurePanel(failure: c.failure, onReload: c.load),
-        if (c.hasLoaded && c.rows.isEmpty) const Text('Chưa có phiên phù hợp.'),
+        if (c.hasLoaded && c.rows.isEmpty) Text(l10n.tableNoMatchingSession),
         for (final s in c.rows)
           TableSessionCard(key: ValueKey(s.id), session: s),
         TablePagination(
@@ -509,11 +529,12 @@ class TableQrDialog extends ConsumerWidget {
   final String? code;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(tableQrControllerProvider(id)), q = c.value;
     TableQrFileKey key(QrPicture picture, String token) =>
         (id: id, token: token, code: code, picture: picture);
     return TableFormLayout(
-      title: 'Quản lý QR bàn',
+      title: l10n.tableQrManageTitle,
       busy: false,
       onSubmit: null,
       showSubmit: false,
@@ -521,9 +542,7 @@ class TableQrDialog extends ConsumerWidget {
         if (c.loading) const LinearProgressIndicator(),
         TableFailurePanel(failure: c.failure, onReload: c.load),
         if (q != null) ...[
-          const Text(
-            'In thẻ và đặt lên bàn. Khách quét mã để xem menu và gọi món tại bàn này.',
-          ),
+          Text(l10n.tableQrInstruction),
           const SizedBox(height: 16),
           QrPreview(
             source: (picture) => tableQrFileProvider(key(picture, q.qrToken)),
@@ -536,19 +555,19 @@ class TableQrDialog extends ConsumerWidget {
           // the technical details and reads as a risky action.
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
-            title: const Text('Chi tiết kỹ thuật'),
+            title: Text(l10n.tableQrTechnicalDetails),
             expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Mã QR của bàn'),
+              Text(l10n.tableQrTokenLabel),
               SelectableText(q.qrToken),
               const SizedBox(height: 12),
-              const Text('Đường dẫn QR'),
+              Text(l10n.tableQrPathLabel),
               SelectableText(q.qrPath),
               const SizedBox(height: 12),
-              Text('Phiên bản mã QR: ${q.version}'),
+              Text(l10n.tableQrVersion(q.version)),
               const SizedBox(height: 4),
               Text(
-                'Đổi mã sẽ làm thẻ đã in theo mã cũ không quét được nữa.',
+                l10n.tableQrRotateWarningShort,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -564,11 +583,10 @@ class TableQrDialog extends ConsumerWidget {
                           ref,
                           permission: 'TABLE_UPDATE',
                           child: TableConfirmation<TableQrPayload>(
-                            title: 'Đổi mã QR?',
+                            title: l10n.tableQrRotateTitle,
                             permission: 'TABLE_UPDATE',
                             initial: q,
-                            describe: (_) =>
-                                'Mã QR cũ sẽ ngừng hoạt động. Các thẻ đã in theo mã cũ sẽ không quét được nữa và cần in lại.',
+                            describe: (_) => l10n.tableQrRotateConfirmBody,
                             reload: () async {
                               await c.load();
                               return c.value != null
@@ -605,7 +623,7 @@ class _RotateQrButton extends StatelessWidget {
       ),
       onPressed: onPressed,
       icon: const Icon(Icons.autorenew),
-      label: const Text('Đổi mã QR'),
+      label: Text(context.l10n.tableQrRotateButton),
     );
   }
 }

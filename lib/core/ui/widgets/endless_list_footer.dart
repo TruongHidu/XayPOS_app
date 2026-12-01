@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_l10n.dart';
+
 /// End of a list that grows as the user scrolls: spinner while rows remain,
 /// retry after a failed page, otherwise the closing [endLabel].
 ///
@@ -99,7 +101,7 @@ class _EndlessListFooterState extends State<EndlessListFooter> {
                 TextButton.icon(
                   onPressed: widget.onLoadMore,
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Thử lại'),
+                  label: Text(context.l10n.commonRetry),
                 ),
               ],
             )
@@ -109,7 +111,7 @@ class _EndlessListFooterState extends State<EndlessListFooter> {
           ? Center(
               child: TextButton(
                 onPressed: widget.onLoadMore,
-                child: const Text('Tải thêm'),
+                child: Text(context.l10n.commonLoadMore),
               ),
             )
           : Center(

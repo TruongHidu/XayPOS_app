@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../reports/domain/entities/report_money.dart';
 import '../../../reports/presentation/widgets/report_kpi_card.dart';
@@ -23,16 +24,16 @@ class MarginSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scale = marginTextScale(context).clamp(1.0, 2.0);
     final negative = value.coveredReferenceMarginAmount.isNegative;
     final covered = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const MarginSectionHeader(
-          title: 'Các đơn đủ giá vốn',
-          subtitle:
-              'Chỉ tính những đơn có đủ giá vốn của mọi dòng món không hủy.',
+        MarginSectionHeader(
+          title: l10n.marginSummaryCoveredTitle,
+          subtitle: l10n.marginSummaryCoveredSubtitle,
         ),
         ResponsiveColumns(
           minColumnWidth: 220 * scale,
@@ -40,41 +41,49 @@ class MarginSummary extends StatelessWidget {
           spacing: 12,
           children: [
             ReportKpiCard(
-              title: 'Doanh số thuần đủ giá vốn',
-              valueText: marginMoney(value.coveredNetSalesAmount, currency),
+              title: l10n.marginSummaryCoveredNetSales,
+              valueText: marginMoney(
+                value.coveredNetSalesAmount,
+                currency,
+                l10n,
+              ),
               icon: Icons.sell_outlined,
-              secondaryText: '${value.fullyCostedOrderCount} đơn đủ giá vốn',
-              tooltip:
-                  'Tiền hàng trừ giảm giá của các đơn đủ giá vốn, chưa gồm thuế và phí phục vụ.',
+              secondaryText: l10n.marginSummaryCoveredOrderCount(
+                value.fullyCostedOrderCount,
+              ),
+              tooltip: l10n.marginSummaryCoveredNetSalesTooltip,
             ),
             ReportKpiCard(
-              title: 'Giá vốn tham chiếu',
+              title: l10n.marginSortRefCost,
               valueText: marginMoney(
                 value.coveredReferenceCostAmount,
                 currency,
+                l10n,
               ),
               icon: Icons.inventory_2_outlined,
               color: theme.colorScheme.tertiary,
-              tooltip:
-                  'Tổng giá vốn đã chốt khi nhận món, không tính lại theo giá hiện tại.',
+              tooltip: l10n.marginSummaryRefCostTooltip,
             ),
             ReportKpiCard(
-              title: 'Lãi tham chiếu',
+              title: l10n.marginSortRefMargin,
               valueText: marginMoney(
                 value.coveredReferenceMarginAmount,
                 currency,
+                l10n,
               ),
               icon: negative ? Icons.trending_down : Icons.trending_up,
               color: negative ? theme.colorScheme.error : null,
-              tooltip: 'Doanh số thuần đủ giá vốn trừ giá vốn tham chiếu.',
+              tooltip: l10n.marginSummaryRefMarginTooltip,
             ),
             ReportKpiCard(
-              title: 'Tỷ lệ lãi tham chiếu',
-              valueText: marginPercent(value.coveredReferenceMarginPercent),
+              title: l10n.marginSummaryRefMarginRateTitle,
+              valueText: marginPercent(
+                value.coveredReferenceMarginPercent,
+                l10n,
+              ),
               icon: Icons.percent,
               color: negative ? theme.colorScheme.error : null,
-              tooltip:
-                  'Lãi chia doanh số thuần của cùng nhóm đơn đủ giá vốn, do máy chủ tính.',
+              tooltip: l10n.marginSummaryRefMarginRateTooltip,
             ),
           ],
         ),
@@ -99,9 +108,9 @@ class MarginSummary extends StatelessWidget {
           covered,
         ],
         const SizedBox(height: 20),
-        const MarginSectionHeader(
-          title: 'Toàn bộ đơn hoàn tất',
-          subtitle: 'Gồm cả đơn thiếu giá vốn; dùng để đối chiếu doanh số.',
+        MarginSectionHeader(
+          title: l10n.marginSummaryAllCompletedTitle,
+          subtitle: l10n.marginSummaryAllCompletedSubtitle,
         ),
         ResponsiveColumns(
           minColumnWidth: 220 * scale,
@@ -109,25 +118,25 @@ class MarginSummary extends StatelessWidget {
           spacing: 12,
           children: [
             ReportKpiCard.count(
-              title: 'Đơn hoàn tất',
+              title: l10n.overviewCompletedOrders,
               count: value.completedOrderCount,
               icon: Icons.receipt_long_outlined,
               color: theme.colorScheme.secondary,
-              unit: 'đơn',
+              unit: l10n.overviewOrderUnit,
             ),
             ReportKpiCard(
-              title: 'Doanh số thuần',
-              valueText: marginMoney(value.netSalesAmount, currency),
+              title: l10n.marginSortNetSales,
+              valueText: marginMoney(value.netSalesAmount, currency, l10n),
               icon: Icons.payments_outlined,
               color: theme.colorScheme.secondary,
-              tooltip: 'Tiền hàng trừ giảm giá, chưa gồm thuế và phí phục vụ.',
+              tooltip: l10n.marginSummaryNetSalesTooltip,
             ),
             ReportKpiCard(
-              title: 'Doanh số gồm thuế/phí',
-              valueText: marginMoney(value.salesAmount, currency),
+              title: l10n.marginSummaryGrossSalesTitle,
+              valueText: marginMoney(value.salesAmount, currency, l10n),
               icon: Icons.point_of_sale_outlined,
               color: theme.colorScheme.secondary,
-              tooltip: 'Doanh số thuần cộng thuế và phí phục vụ.',
+              tooltip: l10n.marginSummaryGrossSalesTooltip,
             ),
           ],
         ),
@@ -139,7 +148,7 @@ class MarginSummary extends StatelessWidget {
             child: ExpansionTile(
               key: const PageStorageKey('margin-sales-breakdown'),
               leading: const Icon(Icons.calculate_outlined),
-              title: const Text('Cơ cấu doanh số toàn bộ đơn'),
+              title: Text(l10n.marginSummarySalesBreakdownTile),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               children: [
                 MarginSalesBreakdown(
@@ -178,32 +187,36 @@ class MarginSalesBreakdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         MarginAmountRow(
-          label: 'Tiền hàng',
-          value: marginMoney(subtotal, currency),
+          label: l10n.marginBreakdownSubtotal,
+          value: marginMoney(subtotal, currency, l10n),
         ),
         MarginAmountRow(
-          label: '− Giảm giá',
-          value: marginMoney(discount, currency),
+          label: l10n.marginBreakdownMinusDiscount,
+          value: marginMoney(discount, currency, l10n),
         ),
         const Divider(height: 8),
         MarginAmountRow(
-          label: '= Doanh số thuần',
-          value: marginMoney(netSales, currency),
+          label: l10n.marginBreakdownEqNetSales,
+          value: marginMoney(netSales, currency, l10n),
           emphasis: true,
         ),
-        MarginAmountRow(label: '+ Thuế', value: marginMoney(tax, currency)),
         MarginAmountRow(
-          label: '+ Phí phục vụ',
-          value: marginMoney(serviceCharge, currency),
+          label: l10n.marginBreakdownPlusTax,
+          value: marginMoney(tax, currency, l10n),
+        ),
+        MarginAmountRow(
+          label: l10n.marginBreakdownPlusServiceCharge,
+          value: marginMoney(serviceCharge, currency, l10n),
         ),
         const Divider(height: 8),
         MarginAmountRow(
-          label: '= Doanh số gồm thuế/phí',
-          value: marginMoney(sales, currency),
+          label: l10n.marginBreakdownEqGrossSales,
+          value: marginMoney(sales, currency, l10n),
           emphasis: true,
         ),
       ],

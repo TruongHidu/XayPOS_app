@@ -43,6 +43,11 @@ abstract interface class StaffRemoteDataSource {
     String? reason,
   });
 
+  Future<void> deleteStaff({
+    required String staffId,
+    String? reason,
+  });
+
   Future<List<PermissionCatalogDto>> getPermissionCatalog();
 
   Future<StaffPermissionConfigDto> getStaffPermissions(String staffId);
@@ -173,6 +178,20 @@ class StaffRemoteDataSourceImpl implements StaffRemoteDataSource {
       data: body,
     );
     return StaffMemberDto.fromJson(response.data!);
+  }
+
+  @override
+  Future<void> deleteStaff({
+    required String staffId,
+    String? reason,
+  }) async {
+    final trimmed = reason?.trim();
+    await _dio.delete<void>(
+      '/api/v1/staff/$staffId',
+      queryParameters: trimmed != null && trimmed.isNotEmpty
+          ? {'reason': trimmed}
+          : null,
+    );
   }
 
   @override

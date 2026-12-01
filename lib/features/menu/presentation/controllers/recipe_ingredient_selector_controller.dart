@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/entities/ingredient_query.dart';
@@ -94,18 +95,17 @@ class RecipeIngredientSelectorController extends ChangeNotifier {
       isCurrent && AccessPolicy.canIngredient(_session(), 'INGREDIENT_VIEW');
   RecipeIngredientSelectorState get state => isCurrent
       ? _state
-      : const RecipeIngredientSelectorState(failure: expired);
+      : RecipeIngredientSelectorState(failure: expired);
   IngredientQuery get query => state.query;
   List<Ingredient> get rows => state.rows;
   int get totalPages => state.totalPages;
   bool get loading => state.loading;
   Failure? get failure => state.failure;
 
-  static const expired = Failure(
+  static Failure get expired => Failure(
     type: FailureType.forbidden,
     code: 'RECIPE_INGREDIENT_ACCESS_REQUIRED',
-    message:
-        'Cần quyền xem danh mục nguyên liệu để tìm, thêm hoặc xác minh nguyên liệu cho công thức.',
+    message: currentL10n.recipeIngredientAccessRequired,
   );
 
   void search(String value) {
@@ -118,11 +118,11 @@ class RecipeIngredientSelectorController extends ChangeNotifier {
       loading: false,
       failure: () => query.isValid
           ? null
-          : const Failure(
+          : Failure(
               type: FailureType.validation,
               code: 'VALIDATION_ERROR',
-              message: 'Từ khóa tìm nguyên liệu có tối đa 100 ký tự.',
-              fieldErrors: {'q': 'Từ khóa có tối đa 100 ký tự.'},
+              message: currentL10n.recipeIngredientSearchMaxLength,
+              fieldErrors: {'q': currentL10n.recipeSearchKeywordMaxLength},
             ),
     );
     notifyListeners();
@@ -176,17 +176,17 @@ class RecipeIngredientSelectorController extends ChangeNotifier {
   }
 
   Future<Result<Ingredient>> detail(String id) async {
-    if (!canRead) return const Error(expired);
+    if (!canRead) return Error(expired);
     final generation = (_detailGenerations[id] ?? 0) + 1;
     _detailGenerations[id] = generation;
     final result = await _detail(id);
     if (!canRead || _detailGenerations[id] != generation) {
-      return const Error(expired);
+      return Error(expired);
     }
     if (result case Error(failure: final failure)) await _report(failure);
     return canRead && _detailGenerations[id] == generation
         ? result
-        : const Error(expired);
+        : Error(expired);
   }
 
   Future<void> _report(Failure failure) async {

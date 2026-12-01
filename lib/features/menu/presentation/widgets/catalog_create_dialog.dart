@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/item_type.dart';
 import 'ingredient_dialogs.dart';
 import 'ingredient_form.dart';
@@ -109,6 +110,7 @@ class _CatalogItemCreateDialogState
     _visited.add(_selectedType);
     final hasBoth = canMenuItem && canIngredient;
 
+    final l10n = context.l10n;
     final typeSelector = hasBoth
         ? Wrap(
             spacing: 8,
@@ -117,7 +119,10 @@ class _CatalogItemCreateDialogState
               for (final type in ItemType.values)
                 ChoiceChip(
                   key: ValueKey('create-type-${type.code}'),
-                  label: Text(type.label),
+                  label: Text(switch (type) {
+                    ItemType.menuItem => l10n.menuTabItems,
+                    ItemType.ingredient => l10n.menuTabIngredients,
+                  }),
                   selected: _selectedType == type,
                   onSelected: _busy
                       ? null

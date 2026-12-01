@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../../../core/ui/widgets/list_states.dart';
@@ -27,18 +28,17 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
   Warehouse? _warehouse;
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canViewInventoryAlerts(session)) {
-      return const Text(
-        'Bạn cần quyền xem kho và tính năng cảnh báo tồn thấp.',
-      );
+      return Text(l10n.invNoAlertAccess);
     }
     final c = ref.watch(inventoryAlertListProvider), q = c.query;
     Widget open(InventoryAlert row) => TextButton.icon(
       style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
       onPressed: () => context.push(inventoryAlertLocation(row.id)),
       icon: const Icon(Icons.visibility_outlined),
-      label: const Text('Chi tiết'),
+      label: Text(l10n.invDetail),
     );
     final muted = Theme.of(context).textTheme.bodySmall?.copyWith(
       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -49,7 +49,7 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
         const InventoryAlertSyncStatus(),
         // One line instead of a paragraph above the list.
         Text(
-          'Mỗi dòng là một lần hàng hóa chạm ngưỡng tồn thấp. “Đã xem” không bổ sung hàng.',
+          l10n.invAlertListSubtitle,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -57,7 +57,7 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
         const SizedBox(height: 12),
         StockFilterLayout(
           listenable: c,
-          title: 'Bộ lọc cảnh báo',
+          title: l10n.invFilterAlerts,
           onRefresh: c.load,
           activeCount: () => [
             c.query.warehouseId,
@@ -69,19 +69,20 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
             maxLength: 100,
             onChanged: c.search,
             decoration: inventoryField(
-              'Tìm cảnh báo',
-              hint: 'Tên hoặc SKU tại thời điểm cảnh báo',
+              l10n.invSearchAlerts,
+              hint: l10n.invSearchAlertsHint,
             ).copyWith(prefixIcon: const Icon(Icons.search), counterText: ''),
           ),
           filters: () {
             final q = c.query;
             return [
               StockSelect(
-                label: 'Trạng thái cảnh báo',
+                label: l10n.invAlertStatusFilter,
                 value: q.status?.code ?? 'all',
                 items: {
-                  'all': 'Tất cả',
-                  for (final s in InventoryAlertStatus.values) s.code: s.label,
+                  'all': l10n.commonAll,
+                  for (final s in InventoryAlertStatus.values)
+                    s.code: inventoryAlertStatusLabel(s, l10n),
                 },
                 changed: (v) => c.filter(
                   q.copyWith(
@@ -92,18 +93,21 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
                 ),
               ),
               StockSelect(
-                label: 'Sắp xếp',
+                label: l10n.invSort,
                 value: q.sortBy,
-                items: const {
-                  'triggeredAt': 'Thời điểm phát',
-                  'updatedAt': 'Cập nhật gần nhất',
+                items: {
+                  'triggeredAt': l10n.invSortTriggeredAt,
+                  'updatedAt': l10n.invSortLastUpdated,
                 },
                 changed: (v) => c.filter(q.copyWith(sortBy: v)),
               ),
               StockSelect(
-                label: 'Thứ tự',
+                label: l10n.commonOrder,
                 value: q.direction,
-                items: const {'desc': 'Mới nhất trước', 'asc': 'Cũ nhất trước'},
+                items: {
+                  'desc': l10n.invSortNewestFirst,
+                  'asc': l10n.invSortOldestFirst,
+                },
                 changed: (v) => c.filter(q.copyWith(direction: v)),
               ),
               Wrap(
@@ -118,7 +122,7 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
                     ),
                     label: Text(
                       q.warehouseId == null
-                          ? 'Tất cả kho'
+                          ? l10n.invAllWarehouses
                           : _warehouse?.name ?? q.warehouseId!,
                     ),
                     onPressed: () async {
@@ -140,7 +144,7 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
                   ),
                   if (q.warehouseId != null)
                     IconButton(
-                      tooltip: 'Bỏ lọc kho',
+                      tooltip: l10n.invClearWarehouseFilter,
                       onPressed: () {
                         setState(() => _warehouse = null);
                         c.filter(q.copyWith(warehouseId: () => null));
@@ -169,8 +173,11 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
                 InventoryAlertStatus.open,
                 InventoryAlertStatus.acknowledged,
               ])
-                ButtonSegment(value: s.code, label: Text(s.label)),
-              const ButtonSegment(value: 'all', label: Text('Tất cả')),
+                ButtonSegment(
+                  value: s.code,
+                  label: Text(inventoryAlertStatusLabel(s, l10n)),
+                ),
+              ButtonSegment(value: 'all', label: Text(l10n.commonAll)),
             ],
             selected: {
               if (q.status == null)
@@ -200,21 +207,21 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
           retry: c.loading ? null : c.load,
         ),
         if (c.failure != null && c.hasLoaded)
-          const Text('Đang hiển thị kết quả lần tải trước.'),
+          Text(l10n.invShowingPreviousResults),
         if (c.hasLoaded && c.rows.isEmpty && c.failure == null)
           EmptyState(
             icon: Icons.notifications_none,
             message: q.status == null
-                ? 'Không có đợt cảnh báo phù hợp với bộ lọc.'
-                : 'Không có cảnh báo ${q.status!.label.toLowerCase()}.',
-            hint: q.status == null
-                ? null
-                : 'Không có đợt cảnh báo phù hợp với bộ lọc.',
+                ? l10n.invEmptyAlertsAll
+                : l10n.invEmptyAlertsStatus(
+                    inventoryAlertStatusLabel(q.status!, l10n).toLowerCase(),
+                  ),
+            hint: q.status == null ? null : l10n.invEmptyAlertsAll,
             action: q.status == null
                 ? null
                 : OutlinedButton(
                     onPressed: () => c.filter(q.copyWith(status: () => null)),
-                    child: const Text('Xem tất cả'),
+                    child: Text(l10n.invViewAll),
                   ),
           ),
         const SizedBox(height: 12),
@@ -230,13 +237,13 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
                     columnSpacing: 20,
                     dataRowMinHeight: 100,
                     dataRowMaxHeight: 120,
-                    columns: const [
-                      DataColumn(label: Text('Hàng hóa / SKU')),
-                      DataColumn(label: Text('Kho')),
-                      DataColumn(label: Text('Trạng thái')),
-                      DataColumn(label: Text('Lúc phát / Ngưỡng')),
-                      DataColumn(label: Text('Thời điểm phát')),
-                      DataColumn(label: Text('Thao tác')),
+                    columns: [
+                      DataColumn(label: Text(l10n.invItemSkuCol)),
+                      DataColumn(label: Text(l10n.invWarehouseCol)),
+                      DataColumn(label: Text(l10n.invStatus)),
+                      DataColumn(label: Text(l10n.invAtTriggerThresholdCol)),
+                      DataColumn(label: Text(l10n.invSortTriggeredAt)),
+                      DataColumn(label: Text(l10n.invActionsCol)),
                     ],
                     rows: [
                       for (final row in c.rows)
@@ -287,7 +294,16 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
                             DataCell(InventoryAlertBadge(row.status)),
                             DataCell(
                               Text(
-                                '${inventoryAmount(row.quantityAtTrigger, row.unit)}\nNgưỡng ${inventoryAmount(row.thresholdQuantity, row.unit)}',
+                                l10n.invAlertThresholdCell(
+                                  inventoryAmount(
+                                    row.quantityAtTrigger,
+                                    row.unit,
+                                  ),
+                                  inventoryAmount(
+                                    row.thresholdQuantity,
+                                    row.unit,
+                                  ),
+                                ),
                               ),
                             ),
                             DataCell(Text(alertMoment(row.triggeredAt))),
@@ -343,14 +359,22 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
                             const SizedBox(height: 4),
                             // What happened, in one line.
                             Text(
-                              'Còn ${inventoryAmount(row.quantityAtTrigger, row.unit)} · '
-                              'ngưỡng ${inventoryAmount(row.thresholdQuantity, row.unit)} · '
-                              '${alertMoment(row.triggeredAt)}',
+                              l10n.invAlertCardSummary(
+                                inventoryAmount(
+                                  row.quantityAtTrigger,
+                                  row.unit,
+                                ),
+                                inventoryAmount(
+                                  row.thresholdQuantity,
+                                  row.unit,
+                                ),
+                                alertMoment(row.triggeredAt),
+                              ),
                               style: muted,
                             ),
                             Text(
-                              'Kho: ${row.warehouseName} · ${row.warehouseCode}'
-                              '${row.resolutionReason == null ? '' : ' · ${row.resolutionReason!.label}'}',
+                              '${l10n.invWarehousePrefix('${row.warehouseName} · ${row.warehouseCode}')}'
+                              '${row.resolutionReason == null ? '' : ' · ${inventoryAlertResolutionLabel(row.resolutionReason!, l10n)}'}',
                               style: muted,
                             ),
                             Align(
@@ -370,7 +394,7 @@ class _InventoryAlertListState extends ConsumerState<InventoryAlertList> {
           EndlessListFooter(
             hasMore: c.hasMore,
             failureMessage: c.endless.failure?.message,
-            endLabel: 'Đã hiển thị tất cả ${c.totalElements} cảnh báo',
+            endLabel: l10n.invEndAlerts(c.totalElements),
             onLoadMore: c.loadMore,
           ),
       ],

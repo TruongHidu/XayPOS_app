@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/paging/endless_pages.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/inventory_entities.dart';
@@ -93,7 +94,7 @@ class WarehouseListController extends InventoryController {
     if (!q.valid) {
       loading = false;
       failure = InventoryController.invalid({
-        'q': 'Bộ lọc không hợp lệ; từ khóa tối đa 100 ký tự.',
+        'q': currentL10n.invErrFilterKeywordMax,
       });
       changed();
       return;
@@ -165,7 +166,7 @@ class WarehouseListController extends InventoryController {
     if (result case Success(value: final value)) {
       if (value.id != id ||
           rows.any((r) => r.id == id && r.version > value.version)) {
-        return const Error(InventoryController.invalidResponse);
+        return Error(InventoryController.invalidResponse);
       }
       if (current && verify) events.resolve(InventoryEvents.warehouseKey(id));
     }
@@ -174,12 +175,12 @@ class WarehouseListController extends InventoryController {
 
   Future<Result<Warehouse>> create(CreateWarehouseInput input) async {
     if (!can('WAREHOUSE_CREATE')) {
-      return const Error(InventoryController.denied);
+      return Error(InventoryController.denied);
     }
     final errors = InventoryValidation.warehouse(input.code, input.name);
     if (errors.isNotEmpty) return Error(InventoryController.invalid(errors));
     if (events.pending(InventoryEvents.createKey)) {
-      return const Error(InventoryController.busy);
+      return Error(InventoryController.busy);
     }
     pendingCreate ??= input;
     final result = await mutate(
@@ -206,7 +207,7 @@ class WarehouseListController extends InventoryController {
   ) {
     final errors = InventoryValidation.update(input);
     if (input.expectedVersion != baseline.version) {
-      errors['expectedVersion'] = 'Dữ liệu đang sửa đã thay đổi.';
+      errors['expectedVersion'] = currentL10n.invErrEditDataChanged;
     }
     if (errors.isNotEmpty) {
       return Future.value(Error(InventoryController.invalid(errors)));
@@ -232,14 +233,14 @@ class WarehouseListController extends InventoryController {
     final permission = action == WarehouseAction.delete
         ? 'WAREHOUSE_DELETE'
         : 'WAREHOUSE_UPDATE';
-    if (!can(permission)) return const Error(InventoryController.denied);
+    if (!can(permission)) return Error(InventoryController.denied);
     if ((action == WarehouseAction.disable ||
                 action == WarehouseAction.delete) &&
             baseline.isDefault ||
         action == WarehouseAction.makeDefault && !baseline.active) {
       return Error(
         InventoryController.invalid({
-          'form': 'Thao tác không khả dụng với trạng thái kho hiện tại.',
+          'form': currentL10n.invErrWarehouseActionInvalid,
         }),
       );
     }
@@ -281,7 +282,7 @@ class WarehouseListController extends InventoryController {
     var pages = 1;
     for (var page = 0; page < pages; page++) {
       if (!can('INVENTORY_VIEW')) {
-        return const Error(InventoryController.denied);
+        return Error(InventoryController.denied);
       }
       final result = await read(
         'inspect:$page',
@@ -300,7 +301,7 @@ class WarehouseListController extends InventoryController {
           return Error(error);
         case Success(value: final data):
           if (data.totalPages > 10000) {
-            return const Error(InventoryController.invalidResponse);
+            return Error(InventoryController.invalidResponse);
           }
           if (page == 0) pages = data.totalPages;
           found.addAll(

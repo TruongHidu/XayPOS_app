@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../tables/domain/entities/table_entities.dart';
 import '../../../tables/domain/entities/table_query.dart';
@@ -266,9 +267,9 @@ class OrderServiceContextController extends OrderController {
   }
 
   Future<Result<RestaurantTable>> prepare(String id) async {
-    if (!tableAccess) return const Error(OrderController.denied);
+    if (!tableAccess) return Error(OrderController.denied);
     final result = await detailTable(id);
-    if (!tableAccess) return const Error(OrderController.denied);
+    if (!tableAccess) return Error(OrderController.denied);
     if (result case Error(failure: final error)) {
       failure = error;
       await report(error);
@@ -276,11 +277,11 @@ class OrderServiceContextController extends OrderController {
     }
     if (result case Success(value: final table)) {
       if (table.id != id) {
-        return const Error(
+        return Error(
           Failure(
             type: FailureType.internal,
             code: 'INVALID_TABLE_RESPONSE',
-            message: 'Dữ liệu bàn không đúng yêu cầu.',
+            message: currentL10n.orderErrInvalidTableResponse,
           ),
         );
       }
@@ -289,32 +290,32 @@ class OrderServiceContextController extends OrderController {
   }
 
   Future<Result<OrderTableSelection>> selectTable(String id) async {
-    if (!tableAccess || selecting) return const Error(OrderController.denied);
+    if (!tableAccess || selecting) return Error(OrderController.denied);
     selecting = true;
     failure = null;
     changed();
     try {
       final result = await prepare(id);
-      if (!tableAccess) return const Error(OrderController.denied);
+      if (!tableAccess) return Error(OrderController.denied);
       if (result case Error(failure: final error)) return Error(error);
       final table = (result as Success<RestaurantTable>).value;
       if (!OrderTablePolicy.consistent(table)) {
         return _selectionFailure(
           'INCONSISTENT_TABLE_SESSION_STATE',
-          'Bàn và phiên chưa đồng bộ. Hãy tải lại.',
+          currentL10n.orderErrInconsistentTableSession,
         );
       }
       if (table.currentSession != null) {
         if (!canView) {
           return _selectionFailure(
             'ORDER_VIEW_REQUIRED',
-            'Bạn chưa có quyền xem đơn hàng nên không kiểm tra được đơn của bàn đang sử dụng.',
+            currentL10n.orderErrViewRequiredForOccupiedTable,
             type: FailureType.forbidden,
           );
         }
         final active = await getActive(table.currentSession!.id);
         if (!tableAccess || !canView) {
-          return const Error(OrderController.denied);
+          return Error(OrderController.denied);
         }
         switch (active) {
           case Error(failure: final error):
@@ -329,7 +330,7 @@ class OrderServiceContextController extends OrderController {
       if (!canCreateAt(table)) {
         return _selectionFailure(
           'TABLE_ORDER_NOT_ALLOWED',
-          'Chưa đủ quyền gửi đơn/mở phiên, quyền chọn món hoặc bàn không còn khả dụng.',
+          currentL10n.orderErrTableOrderNotAllowed,
           type: FailureType.forbidden,
         );
       }
@@ -363,10 +364,10 @@ class OrderServiceContextController extends OrderController {
   Future<Result<OrderCreationContext>> resolveSession(String id) async {
     if (!tableAccess ||
         !AccessPolicy.canCreateOrder(session(), takeaway: false)) {
-      return const Error(OrderController.denied);
+      return Error(OrderController.denied);
     }
     final result = await getSession(id);
-    if (!tableAccess) return const Error(OrderController.denied);
+    if (!tableAccess) return Error(OrderController.denied);
     if (result case Error(failure: final error)) {
       await report(error);
       return Error(error);
@@ -375,7 +376,7 @@ class OrderServiceContextController extends OrderController {
     final resultTable = await prepare(seating.tableId);
     if (!tableAccess ||
         !AccessPolicy.canCreateOrder(session(), takeaway: false)) {
-      return const Error(OrderController.denied);
+      return Error(OrderController.denied);
     }
     if (resultTable case Error(failure: final error)) return Error(error);
     final table = (resultTable as Success<RestaurantTable>).value;
@@ -383,11 +384,11 @@ class OrderServiceContextController extends OrderController {
         !OrderTablePolicy.eligible(table) ||
         !table.occupied ||
         table.currentSession?.id != seating.id) {
-      return const Error(
+      return Error(
         Failure(
           type: FailureType.conflict,
           code: 'TABLE_SESSION_NOT_OPEN',
-          message: 'Phiên bàn không còn khả dụng. Hãy chọn lại bàn.',
+          message: currentL10n.orderErrTableSessionNotOpen,
         ),
       );
     }

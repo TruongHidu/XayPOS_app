@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart'
     show authControllerProvider, currentSessionProvider;
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../order/domain/entities/order_entities.dart' show ServiceType;
 import '../../../reports/domain/entities/report_meta.dart';
 import '../../domain/entities/reference_margin_report.dart';
@@ -12,8 +13,12 @@ import 'reference_margin_format.dart';
 import 'reference_margin_summary.dart';
 import '../../../../app/theme/app_tokens.dart';
 
-String marginServiceLabel(ServiceType type) =>
-    type == ServiceType.dineIn ? 'Tại bàn' : 'Mang đi';
+String marginServiceLabel(ServiceType type, [AppLocalizations? l10n]) {
+  final t = l10n ?? currentL10n;
+  return type == ServiceType.dineIn
+      ? t.orderLabelServiceDineIn
+      : t.orderLabelServiceTakeaway;
+}
 
 /// Shows only the already-loaded row. The dialog closes itself as soon as the
 /// authority scope changes or the report capability is revoked.
@@ -33,6 +38,7 @@ Future<void> showMarginOrderDetail(
     context: context,
     builder: (context) => Consumer(
       builder: (context, ref, _) {
+        final l10n = context.l10n;
         final currentSession = ref.watch(currentSessionProvider);
         final validScope =
             scope == AccessPolicy.referenceMarginScope(currentSession) &&
@@ -54,7 +60,7 @@ Future<void> showMarginOrderDetail(
           return const SizedBox.shrink();
         }
         final body = _MarginOrderDetailBody(row: row, meta: meta);
-        final title = Text('Đối chiếu ${row.orderCode}');
+        final title = Text(l10n.marginDetailTitle(row.orderCode));
         void close() => Navigator.of(context).pop();
         if (compact) {
           return Dialog.fullscreen(
@@ -68,7 +74,7 @@ Future<void> showMarginOrderDetail(
                       minimumSize: const Size(48, 48),
                     ),
                     onPressed: close,
-                    child: const Text('Đóng'),
+                    child: Text(l10n.commonClose),
                   ),
                 ],
               ),
@@ -118,7 +124,7 @@ Future<void> showMarginOrderDetail(
                         minimumSize: const Size(48, 48),
                       ),
                       onPressed: close,
-                      child: const Text('Đóng'),
+                      child: Text(l10n.commonClose),
                     ),
                   ),
                 ),
@@ -138,6 +144,7 @@ class _MarginOrderDetailBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final currency = meta.currencyCode;
     final eligible = row.eligibleItemCount;
@@ -178,29 +185,29 @@ class _MarginOrderDetailBody extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               avatar: const Icon(Icons.restaurant_outlined, size: 16),
               label: Text(
-                '${marginServiceLabel(row.serviceType)} · ${row.sourceChannel.label}',
+                '${marginServiceLabel(row.serviceType, l10n)} · ${marginSourceChannelLabel(row.sourceChannel, l10n)}',
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
         Text(
-          'Hoàn tất: ${marginTimestamp(row.completedAt, meta.timezone)}',
+          l10n.marginDetailCompletedAt(
+            marginTimestamp(row.completedAt, meta.timezone),
+          ),
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 12),
-        Text(
-          'Dòng đủ giá vốn: ${row.fullyCostedItemCount}/$eligible dòng được xét.',
-        ),
+        Text(l10n.marginDetailCostedLines(row.fullyCostedItemCount, eligible)),
         const SizedBox(height: 6),
         ClipRRect(
           borderRadius: AppRadius.pillAll,
           child: LinearProgressIndicator(value: costed, minHeight: 6),
         ),
         section(
-          'Cơ cấu doanh số',
+          l10n.marginDetailSalesStructure,
           MarginSalesBreakdown(
             subtotal: row.subtotalAmount,
             discount: row.discountAmount,
@@ -212,30 +219,30 @@ class _MarginOrderDetailBody extends StatelessWidget {
           ),
         ),
         section(
-          'Giá vốn & lãi tham chiếu',
+          l10n.marginDetailCostAndMargin,
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               MarginAmountRow(
-                label: 'Doanh số thuần',
-                value: marginMoney(row.netSalesAmount, currency),
+                label: l10n.marginSortNetSales,
+                value: marginMoney(row.netSalesAmount, currency, l10n),
               ),
               MarginAmountRow(
-                label: '− Giá vốn tham chiếu',
-                value: marginMoney(row.referenceCostAmount, currency),
+                label: l10n.marginDetailMinusRefCost,
+                value: marginMoney(row.referenceCostAmount, currency, l10n),
                 unknown: row.referenceCostAmount == null,
               ),
               const Divider(height: 8),
               MarginAmountRow(
-                label: '= Lãi tham chiếu',
-                value: marginMoney(margin, currency),
+                label: l10n.marginDetailEqRefMargin,
+                value: marginMoney(margin, currency, l10n),
                 emphasis: true,
                 negative: margin?.isNegative ?? false,
                 unknown: margin == null,
               ),
               MarginAmountRow(
-                label: 'Tỷ lệ lãi',
-                value: marginPercent(row.referenceMarginPercent),
+                label: l10n.marginColMarginRate,
+                value: marginPercent(row.referenceMarginPercent, l10n),
                 unknown: row.referenceMarginPercent == null,
               ),
             ],
@@ -243,7 +250,7 @@ class _MarginOrderDetailBody extends StatelessWidget {
         ),
         if (row.costIssues.isNotEmpty)
           section(
-            'Nguyên nhân thiếu giá vốn',
+            l10n.marginDetailMissingCauses,
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -255,17 +262,16 @@ class _MarginOrderDetailBody extends StatelessWidget {
                       Icons.report_gmailerrorred_outlined,
                       color: theme.colorScheme.tertiary,
                     ),
-                    title: Text(issue.label),
-                    subtitle: Text('${issue.code} · ${issue.itemCount} dòng'),
+                    title: Text(marginIssueLabel(issue, l10n)),
+                    subtitle: Text(
+                      l10n.marginDetailIssueLines(issue.code, issue.itemCount),
+                    ),
                   ),
               ],
             ),
           ),
         const SizedBox(height: 12),
-        const MarginNotice(
-          message:
-              'Giá tham chiếu được chốt khi nhận món. Thay đổi giá hiện tại không bổ sung lại dữ liệu giá vốn cho đơn cũ.',
-        ),
+        MarginNotice(message: l10n.marginDetailSnapshotNote),
       ],
     );
   }

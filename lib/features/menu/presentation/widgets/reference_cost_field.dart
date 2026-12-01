@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/validation/menu_validation.dart';
 import 'menu_dialogs.dart';
 import '../../../../core/ui/widgets/confirm_dialog.dart';
@@ -33,15 +34,16 @@ class ReferenceCostField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final state = configurationChange == false
-        ? 'Sẽ xóa cấu hình khi lưu.'
+        ? l10n.menuRefCostWillClear
         : configurationChange == true
-        ? 'Sẽ xác nhận giá 0 khi lưu.'
+        ? l10n.menuRefCostWillConfirmZero
         : edited && controller.text.trim().isNotEmpty
-        ? 'Giá nhập sẽ được xác nhận khi lưu.'
+        ? l10n.menuRefCostWillConfirmInput
         : configured
-        ? 'Đã cấu hình giá vốn'
-        : 'Chưa cấu hình giá vốn';
+        ? l10n.menuRefCostConfigured
+        : l10n.menuCostNotConfigured;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -51,10 +53,11 @@ class ReferenceCostField extends StatelessWidget {
           forceErrorText: errorText,
           decoration: menuField(
             manualBackup
-                ? 'Giá vốn tham chiếu thủ công / dự phòng'
-                : 'Giá vốn tham chiếu / đơn vị',
-            helper:
-                '${baseUnit.isEmpty ? 'Giá cho 1 đơn vị cơ sở.' : 'Giá cho 1 $baseUnit.'} Có thể bỏ trống khi tạo; nhập rõ 0 để xác nhận giá 0.',
+                ? l10n.menuManualRefCostLabel
+                : l10n.menuRefCostPerUnitLabel,
+            helper: baseUnit.isEmpty
+                ? l10n.menuRefCostHelperDefault
+                : l10n.menuRefCostHelperWithUnit(baseUnit),
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: onChanged,
@@ -64,19 +67,13 @@ class ReferenceCostField extends StatelessWidget {
                       edited &&
                       (value ?? '').trim().isEmpty &&
                       configurationChange != false
-                  ? 'Nhập giá hoặc chọn “Xóa cấu hình giá vốn”.'
+                  ? l10n.menuRefCostEnterOrClearError
                   : null),
         ),
         const SizedBox(height: 6),
         Text(state),
-        if (manualBackup)
-          const Text(
-            'Giá thủ công này được lưu riêng với giá vốn ước tính từ công thức.',
-          ),
-        if (receiptCosted)
-          const Text(
-            'Xác nhận phiếu nhập kho sẽ tính lại giá vốn này theo bình quân.',
-          ),
+        if (manualBackup) Text(l10n.menuRefCostManualNote),
+        if (receiptCosted) Text(l10n.menuRefCostReceiptNote),
         if (!creating)
           Wrap(
             spacing: 8,
@@ -88,14 +85,14 @@ class ReferenceCostField extends StatelessWidget {
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: onConfirmZero,
                   icon: const Icon(Icons.check_circle_outline),
-                  label: const Text('Xác nhận giá 0'),
+                  label: Text(l10n.menuRefCostConfirmZeroAction),
                 ),
               TextButton.icon(
                 key: ValueKey('$fieldKey-clear'),
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: onClear,
                 icon: const Icon(Icons.clear),
-                label: const Text('Xóa cấu hình giá vốn'),
+                label: Text(l10n.menuRefCostClearAction),
               ),
             ],
           ),
@@ -104,14 +101,14 @@ class ReferenceCostField extends StatelessWidget {
   }
 }
 
-Future<bool> confirmReferenceCostClear(
-  BuildContext context,
-) async => showAppConfirmDialog(
-  context,
-  title: 'Xóa cấu hình giá vốn?',
-  message:
-      'Khi lưu, giá vốn tham chiếu sẽ về 0 và được đánh dấu chưa cấu hình. Công thức và lịch sử đơn vẫn được giữ.',
-  cancelLabel: 'Giữ giá vốn',
-  confirmLabel: 'Xóa cấu hình',
-  destructive: true,
-);
+Future<bool> confirmReferenceCostClear(BuildContext context) async {
+  final l10n = context.l10n;
+  return showAppConfirmDialog(
+    context,
+    title: l10n.menuRefCostClearTitle,
+    message: l10n.menuRefCostClearMessage,
+    cancelLabel: l10n.menuRefCostKeepAction,
+    confirmLabel: l10n.menuRefCostClearConfirm,
+    destructive: true,
+  );
+}

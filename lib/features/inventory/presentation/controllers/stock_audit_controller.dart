@@ -19,8 +19,8 @@ class StockAuditController extends InventoryController {
     String key,
     Future<Result<T>> Function() call,
   ) async {
-    if (!canView) return const Error(InventoryController.denied);
+    if (!canView) return Error(InventoryController.denied);
     final response = await read(key, call);
-    return canView ? response : const Error(InventoryController.denied);
+    return canView ? response : Error(InventoryController.denied);
   }
 }

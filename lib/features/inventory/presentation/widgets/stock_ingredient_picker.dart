@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/values/item_type.dart';
 import '../../domain/entities/inventory_entities.dart';
 import '../../domain/entities/stock_document.dart';
@@ -39,12 +40,13 @@ class StockIngredientPicker extends ConsumerWidget {
     final c = ref.watch(
       stockIngredientPickerProvider((warehouseId: warehouseId, type: type)),
     );
+    final l10n = context.l10n;
     return InventoryDialogFrame(
-      title: 'Chọn hàng hóa',
+      title: l10n.invPickItemTitle,
       children: [
         TextField(
           decoration: inventoryField(
-            'Tìm tên hoặc SKU',
+            l10n.invSearchNameOrSku,
           ).copyWith(prefixIcon: const Icon(Icons.search)),
           maxLength: 100,
           onChanged: c.search,
@@ -52,16 +54,15 @@ class StockIngredientPicker extends ConsumerWidget {
         if (c.loading) const LinearProgressIndicator(),
         InventoryFailurePanel(failure: c.failure, retry: c.load),
         Text(
-          'Khả dụng = Tồn kho − Đang giữ cho đơn. Số liệu để tham khảo, '
-          'hệ thống kiểm tra lại khi xác nhận phiếu.',
+          l10n.invAvailableFormulaHint,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
         if (c.hasLoaded && c.rows.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('Không có hàng hóa phù hợp.'),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(l10n.invNoMatchingItems),
           ),
         for (final row in c.rows)
           Padding(
@@ -100,12 +101,13 @@ class _StockItemOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context), scheme = theme.colorScheme;
     final enabled = !added && !inactiveForReceipt;
     final menuItem = row.itemType == ItemType.menuItem;
     final subtitle = [
-      row.itemType.label,
-      if (row.ingredientSku != null) 'SKU ${row.ingredientSku}',
+      inventoryItemTypeLabel(row.itemType, l10n),
+      if (row.ingredientSku != null) l10n.invSkuSpacePrefix(row.ingredientSku!),
     ].join(' · ');
     return Semantics(
       button: true,
@@ -198,15 +200,15 @@ class _StockItemOption extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _Figure(
-                          'Tồn kho',
+                          l10n.invStockLabel,
                           inventoryAmount(row.quantity, row.baseUnit),
                         ),
                         _Figure(
-                          'Đang giữ',
+                          l10n.invReservedCol,
                           inventoryAmount(row.reservedQuantity, row.baseUnit),
                         ),
                         _Figure(
-                          'Khả dụng',
+                          l10n.invAvailableShort,
                           inventoryAmount(row.availableQuantity, row.baseUnit),
                           emphasis: true,
                         ),
@@ -224,17 +226,20 @@ class _StockItemOption extends StatelessWidget {
                         runSpacing: 6,
                         children: [
                           if (added)
-                            const InventoryBadge(
-                              'Đã có trong phiếu',
+                            InventoryBadge(
+                              l10n.invAlreadyInDocBadge,
                               positive: true,
                             ),
                           if (row.lowStock)
-                            const InventoryBadge('Sắp hết', warning: true),
+                            InventoryBadge(
+                              l10n.invRunningLowBadge,
+                              warning: true,
+                            ),
                           if (!row.configured)
-                            const InventoryBadge('Chưa cấu hình'),
+                            InventoryBadge(l10n.invBadgeNotConfigured),
                           if (!row.ingredientActive)
-                            const InventoryBadge(
-                              'Ngừng hoạt động',
+                            InventoryBadge(
+                              l10n.invInactiveBadge,
                               warning: true,
                             ),
                         ],

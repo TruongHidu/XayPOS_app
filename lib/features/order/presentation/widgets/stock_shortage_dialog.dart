@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/values/ingredient_quantity.dart';
 import '../../domain/policies/stock_shortage_summary.dart';
 import 'order_ingredient_dialog.dart' show ingredientNumber;
@@ -32,6 +33,7 @@ class StockShortageDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     void close() => Navigator.of(context).pop();
@@ -39,7 +41,7 @@ class StockShortageDialog extends StatelessWidget {
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       scrollable: true,
       icon: Icon(Icons.inventory_2_outlined, color: scheme.error),
-      title: const Text('Không đủ nguyên liệu'),
+      title: Text(l10n.orderShortageTitle),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: Column(
@@ -48,14 +50,13 @@ class StockShortageDialog extends StatelessWidget {
           children: [
             Text(
               dishes.length == 1
-                  ? 'Kho không đủ nguyên liệu cho món dưới đây.'
-                  : 'Kho không đủ nguyên liệu cho ${dishes.length} món '
-                        'dưới đây.',
+                  ? l10n.orderShortageSingle
+                  : l10n.orderShortageMultiple(dishes.length),
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 4),
             Text(
-              'Chưa có gì được gửi đi, các món đã chọn vẫn còn nguyên.',
+              l10n.orderShortageNothingSent,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -70,16 +71,16 @@ class StockShortageDialog extends StatelessWidget {
       ),
       actions: [
         if (onEditCart == null)
-          FilledButton(onPressed: close, child: const Text('Đã hiểu'))
+          FilledButton(onPressed: close, child: Text(l10n.orderShortageGotIt))
         else ...[
-          TextButton(onPressed: close, child: const Text('Đóng')),
+          TextButton(onPressed: close, child: Text(l10n.commonClose)),
           FilledButton(
             key: const ValueKey('stock-shortage-edit-cart'),
             onPressed: () {
               close();
               onEditCart!();
             },
-            child: const Text('Sửa giỏ hàng'),
+            child: Text(l10n.orderShortageEditCart),
           ),
         ],
       ],
@@ -93,6 +94,7 @@ class _DishCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(
@@ -101,42 +103,43 @@ class _DishCard extends StatelessWidget {
     final unit = dish.unit;
     final (chip, chipBack, chipFore) = switch (dish.verdict) {
       ShortageVerdict.reduce => (
-        'Bớt ${_amount(dish.reduceBy!, unit)}',
+        l10n.orderShortageReduceChip(_amount(dish.reduceBy!, unit)),
         scheme.tertiaryContainer,
         scheme.onTertiaryContainer,
       ),
       ShortageVerdict.soldOut => (
-        'Hết',
+        l10n.orderShortageSoldOutChip,
         scheme.errorContainer,
         scheme.onErrorContainer,
       ),
       ShortageVerdict.unknown => (
-        'Không đủ',
+        l10n.orderShortageInsufficientChip,
         scheme.errorContainer,
         scheme.onErrorContainer,
       ),
     };
-    final ordered = 'Đã gọi ${_amount(dish.requested, unit)}';
+    final ordered = l10n.orderShortageOrdered(_amount(dish.requested, unit));
     final summary = switch (dish.verdict) {
-      ShortageVerdict.reduce =>
-        '$ordered · làm được tối đa ${_amount(dish.canMake!, unit)}',
-      ShortageVerdict.soldOut => '$ordered · kho đã hết nguyên liệu',
-      ShortageVerdict.unknown => '$ordered · kho không đủ',
+      ShortageVerdict.reduce => l10n.orderShortageCanMake(
+        ordered,
+        _amount(dish.canMake!, unit),
+      ),
+      ShortageVerdict.soldOut => l10n.orderShortageOutOfStockSummary(ordered),
+      ShortageVerdict.unknown => l10n.orderShortageInsufficientSummary(ordered),
     };
     final several = dish.portions.length > 1;
     final hints = [
-      if (dish.verdict == ShortageVerdict.soldOut) 'Bỏ món này khỏi đơn.',
+      if (dish.verdict == ShortageVerdict.soldOut)
+        l10n.orderShortageRemoveDishHint,
       if (dish.verdict == ShortageVerdict.reduce &&
           several &&
           dish.sharedWith.isEmpty &&
           !dish.mayShareWithOthers)
-        'Bớt ở phần nào cũng được.',
+        l10n.orderShortageReduceAnyHint,
       if (dish.sharedWith.isNotEmpty)
-        'Dùng chung nguyên liệu với ${dish.sharedWith.join(', ')}; '
-            'bớt món đó cũng được.'
+        l10n.orderShortageSharedWithHint(dish.sharedWith.join(', '))
       else if (dish.mayShareWithOthers)
-        'Có thể dùng chung nguyên liệu với món khác trong đơn; '
-            'bớt món đó cũng được.',
+        l10n.orderShortageMayShareHint,
     ];
 
     return Container(
@@ -196,8 +199,8 @@ class _DishCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         !portion.matched
-                            ? 'Phần ${i + 1}'
-                            : portion.note ?? 'Không ghi chú',
+                            ? l10n.orderShortagePortionIndex(i + 1)
+                            : portion.note ?? l10n.orderNoNote,
                         style: theme.textTheme.bodySmall,
                       ),
                     ),
@@ -226,13 +229,14 @@ class _DishCard extends StatelessWidget {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: 'Thiếu ${row.name}',
+                        text: l10n.orderShortageMissingIngredient(row.name),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       TextSpan(
-                        text:
-                            ': còn ${_amount(row.availableQuantity, row.unit)}'
-                            ' · cả đơn cần ${_amount(row.requiredQuantity, row.unit)}',
+                        text: l10n.orderShortageIngredientDetail(
+                          _amount(row.availableQuantity, row.unit),
+                          _amount(row.requiredQuantity, row.unit),
+                        ),
                       ),
                     ],
                   ),

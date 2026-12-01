@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/inventory_quantity.dart';
 import '../../domain/entities/stock_document.dart';
@@ -133,9 +134,9 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
             ),
           );
         } else {
-          failure = const Failure(
+          failure = Failure(
             type: FailureType.notFound,
-            message: 'Dòng đã bị xóa. Bản đang nhập được giữ để đối chiếu.',
+            message: currentL10n.invLineDeletedKeepDraft,
           );
         }
       }
@@ -144,6 +145,7 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final c = widget.baseline == null
         ? null
         : ref.watch(stockDocumentDetailProvider(widget.baseline!.id));
@@ -162,8 +164,8 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
     }
     return InventoryDialogFrame(
       title: widget.itemId == null && widget.initial == null
-          ? 'Thêm dòng hàng hóa'
-          : 'Sửa dòng hàng hóa',
+          ? l10n.invAddLineTitle
+          : l10n.invEditLineTitle,
       busy: busy,
       canClose:
           c == null ||
@@ -172,23 +174,23 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
         if (c != null && (c.requiresReview || c.failure != null))
           OutlinedButton(
             onPressed: busy ? null : _reload,
-            child: const Text('Tải lại để đối chiếu'),
+            child: Text(l10n.invReloadToReconcile),
           ),
         FilledButton(
           onPressed: enabled ? _save : null,
-          child: const Text('Lưu dòng'),
+          child: Text(l10n.invSaveLine),
         ),
       ],
       children: [
         Text(widget.name, style: Theme.of(context).textTheme.titleMedium),
-        Text('Đơn vị: ${widget.unit}'),
+        Text(l10n.invUnitPrefix(widget.unit)),
         const SizedBox(height: 16),
         TextField(
           key: const ValueKey('stock-line-quantity'),
           controller: quantity,
           enabled: enabled,
           decoration: inventoryField(
-            'Số lượng',
+            l10n.invQuantity,
             error: errors['quantity'],
           ).copyWith(suffixText: widget.unit),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -199,25 +201,25 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
           key: const ValueKey('stock-line-cost'),
           controller: cost,
           enabled: enabled,
-          decoration: inventoryField('Đơn giá vốn', error: errors['unitCost']),
+          decoration: inventoryField(
+            l10n.invUnitCostField,
+            error: errors['unitCost'],
+          ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 8),
-        Text('Thành tiền tạm tính: ${preview ?? '—'}'),
-        Text(
-          'Nhập theo đơn vị ${widget.unit}. Hệ thống không tự quy đổi đơn vị, ví dụ thùng sang lon.',
-        ),
-        const Text(
-          'Dùng dấu chấm thập phân. Số lượng tối đa 3 chữ số lẻ, đơn giá tối đa 2 chữ số lẻ.',
-        ),
+        Text(l10n.invProvisionalTotal(preview ?? '—')),
+        Text(l10n.invUnitConversionHint(widget.unit)),
+        Text(l10n.invDecimalInputHint),
         if (widget.type == StockDocumentType.adjustment) ...[
           const SizedBox(height: 12),
           StockSelect(
-            label: 'Hướng điều chỉnh',
+            label: l10n.invAdjDirectionLabel,
             value: direction!.code,
             items: {
-              for (final d in AdjustmentDirection.values) d.code: d.label,
+              for (final d in AdjustmentDirection.values)
+                d.code: adjustmentDirectionLabel(d, l10n),
             },
             enabled: enabled,
             changed: (v) => setState(
@@ -235,13 +237,13 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
           maxLength: 1000,
           minLines: 2,
           maxLines: 5,
-          decoration: inventoryField('Ghi chú dòng', error: errors['note']),
+          decoration: inventoryField(
+            l10n.invLineNoteField,
+            error: errors['note'],
+          ),
         ),
         InventoryFailurePanel(failure: failure ?? c?.failure),
-        if (c?.requiresReview == true)
-          const Text(
-            'Bản đang nhập được giữ. Tải lại và đối chiếu trước khi lưu tiếp.',
-          ),
+        if (c?.requiresReview == true) Text(l10n.invDraftKeptReconcileHint),
       ],
     );
   }
@@ -270,9 +272,10 @@ class _StockNoteEditorState extends ConsumerState<StockNoteEditor> {
   Failure? failure;
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final c = ref.watch(stockDocumentDetailProvider(widget.baseline.id));
     return InventoryDialogFrame(
-      title: 'Sửa ghi chú chứng từ',
+      title: l10n.invEditDocNoteTitle,
       busy: c.loading || c.busy,
       canClose: !InventoryController.unknown(c.events.verification(c.key)),
       actions: [
@@ -298,7 +301,7 @@ class _StockNoteEditorState extends ConsumerState<StockNoteEditor> {
                       failure = null;
                     });
                   },
-            child: const Text('Tải lại để đối chiếu'),
+            child: Text(l10n.invReloadToReconcile),
           ),
         FilledButton(
           onPressed: !c.editable
@@ -312,7 +315,7 @@ class _StockNoteEditorState extends ConsumerState<StockNoteEditor> {
                     setState(() => failure = f);
                   }
                 },
-          child: const Text('Lưu ghi chú'),
+          child: Text(l10n.invSaveNote),
         ),
       ],
       children: [
@@ -326,7 +329,7 @@ class _StockNoteEditorState extends ConsumerState<StockNoteEditor> {
           minLines: 3,
           maxLines: 8,
           decoration: inventoryField(
-            'Ghi chú chứng từ',
+            l10n.invDocNoteField,
             error: failure?.fieldErrors['note'],
           ),
         ),

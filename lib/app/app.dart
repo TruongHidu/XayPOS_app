@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'router/app_router.dart';
 import 'providers.dart';
 import 'theme/app_theme.dart';
+import '../core/l10n/app_l10n.dart';
 import '../features/inventory/presentation/widgets/inventory_alert_notice_overlay.dart';
 import '../core/ui/widgets/staff_realtime_notice_overlay.dart';
 
@@ -92,9 +93,15 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
         }
       });
     });
+    final locale = ref.watch(
+      localeControllerProvider.select((c) => c.locale),
+    );
     return MaterialApp.router(
       scaffoldMessengerKey: _messengerKey,
-      title: 'Xây POS',
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: router,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import 'inventory_widgets.dart';
 import 'stock_audit_widgets.dart';
@@ -28,41 +29,42 @@ Future<bool> confirmStockAuditExit(
   final choice = await showDialog<String>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => StockAuditScopeGuard(
-      scope: scope,
-      child: InventoryDialogFrame(
-        title: uncertain
-            ? 'Yêu cầu đang chờ đối chiếu'
-            : 'Còn bản nhập chưa lưu',
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop('stay'),
-            child: const Text('Ở lại'),
-          ),
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).pop('keep'),
-            child: const Text('Rời và giữ bản nhập'),
-          ),
-          if (detail != null && detail.canSaveDrafts && !uncertain)
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop('save'),
-              child: const Text('Lưu và rời'),
-            ),
-          if (!uncertain)
+    builder: (context) {
+      final l10n = context.l10n;
+      return StockAuditScopeGuard(
+        scope: scope,
+        child: InventoryDialogFrame(
+          title: uncertain
+              ? l10n.invExitUncertainTitle
+              : l10n.invExitUnsavedTitle,
+          actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop('discard'),
-              child: const Text('Bỏ bản nhập và rời'),
+              onPressed: () => Navigator.of(context).pop('stay'),
+              child: Text(l10n.commonStay),
             ),
-        ],
-        children: [
-          Text(
-            uncertain
-                ? 'Kết quả thao tác chưa được xác minh. Nếu rời màn hình, yêu cầu ban đầu và bản nhập vẫn được giữ trong phiên làm việc này để tiếp tục đối chiếu.'
-                : 'Bản nhập được giữ khi chuyển trang hoặc quay lại trong cùng phiên làm việc. Đăng xuất hoặc đổi tài khoản/quyền sẽ xóa bản nhập chưa lưu.',
-          ),
-        ],
-      ),
-    ),
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pop('keep'),
+              child: Text(l10n.invLeaveAndKeepDraft),
+            ),
+            if (detail != null && detail.canSaveDrafts && !uncertain)
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop('save'),
+                child: Text(l10n.invSaveAndLeave),
+              ),
+            if (!uncertain)
+              TextButton(
+                onPressed: () => Navigator.of(context).pop('discard'),
+                child: Text(l10n.invDiscardAndLeave),
+              ),
+          ],
+          children: [
+            Text(
+              uncertain ? l10n.invExitUncertainBody : l10n.invExitUnsavedBody,
+            ),
+          ],
+        ),
+      );
+    },
   );
   if (scope !=
       AccessPolicy.inventoryScope(

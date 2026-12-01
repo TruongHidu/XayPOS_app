@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../widgets/inventory_widgets.dart';
 import '../widgets/stock_audit_widgets.dart';
@@ -11,16 +12,15 @@ class StockAuditCreateScreen extends ConsumerWidget {
   const StockAuditCreateScreen({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canManageStockAudits(session)) {
-      return const Center(
-        child: Text('Bạn chưa có quyền quản lý kiểm kê kho.'),
-      );
+      return Center(child: Text(l10n.invNoAuditManagePerm));
     }
     final c = ref.watch(stockAuditCreateProvider);
     if (c.result != null) {
       return StockAuditPageFrame(
-        title: 'Phiên kiểm kê đã tạo',
+        title: l10n.invAuditCreatedTitle,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -29,14 +29,14 @@ class StockAuditCreateScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             FilledButton(
               onPressed: () => context.go(stockAuditLocation(c.result!.id)),
-              child: const Text('Mở phiên kiểm kê'),
+              child: Text(l10n.invOpenAuditSession),
             ),
           ],
         ),
       );
     }
     return StockAuditPageFrame(
-      title: 'Tạo kiểm kê',
+      title: l10n.invCreateAuditTitle,
       showTitle: false,
       actions: [
         FilledButton.icon(
@@ -51,26 +51,24 @@ class StockAuditCreateScreen extends ConsumerWidget {
                 },
           icon: const Icon(Icons.save_outlined),
           label: Text(
-            c.uncertain ? 'Thử lại yêu cầu ban đầu' : 'Tạo phiên nháp',
+            c.uncertain
+                ? l10n.invRetryOriginalRequest
+                : l10n.invCreateDraftSession,
           ),
         ),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Tạo phiên nháp chưa chốt dữ liệu và chưa thay đổi tồn kho. Kho được chọn sẽ không đổi sau khi tạo. Nên bắt đầu kiểm kê lúc ít giao dịch.',
-          ),
+          Text(l10n.invAuditCreateHint),
           const SizedBox(height: 16),
           if (c.busy) const LinearProgressIndicator(),
           InventoryFailurePanel(failure: c.failure),
           if (c.uncertain) ...[
-            const Text(
-              'Chưa rõ phiên kiểm kê đã được tạo hay chưa. Nội dung được giữ nguyên; bấm thử lại sẽ không tạo trùng phiên.',
-            ),
+            Text(l10n.invAuditCreateUncertain),
             TextButton(
               onPressed: () => context.go('/app/inventory/audits'),
-              child: const Text('Đối chiếu danh sách kiểm kê'),
+              child: Text(l10n.invReconcileAuditList),
             ),
             if (c.failure?.code == 'IDEMPOTENCY_KEY_REUSED')
               OutlinedButton(
@@ -81,15 +79,14 @@ class StockAuditCreateScreen extends ConsumerWidget {
                           context,
                           ref,
                           permission: 'STOCK_AUDIT_MANAGE',
-                          title: 'Đã đối chiếu yêu cầu tạo?',
-                          message:
-                              'Chỉ mở yêu cầu mới sau khi đã kiểm tra đúng phiên trong danh sách. Không dùng thao tác này để thay thế yêu cầu timeout chưa xác minh.',
-                          confirm: 'Đã đối chiếu',
+                          title: l10n.invAuditConflictTitle,
+                          message: l10n.invAuditConflictMessage,
+                          confirm: l10n.invReconciledConfirm,
                         )) {
                           c.acknowledgeKeyConflict();
                         }
                       },
-                child: const Text('Đã đối chiếu xung đột mã'),
+                child: Text(l10n.invReconciledKeyConflict),
               ),
           ],
           OutlinedButton.icon(
@@ -106,8 +103,8 @@ class StockAuditCreateScreen extends ConsumerWidget {
                     }
                     if (!value.active) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Hãy chọn kho đang hoạt động.'),
+                        SnackBar(
+                          content: Text(l10n.invSelectActiveWarehouseSnackbar),
                         ),
                       );
                       return;
@@ -117,7 +114,7 @@ class StockAuditCreateScreen extends ConsumerWidget {
             icon: const Icon(Icons.warehouse_outlined),
             label: Text(
               c.warehouse == null
-                  ? 'Chọn kho đang hoạt động'
+                  ? l10n.invSelectActiveWarehouse
                   : '${c.warehouse!.name} · ${c.warehouse!.code}',
             ),
           ),
@@ -135,7 +132,7 @@ class StockAuditCreateScreen extends ConsumerWidget {
             maxLines: 6,
             maxLength: 2000,
             decoration: inventoryField(
-              'Ghi chú kiểm kê',
+              l10n.invAuditNoteField,
               error: c.failure?.fieldErrors['note'],
             ),
             onChanged: c.setNote,

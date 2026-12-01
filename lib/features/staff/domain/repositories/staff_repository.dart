@@ -42,6 +42,11 @@ abstract interface class StaffRepository {
     String? reason,
   });
 
+  Future<Result<void>> deleteStaff({
+    required String staffId,
+    String? reason,
+  });
+
   Future<Result<List<PermissionCatalogItem>>> getPermissionCatalog();
 
   Future<Result<StaffPermissionConfig>> getStaffPermissions(String staffId);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../auth/presentation/widgets/brand_logo.dart';
 
 /// One layout for every screen that stops the user before the app: a simple
@@ -332,7 +333,7 @@ class BlockAccount extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Đang đăng nhập: $email',
+                    context.l10n.accessSignedInAs(email),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),

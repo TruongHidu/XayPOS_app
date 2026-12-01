@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../order/domain/entities/order_entities.dart';
 import '../../../order/presentation/controllers/order_events.dart';
@@ -88,7 +89,7 @@ class KitchenOrderActionController extends KitchenController {
     KitchenQueueItem row,
     KitchenAction action,
   ) async {
-    if (!canAct(row, action)) return const Error(KitchenController.busy);
+    if (!canAct(row, action)) return Error(KitchenController.busy);
     final s = _states.putIfAbsent(row.orderId, KitchenOrderActionState.new);
     s.sessionId = row.sessionId;
     final KitchenCommand intent = KitchenItemTransition(
@@ -101,7 +102,7 @@ class KitchenOrderActionController extends KitchenController {
   }
 
   Future<Result<OrderDetail>> retry(String id) async {
-    if (!canRetry(id)) return const Error(KitchenController.busy);
+    if (!canRetry(id)) return Error(KitchenController.busy);
     final s = _states[id]!;
     // Exact retry is valid even if a fresh queue shows a later/terminal state.
     return _run(s, s.intent!);
@@ -112,7 +113,7 @@ class KitchenOrderActionController extends KitchenController {
     KitchenCommand intent,
   ) async {
     if (!events.lock(intent.orderId)) {
-      return const Error(KitchenController.busy);
+      return Error(KitchenController.busy);
     }
     s.busy = true;
     s.failure = null;
@@ -133,13 +134,13 @@ class KitchenOrderActionController extends KitchenController {
     KitchenCommand intent,
   ) async {
     if (!can(intent.action.permission) || !can('KITCHEN_VIEW')) {
-      return const Error(KitchenController.denied);
+      return Error(KitchenController.denied);
     }
     final result = await switch (intent) {
       KitchenItemTransition() => transition(intent),
       KitchenOrderReady() => readyOrderCommand(intent),
     };
-    if (!current) return const Error(KitchenController.denied);
+    if (!current) return Error(KitchenController.denied);
     switch (result) {
       case Success(value: final order):
         s.lastResponse = order;
@@ -182,7 +183,7 @@ class KitchenOrderActionController extends KitchenController {
   /// One request for the whole order. Dishes appended since the queue was
   /// read change the version, so the server refuses instead of readying them.
   Future<Result<OrderDetail>> readyOrder(String id) async {
-    if (!canReadyOrder(id)) return const Error(KitchenController.busy);
+    if (!canReadyOrder(id)) return Error(KitchenController.busy);
     final rows = display.forOrder(id);
     final s = _states.putIfAbsent(id, KitchenOrderActionState.new);
     s.sessionId = rows.first.sessionId;
@@ -198,10 +199,10 @@ class KitchenOrderActionController extends KitchenController {
     if (result case Success(value: final order)
         when order.summary.status != OrderStatus.ready &&
             order.summary.status != OrderStatus.served) {
-      s.failure = const Failure(
+      s.failure = Failure(
         type: FailureType.conflict,
         code: 'KITCHEN_ORDER_NOT_READY',
-        message: 'Đơn vẫn còn món cần xử lý; hãy xem lại đơn.',
+        message: currentL10n.kitchenErrOrderNotReady,
       );
       changed();
     }
@@ -219,13 +220,13 @@ class KitchenOrderActionController extends KitchenController {
   /// Hands over every dish of the order that is ready now; dishes still
   /// cooking stay in the queue.
   Future<Result<OrderDetail>> serveOrder(String id) async {
-    if (!canServeOrder(id)) return const Error(KitchenController.busy);
+    if (!canServeOrder(id)) return Error(KitchenController.busy);
     final rows = display
         .forOrder(id)
         .where((r) => r.itemStatus == OrderItemStatus.ready)
         .toList();
     final s = _states.putIfAbsent(id, KitchenOrderActionState.new);
-    if (!events.lock(id)) return const Error(KitchenController.busy);
+    if (!events.lock(id)) return Error(KitchenController.busy);
     s.sessionId = rows.first.sessionId;
     s.busy = true;
     s.failure = null;
@@ -239,7 +240,7 @@ class KitchenOrderActionController extends KitchenController {
     try {
       for (final row in rows) {
         if (!current || !can(KitchenAction.markServed.permission)) {
-          return const Error(KitchenController.denied);
+          return Error(KitchenController.denied);
         }
         if (latest != null) {
           final line = latest.items
@@ -260,7 +261,7 @@ class KitchenOrderActionController extends KitchenController {
         version = latest.version;
       }
       return latest == null
-          ? const Error(KitchenController.busy)
+          ? Error(KitchenController.busy)
           : Success(latest);
     } finally {
       _release(s, id);

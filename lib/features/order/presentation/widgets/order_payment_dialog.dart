@@ -6,12 +6,14 @@ import '../../../../app/providers.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/formatters/money_format.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/order_entities.dart';
 import '../../domain/entities/order_payment.dart';
 import '../../domain/entities/order_transfer_qr.dart';
 import '../controllers/order_settlement_controller.dart';
 import '../providers/order_transfer_qr_providers.dart';
+import 'order_labels.dart';
 import 'order_widgets.dart';
 import 'transfer_qr_panel.dart';
 import '../../../../core/ui/widgets/section_header.dart';
@@ -112,6 +114,7 @@ class OrderSettlementActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final settlement = ref.watch(orderSettlementProvider(order.id));
     final session = ref.watch(currentSessionProvider);
     final summary = order.summary;
@@ -132,19 +135,22 @@ class OrderSettlementActions extends ConsumerWidget {
         icon: const Icon(Icons.sync),
         label: Text(
           settlement.busy
-              ? 'Đang xử lý…'
+              ? l10n.orderProcessingUnicode
               : completing
-              ? 'Kiểm tra hoàn tất'
+              ? l10n.orderCheckCompletion
               : settlement.paymentRecordedAwaitingRefresh
-              ? 'Đã thu tiền · tải lại'
-              : 'Kiểm tra thanh toán',
+              ? l10n.orderPaymentRecordedReload
+              : l10n.orderCheckPayment,
         ),
       );
     }
     if (summary.status == OrderStatus.completed) {
-      return const Text(
-        'Đã hoàn tất',
-        style: TextStyle(color: AppColors.success, fontWeight: FontWeight.bold),
+      return Text(
+        l10n.orderCompletedBadge,
+        style: const TextStyle(
+          color: AppColors.success,
+          fontWeight: FontWeight.bold,
+        ),
       );
     }
     if (summary.status == OrderStatus.cancelled) {
@@ -171,20 +177,16 @@ class OrderSettlementActions extends ConsumerWidget {
                 ? () => showOrderCompletionDialog(context, ref, order)
                 : null,
             icon: const Icon(Icons.task_alt),
-            label: const Text('Hoàn tất đơn'),
+            label: Text(l10n.orderCompleteOrder),
           ),
-          if (!allowed) const Text('Bạn không có quyền hoàn tất đơn.'),
+          if (!allowed) Text(l10n.orderNoCompletePermission),
           // The completion dialog asks to confirm unserved lines; only a
           // missing right needs explaining here, as it disables the button.
           if (remaining > 0 &&
               !AccessPolicy.canOrders(session, 'ORDER_MARK_SERVED'))
-            const Text(
-              'Cần quyền xác nhận phục vụ tất cả món trước khi hoàn tất.',
-            ),
+            Text(l10n.orderNeedServePermission),
           if (summary.paidAmount.minorUnits != summary.totalAmount.minorUnits)
-            const Text(
-              'Số tiền đã trả chưa khớp tổng đơn. Hãy tải lại để đối chiếu.',
-            ),
+            Text(l10n.orderPaidMismatch),
         ],
       );
     }
@@ -199,12 +201,12 @@ class OrderSettlementActions extends ConsumerWidget {
                 ? () => showOrderPaymentDialog(context, ref, order)
                 : null,
             icon: const Icon(Icons.payments_outlined),
-            label: const Text('Thanh toán hóa đơn'),
+            label: Text(l10n.orderPayBill),
           ),
           if (summary.status == OrderStatus.open)
-            const Text('Xác nhận đơn trước khi thanh toán.'),
+            Text(l10n.orderConfirmBeforePay),
           if (summary.totalAmount.minorUnits <= 0)
-            const Text('Đơn chưa có số tiền hợp lệ để thanh toán.'),
+            Text(l10n.orderInvalidTotalToPay),
         ],
       );
     }
@@ -356,22 +358,23 @@ class _OrderPaymentDialogState extends ConsumerState<OrderPaymentDialog> {
         if (next case AsyncData(:final value)) _prefillReference(value);
       });
     }
+    final l10n = context.l10n;
     final prefilled =
         _prefilledReference != null && _reference.text == _prefilledReference;
     final actions = <Widget>[
       TextButton(
         onPressed: controller.busy ? null : () => Navigator.of(context).pop(),
-        child: const Text('Đóng'),
+        child: Text(l10n.commonClose),
       ),
       if (controller.ownsMutationBlock || controller.needsReview)
         OutlinedButton(
           onPressed: controller.busy ? null : () => _check(controller),
-          child: const Text('Tải lại đơn để đối chiếu'),
+          child: Text(l10n.orderReloadToReconcile),
         ),
       if (controller.canRetryPayment)
         FilledButton(
           onPressed: controller.busy ? null : () => _retry(controller),
-          child: const Text('Kiểm tra lại lần thanh toán'),
+          child: Text(l10n.orderRecheckPayment),
         ),
       if (controller.needsReview)
         FilledButton(
@@ -380,7 +383,7 @@ class _OrderPaymentDialogState extends ConsumerState<OrderPaymentDialog> {
               : () {
                   if (controller.reviewCurrent()) Navigator.of(context).pop();
                 },
-          child: const Text('Đã đối chiếu · mở lại thanh toán'),
+          child: Text(l10n.orderReconciledReopenPay),
         ),
       // The amount on the button is the confirmation itself: the cashier
       // reads exactly what they are attesting to.
@@ -398,13 +401,13 @@ class _OrderPaymentDialogState extends ConsumerState<OrderPaymentDialog> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.check_rounded),
-          label: Text('Đã nhận $dueText'),
+          label: Text(l10n.orderReceivedAmount(dueText)),
         ),
     ];
     return PopScope(
       canPop: !controller.busy,
       child: _SettlementDialogFrame(
-        title: 'Thanh toán',
+        title: l10n.orderPaymentTitle,
         orderCode: widget.order.summary.orderCode,
         actions: actions,
         body: Form(
@@ -415,7 +418,7 @@ class _OrderPaymentDialogState extends ConsumerState<OrderPaymentDialog> {
             children: [
               _AmountDue(text: dueText),
               const SizedBox(height: 20),
-              const _SectionLabel('Phương thức thanh toán'),
+              _SectionLabel(l10n.orderPaymentMethodSection),
               const SizedBox(height: 8),
               _MethodPicker(
                 selected: _method,
@@ -432,8 +435,8 @@ class _OrderPaymentDialogState extends ConsumerState<OrderPaymentDialog> {
                   inputFormatters: const [_WholeAmountInputFormatter()],
                   style: Theme.of(context).textTheme.titleMedium,
                   decoration: InputDecoration(
-                    labelText: 'Khách đưa',
-                    helperText: 'Bỏ trống nếu khách đưa đúng số tiền.',
+                    labelText: l10n.orderCashGivenLabel,
+                    helperText: l10n.orderCashGivenHelper,
                     helperMaxLines: 2,
                     prefixIcon: const Icon(Icons.payments_outlined),
                     suffixText: currency.isEmpty
@@ -456,7 +459,9 @@ class _OrderPaymentDialogState extends ConsumerState<OrderPaymentDialog> {
                     ).indexed)
                       ActionChip(
                         key: ValueKey('payment-cash-quick-$index'),
-                        label: Text(index == 0 ? 'Đủ tiền' : orderMoney(value)),
+                        label: Text(
+                          index == 0 ? l10n.orderCashExact : orderMoney(value),
+                        ),
                         onPressed: editable ? () => _setGiven(value) : null,
                       ),
                   ],
@@ -478,10 +483,10 @@ class _OrderPaymentDialogState extends ConsumerState<OrderPaymentDialog> {
                   enabled: editable,
                   maxLength: 100,
                   decoration: InputDecoration(
-                    labelText: 'Mã tham chiếu chuyển khoản',
+                    labelText: l10n.orderTransferRefLabel,
                     helperText: prefilled
-                        ? 'Đã điền sẵn nội dung chuyển khoản. Có thể thay bằng mã giao dịch ngân hàng.'
-                        : 'Nhập mã giao dịch đã đối soát từ ngân hàng.',
+                        ? l10n.orderTransferRefPrefilledHelper
+                        : l10n.orderTransferRefHelper,
                     helperMaxLines: 3,
                     prefixIcon: const Icon(Icons.tag_rounded),
                     border: const OutlineInputBorder(
@@ -492,7 +497,7 @@ class _OrderPaymentDialogState extends ConsumerState<OrderPaymentDialog> {
                   validator: (value) =>
                       _method == OrderPaymentMethod.transfer &&
                           (value == null || value.trim().isEmpty)
-                      ? 'Vui lòng nhập mã tham chiếu đã đối soát.'
+                      ? l10n.orderTransferRefRequired
                       : null,
                 ),
               ],
@@ -501,27 +506,16 @@ class _OrderPaymentDialogState extends ConsumerState<OrderPaymentDialog> {
                 const LinearProgressIndicator(),
               ],
               if (controller.paymentOutcomeUnknown)
-                const _StatusNote(
-                  'Chưa xác định kết quả thanh toán. Không thu tiền lần nữa. '
-                  'Kiểm tra lại hoặc gửi lại đúng yêu cầu ban đầu.',
-                ),
+                _StatusNote(l10n.orderPaymentUnknownNote),
               if (controller.paymentRecordedAwaitingRefresh)
-                const _StatusNote(
-                  'Đã ghi nhận thanh toán. Chưa tải được trạng thái mới của đơn; '
-                  'hãy tải lại, không thanh toán lại.',
-                ),
+                _StatusNote(l10n.orderPaymentAwaitingRefreshNote),
               if (controller.payment != null)
-                _StatusNote('Phiếu thu: ${controller.payment!.paymentCode}'),
+                _StatusNote(
+                  l10n.orderReceiptPrefix(controller.payment!.paymentCode),
+                ),
               if (controller.needsReview)
-                const _StatusNote(
-                  'Dữ liệu hoặc trạng thái đơn đã thay đổi. Tải lại và đối chiếu '
-                  'trước khi mở một lần thanh toán mới.',
-                ),
-              if (changed && !frozen)
-                const _StatusNote(
-                  'Đơn đã thay đổi từ lúc mở thanh toán. Đóng và mở lại để kiểm tra '
-                  'số tiền, trạng thái và phiên bản mới.',
-                ),
+                _StatusNote(l10n.orderPaymentNeedsReviewNote),
+              if (changed && !frozen) _StatusNote(l10n.orderPaymentChangedNote),
               OrderFailurePanel(failure: controller.failure),
             ],
           ),
@@ -537,6 +531,7 @@ class OrderCompletionDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final controller = ref.watch(orderSettlementProvider(order.id));
     final current = ref.watch(orderDetailProvider(order.id)).order;
     final changed = current != null && current.version != order.version;
@@ -560,19 +555,19 @@ class OrderCompletionDialog extends ConsumerWidget {
     return PopScope(
       canPop: !controller.busy,
       child: _SettlementDialogFrame(
-        title: 'Hoàn tất đơn',
+        title: l10n.orderCompleteOrder,
         orderCode: order.summary.orderCode,
         actions: [
           TextButton(
             onPressed: controller.busy
                 ? null
                 : () => Navigator.of(context).pop(),
-            child: const Text('Đóng'),
+            child: Text(l10n.commonClose),
           ),
           if (controller.completeOutcomeUnknown || controller.needsReview)
             OutlinedButton(
               onPressed: controller.busy ? null : () => submit(check: true),
-              child: const Text('Kiểm tra lại hoàn tất'),
+              child: Text(l10n.orderRecheckCompletion),
             ),
           if (controller.needsReview)
             FilledButton(
@@ -583,7 +578,7 @@ class OrderCompletionDialog extends ConsumerWidget {
                         Navigator.of(context).pop();
                       }
                     },
-              child: const Text('Đã đối chiếu · đóng'),
+              child: Text(l10n.orderReconciledClose),
             ),
           if (!controller.completeOutcomeUnknown && !controller.needsReview)
             FilledButton.icon(
@@ -593,7 +588,7 @@ class OrderCompletionDialog extends ConsumerWidget {
                   ? () => submit()
                   : null,
               icon: const Icon(Icons.task_alt_rounded),
-              label: const Text('Xác nhận hoàn tất'),
+              label: Text(l10n.orderConfirmCompletion),
             ),
         ],
         body: Column(
@@ -601,18 +596,14 @@ class OrderCompletionDialog extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (unserved)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: _StatusNote(
-                  'Bạn xác nhận đã phục vụ thực tế tất cả món chưa hủy? '
-                  'Sau khi xác nhận, các món sẽ được đánh dấu Đã phục vụ trước khi hoàn tất đơn.',
-                ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _StatusNote(l10n.orderCompleteUnservedNote),
               ),
             Text(
               order.summary.serviceType == ServiceType.dineIn
-                  ? 'Xác nhận đã thanh toán đủ và phục vụ hết các món. '
-                        'Hoàn tất đơn sẽ đồng thời giải phóng bàn của phiên này.'
-                  : 'Xác nhận đã thanh toán đủ và phục vụ hết các món để hoàn tất đơn.',
+                  ? l10n.orderCompleteDineInPrompt
+                  : l10n.orderCompleteTakeawayPrompt,
             ),
             if (controller.busy) ...[
               const SizedBox(height: 12),
@@ -621,22 +612,15 @@ class OrderCompletionDialog extends ConsumerWidget {
             if (controller.completeOutcomeUnknown)
               _StatusNote(
                 controller.servingOutcomeUnknown
-                    ? 'Chưa xác định kết quả đánh dấu phục vụ. Tải lại đơn để đối chiếu trước khi tiếp tục.'
-                    : 'Chưa xác định kết quả hoàn tất. Tải lại đơn để kiểm tra.',
+                    ? l10n.orderServingUnknownNote
+                    : l10n.orderCompleteUnknownNote,
               ),
             if (controller.servedBeforeCompletion)
-              const _StatusNote(
-                'Các món đã được đánh dấu phục vụ. Nếu hoàn tất chưa thành công, '
-                'kết quả phục vụ vẫn được giữ; hãy đối chiếu trước khi hoàn tất lại.',
-              ),
+              _StatusNote(l10n.orderServedBeforeCompleteNote),
             if (changed && !controller.completeOutcomeUnknown)
-              const _StatusNote(
-                'Đơn đã thay đổi. Đóng và mở lại sau khi đối chiếu dữ liệu mới.',
-              ),
+              _StatusNote(l10n.orderCompleteChangedNote),
             if (controller.needsReview)
-              const _StatusNote(
-                'Hãy tải lại và kiểm tra trạng thái đơn trước khi thử lại.',
-              ),
+              _StatusNote(l10n.orderCompleteNeedsReviewNote),
             OrderFailurePanel(failure: controller.failure),
           ],
         ),
@@ -709,8 +693,10 @@ class _CashChangeLine extends StatelessWidget {
       ),
       child: Text(
         short
-            ? 'Còn thiếu: ${orderMoney(-change, currency: currency)}'
-            : 'Tiền thừa trả khách: ${orderMoney(change, currency: currency)}',
+            ? context.l10n.orderCashShort(orderMoney(-change, currency: currency))
+            : context.l10n.orderCashChange(
+                orderMoney(change, currency: currency),
+              ),
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
           color: short ? colors.onErrorContainer : AppColors.success,
           fontWeight: FontWeight.w700,
@@ -778,7 +764,7 @@ class _SettlementDialogFrame extends StatelessWidget {
                 borderRadius: AppRadius.smAll,
               ),
               child: Text(
-                'Đơn ${_shortOrderCode(orderCode)}',
+                context.l10n.orderCodeChip(_shortOrderCode(orderCode)),
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: AppColors.grey700,
                 ),
@@ -863,6 +849,7 @@ class _AmountDue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     return Container(
       key: const ValueKey('payment-amount-due'),
@@ -875,7 +862,7 @@ class _AmountDue extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Cần thu',
+            l10n.orderAmountDueLabel,
             style: theme.textTheme.labelLarge?.copyWith(
               color: AppColors.grey700,
             ),
@@ -890,7 +877,7 @@ class _AmountDue extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Chỉ xác nhận sau khi đã nhận đủ tiền của khách.',
+            l10n.orderAmountDueHint,
             style: theme.textTheme.bodySmall?.copyWith(
               color: AppColors.grey600,
             ),
@@ -988,7 +975,7 @@ class _MethodTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  method.label,
+                  orderPaymentMethodLabel(context.l10n, method),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: color,

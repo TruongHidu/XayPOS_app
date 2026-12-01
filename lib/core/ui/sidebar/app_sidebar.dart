@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_status_colors.dart';
 import '../../../app/theme/app_tokens.dart';
+import '../../l10n/app_l10n.dart';
 import '../../values/vietnamese_text.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/list_states.dart';
 import '../widgets/status_badge.dart';
+import 'app_sidebar_registry.dart';
 import 'sidebar_category.dart';
 import 'sidebar_menu_item.dart';
 
@@ -211,9 +213,9 @@ class _AppSidebarState extends State<AppSidebar> {
     return widget.panel ? _buildPanel(context) : _buildSheet(context);
   }
 
-  Widget _scrim() => Positioned.fill(
+  Widget _scrim(BuildContext context) => Positioned.fill(
     child: Semantics(
-      label: 'Đóng menu',
+      label: context.l10n.commonCloseMenu,
       button: true,
       child: GestureDetector(
         onTap: _close,
@@ -240,7 +242,7 @@ class _AppSidebarState extends State<AppSidebar> {
           final height = math.max(0.0, constraints.maxHeight - top);
           return Stack(
             children: [
-              _scrim(),
+              _scrim(context),
               Positioned(
                 left: 0,
                 right: 0,
@@ -288,7 +290,7 @@ class _AppSidebarState extends State<AppSidebar> {
     );
     return Stack(
       children: [
-        _scrim(),
+        _scrim(context),
         Positioned(
           left: 0,
           top: 0,
@@ -351,7 +353,7 @@ class _AppSidebarState extends State<AppSidebar> {
             ),
             child: AppSearchField(
               key: const ValueKey('sidebar-search'),
-              hintText: 'Tìm chức năng…',
+              hintText: context.l10n.navSearchFeaturesHint,
               dense: false,
               onChanged: (value) => setState(() => _query = value),
             ),
@@ -370,12 +372,10 @@ class _AppSidebarState extends State<AppSidebar> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!hasItems)
-                  const EmptyState(
+                  EmptyState(
                     icon: Icons.lock_outline,
-                    message: 'Chưa được cấp quyền',
-                    hint:
-                        'Tài khoản chưa có chức năng nào. Liên hệ chủ quán '
-                        'để được phân quyền.',
+                    message: context.l10n.navNoPermissionsTitle,
+                    hint: context.l10n.navNoPermissionsHint,
                   )
                 else if (_query.trim().isNotEmpty)
                   ..._buildResults(context)
@@ -404,39 +404,50 @@ class _AppSidebarState extends State<AppSidebar> {
     onTap: () => widget.onItemTap(item),
   );
 
-  List<Widget> _buildCategories(BuildContext context) => [
-    for (final category in widget.categories)
-      if (category.collapsible)
-        _buildExpandableCategory(context, category)
-      else ...[
-        if (_showHeaders) _GroupTitle(category.title),
-        for (final item in category.items) _tile(item),
-      ],
-  ];
+  List<Widget> _buildCategories(BuildContext context) {
+    final l10n = context.l10n;
+    return [
+      for (final category in widget.categories)
+        if (category.collapsible)
+          _buildExpandableCategory(context, category)
+        else ...[
+          if (_showHeaders)
+            _GroupTitle(AppSidebarRegistry.categoryTitle(l10n, category)),
+          for (final item in category.items) _tile(item),
+        ],
+    ];
+  }
 
   /// Matches labels without accents or case: "ton kho" finds "Tồn kho".
   List<Widget> _buildResults(BuildContext context) {
+    final l10n = context.l10n;
     String fold(String value) =>
         removeVietnameseDiacritics(value).toLowerCase().trim();
     final query = fold(_query);
     final matches = [
       for (final category in widget.categories)
         for (final item in category.items)
-          if (fold(item.label).contains(query)) (category, item),
+          if (fold(AppSidebarRegistry.itemLabel(l10n, item)).contains(query))
+            (category, item),
     ];
     if (matches.isEmpty) {
       return [
         EmptyState(
           icon: Icons.search_off,
-          message: 'Không có chức năng “${_query.trim()}”',
-          hint: 'Thử từ khác, ví dụ: đơn, kho, báo cáo.',
+          message: l10n.navNoMatchingFeature(_query.trim()),
+          hint: l10n.navNoMatchingFeatureHint,
         ),
       ];
     }
     return [
-      _GroupTitle('${matches.length} kết quả'),
+      _GroupTitle(l10n.navSearchResultsCount(matches.length)),
       for (final (category, item) in matches)
-        _tile(item, group: _sentenceCase(category.title)),
+        _tile(
+          item,
+          group: _sentenceCase(
+            AppSidebarRegistry.categoryTitle(l10n, category),
+          ),
+        ),
     ];
   }
 
@@ -444,6 +455,8 @@ class _AppSidebarState extends State<AppSidebar> {
     BuildContext context,
     SidebarCategory category,
   ) {
+    final l10n = context.l10n;
+    final categoryLabel = AppSidebarRegistry.categoryTitle(l10n, category);
     final expanded = _expanded[category.title] ?? false;
     final active = category.items.any((item) => item.id == widget.selectedId);
     final colors = Theme.of(context).colorScheme;
@@ -471,15 +484,16 @@ class _AppSidebarState extends State<AppSidebar> {
                 color: active ? colors.primary : colors.onSurfaceVariant,
               ),
               title: Text(
-                category.title,
+                categoryLabel,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: active ? colors.primary : colors.onSurface,
                 ),
               ),
               trailing: IconButton(
-                tooltip:
-                    '${expanded ? 'Thu gọn' : 'Mở rộng'} ${category.title}',
+                tooltip: expanded
+                    ? l10n.navCollapseGroup(categoryLabel)
+                    : l10n.navExpandGroup(categoryLabel),
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 onPressed: toggle,
                 icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
@@ -576,10 +590,11 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final primary = context.tone(AppTone.primary);
     final details = [
       ?restaurantName,
-      if (packageCode != null) 'Gói $packageCode',
+      if (packageCode != null) l10n.navPackageLabel(packageCode!),
     ].join(' · ');
 
     return Padding(
@@ -636,7 +651,7 @@ class _Header extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Đóng menu',
+            tooltip: l10n.commonCloseMenu,
             onPressed: onClose,
             icon: Icon(Icons.close, color: theme.colorScheme.onSurfaceVariant),
           ),
@@ -688,7 +703,7 @@ class _MenuTile extends StatelessWidget {
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonAll),
         leading: Icon(item.icon),
         title: Text(
-          item.label,
+          AppSidebarRegistry.itemLabel(context.l10n, item),
           style: theme.textTheme.bodyLarge?.copyWith(
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
             color: isSelected ? colorScheme.primary : colorScheme.onSurface,
@@ -705,7 +720,7 @@ class _MenuTile extends StatelessWidget {
         trailing: badgeCount > 0
             ? Semantics(
                 key: ValueKey('sidebar-badge-${item.id}'),
-                label: '$badgeCount mục',
+                label: context.l10n.navBadgeItems(badgeCount),
                 child: ExcludeSemantics(
                   child: Container(
                     constraints: const BoxConstraints(
@@ -755,7 +770,7 @@ class _LogoutTile extends StatelessWidget {
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonAll),
       leading: Icon(Icons.logout, color: error),
       title: Text(
-        'Đăng xuất',
+        context.l10n.commonLogout,
         style: theme.textTheme.bodyLarge?.copyWith(
           fontWeight: FontWeight.w500,
           color: error,

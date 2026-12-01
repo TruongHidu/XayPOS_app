@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/app_section_card.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../order/presentation/widgets/order_widgets.dart';
 import '../../domain/entities/qr_approval_selection.dart';
 import '../../domain/entities/qr_request.dart';
-import '../../domain/entities/qr_request_messages.dart';
+import 'qr_request_format.dart';
 
 /// One list of the requested dishes where staff tick what the restaurant
 /// takes. A dish left out asks for a reason the guest will read; a dish no
@@ -66,14 +67,17 @@ class _QrLineSelectionCardState extends State<QrLineSelectionCard> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final selection = widget.selection;
     final review = widget.review;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final excluded = selection.totalCount - selection.acceptedCount;
     return AppSectionCard(
-      title:
-          'Chọn món nhận · ${selection.acceptedCount}/${selection.totalCount} món',
+      title: l10n.qrSelectItemsTitle(
+        selection.acceptedCount,
+        selection.totalCount,
+      ),
       icon: Icons.checklist,
       compact: true,
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -82,7 +86,7 @@ class _QrLineSelectionCardState extends State<QrLineSelectionCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Bỏ tick món nhà hàng không làm được. Khách sẽ thấy lý do bạn ghi.',
+            l10n.qrSelectItemsHint,
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
@@ -93,7 +97,7 @@ class _QrLineSelectionCardState extends State<QrLineSelectionCard> {
               child: TextButton.icon(
                 onPressed: widget.onAcceptAll,
                 icon: const Icon(Icons.done_all),
-                label: const Text('Nhận tất cả món còn bán'),
+                label: Text(l10n.qrAcceptAllAvailable),
               ),
             ),
           const SizedBox(height: AppSpacing.xs),
@@ -119,13 +123,13 @@ class _QrLineSelectionCardState extends State<QrLineSelectionCard> {
             const Divider(height: AppSpacing.lg),
           ],
           _Total(
-            label: 'Tạm tính món nhận',
+            label: l10n.qrAcceptedSubtotal,
             value: _money(selection.acceptedMinorUnits),
             strong: true,
           ),
           const SizedBox(height: AppSpacing.xs),
           _Total(
-            label: 'Giá lúc khách gửi',
+            label: l10n.qrGuestSubmittedPrice,
             value: orderMoney(
               BigInt.from(review.request.estimatedAmount.minorUnits),
               currency: review.request.currency,
@@ -139,7 +143,7 @@ class _QrLineSelectionCardState extends State<QrLineSelectionCard> {
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
-                    'Bỏ $excluded món · khách sẽ nhận lý do',
+                    l10n.qrExcludedSummary(excluded),
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
@@ -170,6 +174,7 @@ class _LineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(
@@ -213,14 +218,14 @@ class _LineRow extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerLeft,
             child: StatusBadge(
-              label: qrUnavailableLabel(line.unavailableReason),
+              label: qrUnavailableLocalizedLabel(l10n, line.unavailableReason),
               tone: AppTone.danger,
               icon: Icons.remove_shopping_cart_outlined,
             ),
           ),
         ),
       if (line.note?.isNotEmpty == true)
-        Text('Ghi chú: ${line.note}', style: muted),
+        Text(l10n.orderNotePrefix(line.note!), style: muted),
     ];
     final title = '${line.quantity} × ${line.name} (${line.unit})';
     return CheckboxListTile(
@@ -233,7 +238,7 @@ class _LineRow extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       dense: false,
       title: Semantics(
-        label: accepted ? 'Nhận món' : 'Không nhận món',
+        label: accepted ? l10n.qrAcceptDish : l10n.qrRejectDish,
         child: Text(
           title,
           style: theme.textTheme.bodyLarge?.copyWith(
@@ -269,6 +274,7 @@ class _ReasonField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.only(left: AppSpacing.xxl),
       child: Column(
@@ -282,8 +288,8 @@ class _ReasonField extends StatelessWidget {
             minLines: 1,
             maxLines: 3,
             decoration: InputDecoration(
-              labelText: 'Lý do không nhận $name',
-              helperText: 'Khách sẽ thấy lý do này',
+              labelText: l10n.qrRejectDishReasonLabel(name),
+              helperText: l10n.qrGuestWillSeeReason,
               errorText: error,
               border: const OutlineInputBorder(),
             ),

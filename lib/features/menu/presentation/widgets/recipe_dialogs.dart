@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../app/theme/app_tokens.dart';
 
 Future<T?> showRecipeDialog<T>(
@@ -133,7 +134,7 @@ Future<bool> confirmRecipeChange(
   required String title,
   required String message,
   required String confirmLabel,
-  String cancelLabel = 'Giữ bản nháp',
+  String? cancelLabel,
 }) async =>
     await showRecipeDialog<bool>(
       context,
@@ -147,7 +148,7 @@ Future<bool> confirmRecipeChange(
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(cancelLabel),
+              child: Text(cancelLabel ?? dialogContext.l10n.menuKeepDraft),
             ),
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),

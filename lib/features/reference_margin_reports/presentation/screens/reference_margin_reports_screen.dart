@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart' show currentSessionProvider;
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../controllers/reference_margin_reports_controller.dart';
 import '../providers/reference_margin_providers.dart';
 import '../widgets/reference_margin_common.dart';
@@ -19,25 +20,20 @@ class ReferenceMarginReportsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canViewReferenceMarginReports(session)) {
-      return const Center(
+      return Center(
         child: SingleChildScrollView(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.lock_outline, size: 48),
-              SizedBox(height: 12),
-              Text(
-                'Chưa có quyền xem giá vốn và lãi tham chiếu.',
-                textAlign: TextAlign.center,
-              ),
-              SizedBox(height: 8),
-              Text(
-                'Tài khoản cần quyền xem đơn, xem báo cáo chi tiết và nhà hàng cần các tính năng tương ứng trong gói đang hiệu lực.',
-                textAlign: TextAlign.center,
-              ),
+              const Icon(Icons.lock_outline, size: 48),
+              const SizedBox(height: 12),
+              Text(l10n.marginNoAccessTitle, textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              Text(l10n.marginNoAccessHint, textAlign: TextAlign.center),
             ],
           ),
         ),
@@ -128,6 +124,7 @@ class _MarginWorkspaceState extends ConsumerState<_MarginWorkspace>
       });
     }
     if (!c.current) return const SizedBox.shrink();
+    final l10n = context.l10n;
     if (!c.allowed) {
       return Center(
         child: SingleChildScrollView(
@@ -138,8 +135,7 @@ class _MarginWorkspaceState extends ConsumerState<_MarginWorkspace>
               const Icon(Icons.lock_outline, size: 48),
               const SizedBox(height: 12),
               Text(
-                c.accessFailure?.message ??
-                    'Chưa thể truy cập báo cáo giá vốn.',
+                c.accessFailure?.message ?? l10n.marginAccessDeniedDefault,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
@@ -147,7 +143,7 @@ class _MarginWorkspaceState extends ConsumerState<_MarginWorkspace>
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: c.checkingAccess ? null : c.retryAccess,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Kiểm tra lại quyền truy cập'),
+                label: Text(l10n.marginRetryAccess),
               ),
             ],
           ),
@@ -199,14 +195,14 @@ class _MarginWorkspaceState extends ConsumerState<_MarginWorkspace>
                       tabAlignment: layout == MarginLayout.compact
                           ? TabAlignment.start
                           : TabAlignment.fill,
-                      tabs: const [
+                      tabs: [
                         Tab(
-                          icon: Icon(Icons.dashboard_outlined),
-                          text: 'Tổng quan',
+                          icon: const Icon(Icons.dashboard_outlined),
+                          text: l10n.marginTabOverview,
                         ),
                         Tab(
-                          icon: Icon(Icons.fact_check_outlined),
-                          text: 'Đơn đối chiếu',
+                          icon: const Icon(Icons.fact_check_outlined),
+                          text: l10n.marginTabOrders,
                         ),
                       ],
                     ),
@@ -267,10 +263,7 @@ class _MarginWorkspaceState extends ConsumerState<_MarginWorkspace>
                       ),
                     ],
                     const SizedBox(height: 16),
-                    const MarginNotice(
-                      message:
-                          'Lãi tham chiếu dựa trên giá đã chốt khi nhận món, chưa phản ánh đầy đủ hao hụt, hoàn tiền và chi phí vận hành. Đây không phải giá vốn thực tế hay lợi nhuận ròng.',
-                    ),
+                    MarginNotice(message: l10n.marginDisclaimer),
                   ],
                 ),
               ),
@@ -290,6 +283,7 @@ class _MarginHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final meta = this.meta;
     Widget chip(IconData icon, String text) => Chip(
       avatar: Icon(icon, size: 16),
@@ -311,14 +305,16 @@ class _MarginHeader extends StatelessWidget {
                 Icons.event_outlined,
                 '${meta.fromDate.formatDisplay()} – ${meta.toDate.formatDisplay()}',
               ),
-              chip(Icons.public, 'Múi giờ: ${meta.timezone}'),
+              chip(Icons.public, l10n.marginHeaderTimezone(meta.timezone)),
               chip(
                 Icons.monetization_on_outlined,
-                'Tiền tệ: ${meta.currencyCode}',
+                l10n.marginHeaderCurrency(meta.currencyCode),
               ),
               chip(
                 Icons.schedule,
-                'Tạo lúc: ${marginTimestamp(meta.generatedAt, meta.timezone)}',
+                l10n.marginHeaderGeneratedAt(
+                  marginTimestamp(meta.generatedAt, meta.timezone),
+                ),
               ),
             ],
           ),

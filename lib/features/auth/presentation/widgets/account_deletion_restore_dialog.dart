@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/errors/account_deletion_pending.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/list_states.dart';
@@ -52,6 +53,7 @@ class _AccountDeletionRestoreDialogState
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final warning = context.tone(AppTone.warning);
+    final l10n = context.l10n;
     final purgeDate = formatLocalDate(widget.details.scheduledPurgeAt);
     final isRestaurantScope =
         widget.details.scope == AccountDeletionScope.restaurantAndAllUsers;
@@ -80,7 +82,7 @@ class _AccountDeletionRestoreDialogState
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Text(
-                    'Tài khoản đang chờ xóa vĩnh viễn',
+                    l10n.authRestoreDialogTitle,
                     style: theme.textTheme.titleLarge,
                   ),
                 ),
@@ -88,13 +90,13 @@ class _AccountDeletionRestoreDialogState
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              'Tài khoản của bạn đang chờ xóa vĩnh viễn vào ngày $purgeDate. Bạn có muốn hủy yêu cầu xóa và khôi phục tài khoản ngay không?',
+              l10n.authRestoreDialogBody(purgeDate),
               style: theme.textTheme.bodyMedium,
             ),
             if (isRestaurantScope) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Việc khôi phục cũng sẽ kích hoạt lại nhà hàng và các tài khoản nhân viên liên quan.',
+                l10n.authRestoreDialogRestaurantNote,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
@@ -118,7 +120,7 @@ class _AccountDeletionRestoreDialogState
                   onPressed: _restoring
                       ? null
                       : () => Navigator.of(context).pop(false),
-                  child: const Text('Đóng'),
+                  child: Text(l10n.commonClose),
                 ),
                 FilledButton(
                   key: const Key('restore-confirm-button'),
@@ -135,10 +137,10 @@ class _AccountDeletionRestoreDialogState
                               ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
-                            const Flexible(child: Text('Đang khôi phục…')),
+                            Flexible(child: Text(l10n.authRestoreInProgress)),
                           ],
                         )
-                      : const Text('Khôi phục & Đăng nhập'),
+                      : Text(l10n.authRestoreAndLogin),
                 ),
               ],
             ),

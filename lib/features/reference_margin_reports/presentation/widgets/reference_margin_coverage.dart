@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/reference_margin_enums.dart';
 import '../../domain/entities/reference_margin_report.dart';
 import 'reference_margin_common.dart';
@@ -17,6 +18,7 @@ class MarginCoverageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final status = value.costCoverageStatus;
     final style = marginCoverageStyle(context, status);
@@ -39,13 +41,13 @@ class MarginCoverageCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Mức độ đủ giá vốn',
+                      l10n.marginCoverageLevelTitle,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: style.foreground,
                       ),
                     ),
                     Text(
-                      status.label,
+                      marginCoverageStatusLabel(status, l10n),
                       style: theme.textTheme.titleLarge?.copyWith(
                         color: style.foreground,
                         fontWeight: FontWeight.bold,
@@ -64,32 +66,31 @@ class MarginCoverageCard extends StatelessWidget {
               minHeight: 8,
               color: style.foreground,
               backgroundColor: style.foreground.withValues(alpha: 0.15),
-              semanticsLabel: 'Tỷ lệ đơn đủ giá vốn',
+              semanticsLabel: l10n.marginCoveragePercentSemantics,
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            'Tỷ lệ đơn đủ giá vốn: ${marginPercent(value.orderCoveragePercent)}',
+            l10n.marginCoveragePercentLabel(
+              marginPercent(value.orderCoveragePercent, l10n),
+            ),
             style: textStyle.copyWith(fontWeight: FontWeight.w600),
           ),
           Text(
-            'Đủ giá vốn: ${value.fullyCostedOrderCount} · Bị loại: ${value.excludedOrderCount}',
+            l10n.marginCoverageCounts(
+              value.fullyCostedOrderCount,
+              value.excludedOrderCount,
+            ),
             style: textStyle,
           ),
           if (status == CostCoverageStatus.partial ||
               status == CostCoverageStatus.unavailable) ...[
             const SizedBox(height: 8),
-            Text(
-              'Đơn thiếu giá vốn vẫn thuộc tổng toàn bộ đơn, nhưng không được tính vào lãi tham chiếu.',
-              style: textStyle,
-            ),
+            Text(l10n.marginCoveragePartialNote, style: textStyle),
           ],
           if (status == CostCoverageStatus.noData) ...[
             const SizedBox(height: 8),
-            Text(
-              'Chưa có đơn hoàn tất trong bộ lọc này. Các tổng bằng 0 và tỷ lệ không áp dụng.',
-              style: textStyle,
-            ),
+            Text(l10n.marginCoverageNoDataNote, style: textStyle),
           ],
           if (value.costIssues.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -105,7 +106,11 @@ class MarginCoverageCard extends StatelessWidget {
                       backgroundColor: theme.colorScheme.surface,
                       side: BorderSide.none,
                       label: Text(
-                        '${issue.label} · ${issue.orderCount} đơn · ${issue.itemCount} dòng',
+                        l10n.marginIssueChipText(
+                          marginIssueLabel(issue, l10n),
+                          issue.orderCount,
+                          issue.itemCount,
+                        ),
                       ),
                     ),
                   ),
@@ -115,7 +120,7 @@ class MarginCoverageCard extends StatelessWidget {
           if (value.costIssues.length > 1) ...[
             const SizedBox(height: 6),
             Text(
-              'Một đơn có thể có nhiều nguyên nhân; không cộng số đơn ở các nguyên nhân với nhau.',
+              l10n.marginMultipleIssuesNote,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: style.foreground,
               ),
@@ -134,7 +139,7 @@ class MarginCoverageCard extends StatelessWidget {
                 ),
                 onPressed: onExcluded,
                 icon: const Icon(Icons.search),
-                label: const Text('Xem đơn thiếu giá vốn'),
+                label: Text(l10n.marginViewMissingCostBtn),
               ),
             ),
           ],

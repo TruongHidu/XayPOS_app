@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../app/theme/app_status_colors.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/app_search_field.dart';
 import '../../../../core/ui/widgets/responsive_sliver_columns.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
@@ -81,16 +82,16 @@ class _OrderMenuPickerState extends ConsumerState<OrderMenuPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final picker = ref.watch(orderMenuPickerProvider(widget.permission));
     // Keeps the last known set while it reloads after a stock change.
     final lowStockIds =
         ref.watch(lowStockMenuItemIdsProvider).value ?? const <String>{};
     if (!picker.allowed) {
-      return const SingleChildScrollView(
+      return SingleChildScrollView(
         child: EmptyState(
           icon: Icons.lock_outline,
-          message:
-              'Bạn chưa có quyền xem thực đơn nên chưa chọn được món. Liên hệ người quản lý để được cấp quyền.',
+          message: l10n.orderMenuNoPermission,
         ),
       );
     }
@@ -107,12 +108,12 @@ class _OrderMenuPickerState extends ConsumerState<OrderMenuPicker> {
     final items = picker.page?.content ?? const <MenuItem>[];
     final query = _searchController.text.trim();
     final groupName = picker.query.groupId == null
-        ? 'Tất cả'
+        ? l10n.orderMenuGroupAll
         : picker.groups
                   .where((g) => g.id == picker.query.groupId)
                   .firstOrNull
                   ?.name ??
-              'đang chọn';
+              l10n.orderMenuGroupSelected;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -168,8 +169,8 @@ class _OrderMenuPickerState extends ConsumerState<OrderMenuPicker> {
                   maxLength: 100,
                   dense: false,
                   hintText: totalCount == null
-                      ? 'Tìm món…'
-                      : 'Tìm trong $totalCount món…',
+                      ? l10n.orderMenuSearchHint
+                      : l10n.orderMenuSearchCountHint(totalCount),
                   onChanged: (text) {
                     picker.search(text);
                     setState(() {});
@@ -188,7 +189,7 @@ class _OrderMenuPickerState extends ConsumerState<OrderMenuPicker> {
                   ),
                   children: [
                     _GroupChip(
-                      label: 'Tất cả',
+                      label: l10n.orderMenuGroupAll,
                       selected: picker.query.groupId == null,
                       onSelected: () => picker.group(null),
                     ),
@@ -203,7 +204,7 @@ class _OrderMenuPickerState extends ConsumerState<OrderMenuPicker> {
                         onPressed: picker.groupsLoading
                             ? null
                             : () => picker.loadGroups(),
-                        child: const Text('Thêm nhóm'),
+                        child: Text(l10n.orderMenuMoreGroups),
                       ),
                   ],
                 ),
@@ -239,24 +240,23 @@ class _OrderMenuPickerState extends ConsumerState<OrderMenuPicker> {
               SliverToBoxAdapter(
                 child: EmptyState(
                   icon: Icons.search_off,
-                  message: 'Không có món “$query”',
-                  hint:
-                      'Trong nhóm “$groupName”. Thử tên khác hoặc xoá tìm kiếm.',
+                  message: l10n.orderMenuSearchEmpty(query),
+                  hint: l10n.orderMenuSearchEmptyHint(groupName),
                   action: OutlinedButton(
                     onPressed: () {
                       _searchController.clear();
                       picker.search('');
                       setState(() {});
                     },
-                    child: const Text('Xoá tìm kiếm'),
+                    child: Text(l10n.orderMenuClearSearch),
                   ),
                 ),
               )
             else if (items.isEmpty)
-              const SliverToBoxAdapter(
+              SliverToBoxAdapter(
                 child: EmptyState(
                   icon: Icons.restaurant_menu,
-                  message: 'Không có món phù hợp.',
+                  message: l10n.orderMenuEmpty,
                 ),
               )
             else
@@ -286,8 +286,9 @@ class _OrderMenuPickerState extends ConsumerState<OrderMenuPicker> {
                 child: EndlessListFooter(
                   hasMore: picker.hasMore,
                   failureMessage: picker.endless.failure?.message,
-                  endLabel:
-                      'Đã hiển thị tất cả ${picker.page?.totalElements ?? items.length} món',
+                  endLabel: l10n.orderMenuShowingAll(
+                    picker.page?.totalElements ?? items.length,
+                  ),
                   onLoadMore: picker.loadMore,
                 ),
               ),

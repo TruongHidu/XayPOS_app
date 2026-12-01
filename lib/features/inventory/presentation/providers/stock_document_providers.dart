@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../../../app/providers.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../menu/presentation/controllers/menu_catalog_events.dart';
 import '../../data/data_sources/stock_document_remote_data_source.dart';
 import '../../data/repositories/stock_document_repository_impl.dart';
@@ -123,7 +124,7 @@ class StockHistoryTarget {
         .firstOrNull;
     if (source != null && parsedSource == null ||
         type != null && parsedType == null) {
-      throw const FormatException('Bộ lọc giao dịch không hợp lệ.');
+      throw FormatException(currentL10n.invErrTxFilterInvalid);
     }
     return StockHistoryTarget(
       warehouseId: query['warehouseId'],

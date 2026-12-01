@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
 
 import '../../domain/entities/staff_member.dart';
@@ -68,6 +69,7 @@ class _ToggleStatusDialogState extends State<ToggleStatusDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final isDisabling = widget.staff.active;
 
@@ -105,8 +107,8 @@ class _ToggleStatusDialogState extends State<ToggleStatusDialog> {
                   Expanded(
                     child: Text(
                       isDisabling
-                          ? 'Vô hiệu hóa nhân viên'
-                          : 'Kích hoạt lại nhân viên',
+                          ? l10n.staffToggleDisableTitle
+                          : l10n.staffToggleEnableTitle,
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -118,8 +120,8 @@ class _ToggleStatusDialogState extends State<ToggleStatusDialog> {
 
               Text(
                 isDisabling
-                    ? 'Bạn có chắc chắn muốn vô hiệu hóa tài khoản của "${widget.staff.name}"?'
-                    : 'Kích hoạt lại tài khoản cho "${widget.staff.name}" để cho phép truy cập lại hệ thống.',
+                    ? l10n.staffToggleDisableConfirm(widget.staff.name)
+                    : l10n.staffToggleEnableConfirm(widget.staff.name),
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 16),
@@ -155,17 +157,17 @@ class _ToggleStatusDialogState extends State<ToggleStatusDialog> {
                       : widget.fieldErrors?.call()['reason'],
                   maxLines: 3,
                   maxLength: 500,
-                  decoration: const InputDecoration(
-                    labelText: 'Lý do vô hiệu hóa *',
-                    hintText: 'Nhập lý do (ví dụ: Nhân viên đã nghỉ việc)',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: l10n.staffDisableReasonLabel,
+                    hintText: l10n.staffDisableReasonHint,
+                    border: const OutlineInputBorder(),
                   ),
                   validator: (v) {
                     if (v == null || v.trim().isEmpty) {
-                      return 'Vui lòng nhập lý do vô hiệu hóa';
+                      return l10n.staffDisableReasonEmptyError;
                     }
                     if (v.trim().length > 500) {
-                      return 'Lý do không quá 500 ký tự';
+                      return l10n.staffDisableReasonMaxError;
                     }
                     return null;
                   },
@@ -182,7 +184,7 @@ class _ToggleStatusDialogState extends State<ToggleStatusDialog> {
                     onPressed: _isSubmitting
                         ? null
                         : () => Navigator.of(context).pop(),
-                    child: const Text('Hủy'),
+                    child: Text(l10n.commonCancel),
                   ),
                   const SizedBox(width: 12),
                   FilledButton(
@@ -201,7 +203,11 @@ class _ToggleStatusDialogState extends State<ToggleStatusDialog> {
                               color: Colors.white,
                             ),
                           )
-                        : Text(isDisabling ? 'Vô hiệu hóa' : 'Kích hoạt lại'),
+                        : Text(
+                            isDisabling
+                                ? l10n.staffActionDisable
+                                : l10n.staffActionEnable,
+                          ),
                   ),
                 ],
               ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../reports/domain/entities/report_money.dart';
 import '../../domain/entities/cashbook_records.dart';
@@ -20,6 +21,7 @@ class CashbookSummaryCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final net = summary.netCashFlowAmount;
     final cards = [
@@ -27,37 +29,42 @@ class CashbookSummaryCards extends StatelessWidget {
         key: const ValueKey('cashbook-kpi-income'),
         icon: Icons.south_west,
         color: CashbookColors.income(colors),
-        label: 'Tổng thu',
+        label: l10n.cashbookSummaryIncomeTitle,
         value: cashbookMoney(summary.totalIncomeAmount, currency),
-        caption: '${summary.incomeEntryCount} giao dịch thu',
+        caption: l10n.cashbookSummaryIncomeCaption(summary.incomeEntryCount),
         rows: [
-          ('Thu bán hàng', cashbookMoney(summary.saleIncomeAmount, currency)),
+          (
+            l10n.cashbookSummarySaleIncome,
+            cashbookMoney(summary.saleIncomeAmount, currency),
+          ),
         ],
       ),
       _KpiCard(
         key: const ValueKey('cashbook-kpi-expense'),
         icon: Icons.north_east,
         color: CashbookColors.expense(colors),
-        label: 'Tổng chi',
+        label: l10n.cashbookSummaryExpenseTitle,
         value: cashbookMoney(summary.totalExpenseAmount, currency),
-        caption: '${summary.expenseEntryCount} phiếu chi hiệu lực',
+        caption: l10n.cashbookSummaryExpenseCaption(summary.expenseEntryCount),
         rows: [
           (
-            'Chi nhập hàng (có phiếu nhập)',
+            l10n.cashbookSummaryReceiptExpense,
             cashbookMoney(summary.receiptLinkedExpenseAmount, currency),
           ),
-          ('Chi khác', cashbookMoney(summary.otherExpenseAmount, currency)),
+          (
+            l10n.cashbookSummaryOtherExpense,
+            cashbookMoney(summary.otherExpenseAmount, currency),
+          ),
         ],
       ),
       _KpiCard(
         key: const ValueKey('cashbook-kpi-net'),
         icon: Icons.swap_vert,
         color: net.isNegative ? colors.error : colors.primary,
-        label: 'Chênh lệch thu chi',
+        label: l10n.cashbookSummaryNetTitle,
         value: _signed(net, currency),
-        caption: 'Tổng thu trừ tổng chi trong kỳ',
-        tooltip:
-            'Chỉ là dòng tiền vào trừ dòng tiền ra đã ghi sổ. Không phải lợi nhuận hay số dư quỹ.',
+        caption: l10n.cashbookSummaryNetCaption,
+        tooltip: l10n.cashbookSummaryNetTooltip,
       ),
     ];
     // Phones read it like a ledger: income, expense, then their difference
@@ -274,15 +281,15 @@ class _KpiCard extends StatelessWidget {
         for (final (name, amount) in rows)
           Padding(
             padding: const EdgeInsets.only(left: 44, top: AppSpacing.xs),
-            child: Row(
+            child: OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              overflowAlignment: OverflowBarAlignment.end,
+              spacing: AppSpacing.sm,
               children: [
-                Expanded(
-                  child: Text(
-                    name,
-                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                  ),
+                Text(
+                  name,
+                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
                 ),
-                const SizedBox(width: AppSpacing.sm),
                 Text(
                   amount,
                   style: theme.textTheme.bodySmall?.copyWith(

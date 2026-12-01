@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
@@ -25,13 +26,14 @@ class InventoryTransactionList extends ConsumerWidget {
   final StockHistoryTarget target;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(inventoryTransactionsProvider(target)), q = c.query;
     final canOpenOrder = AccessPolicy.canOrders(
       ref.watch(currentSessionProvider),
       'ORDER_VIEW',
     );
     String price(InventoryTransaction row) =>
-        row.unitCost == null ? 'Chưa định giá' : stockDisplay(row.unitCost!);
+        row.unitCost == null ? l10n.invUnpriced : stockDisplay(row.unitCost!);
     String shortId(String id) => id.length > 16
         ? '${id.substring(0, 8)}…${id.substring(id.length - 6)}'
         : id;
@@ -48,9 +50,12 @@ class InventoryTransactionList extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Tooltip(
-                  message: 'Đơn: ${row.orderId}\nDòng món: ${row.orderItemId}',
+                  message: l10n.invOrderOrigin(row.orderId!, row.orderItemId!),
                   child: Text(
-                    'Đơn: ${shortId(row.orderId!)}\nDòng món: ${shortId(row.orderItemId!)}',
+                    l10n.invOrderOrigin(
+                      shortId(row.orderId!),
+                      shortId(row.orderItemId!),
+                    ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -60,7 +65,7 @@ class InventoryTransactionList extends ConsumerWidget {
                     onPressed: () => context.push(
                       '/app/orders/${Uri.encodeComponent(row.orderId!)}',
                     ),
-                    child: const Text('Xem đơn'),
+                    child: Text(l10n.invViewOrder),
                   ),
               ],
             ),
@@ -98,7 +103,7 @@ class InventoryTransactionList extends ConsumerWidget {
           children: [
             FilterPanelButton(
               listenable: c,
-              title: 'Bộ lọc biến động',
+              title: l10n.invFilterTransactions,
               onRefresh: c.load,
               activeCount: activeFilters,
               onClear: () => c.filter(const InventoryTransactionQuery()),
@@ -121,13 +126,15 @@ class InventoryTransactionList extends ConsumerWidget {
                     icon: const Icon(Icons.warehouse_outlined),
                     label: Text(
                       q.warehouseId == null
-                          ? 'Tất cả kho'
-                          : 'Kho: ${name(q.warehouseId!, 'đã chọn')}',
+                          ? l10n.invAllWarehouses
+                          : l10n.invWarehousePrefix(
+                              name(q.warehouseId!, l10n.invSelectedFallback),
+                            ),
                     ),
                   ),
                   Tooltip(
                     message: q.warehouseId == null
-                        ? 'Chọn kho trước để lọc theo hàng hóa'
+                        ? l10n.invSelectWarehouseFirstTooltip
                         : '',
                     child: OutlinedButton.icon(
                       onPressed: q.warehouseId == null
@@ -155,8 +162,10 @@ class InventoryTransactionList extends ConsumerWidget {
                       icon: const Icon(Icons.inventory_2_outlined),
                       label: Text(
                         q.ingredientId == null
-                            ? 'Tất cả hàng hóa'
-                            : 'Hàng hóa: ${name(q.ingredientId!, 'đã chọn')}',
+                            ? l10n.invAllItems
+                            : l10n.invItemPrefix(
+                                name(q.ingredientId!, l10n.invSelectedFallback),
+                              ),
                       ),
                     ),
                   ),
@@ -165,12 +174,15 @@ class InventoryTransactionList extends ConsumerWidget {
                     changed: (v) => c.filter(c.query.copyWith(dates: () => v)),
                   ),
                   StockSelect(
-                    label: 'Nguồn giao dịch',
+                    label: l10n.invTxSourceLabel,
                     value: q.source?.code ?? 'all',
                     items: {
-                      'all': 'Tất cả nguồn',
+                      'all': l10n.invAllSources,
                       for (final source in InventoryTransactionSource.values)
-                        source.code: source.label,
+                        source.code: inventoryTransactionSourceLabel(
+                          source,
+                          l10n,
+                        ),
                     },
                     changed: (value) => c.filter(
                       q.copyWith(
@@ -181,12 +193,12 @@ class InventoryTransactionList extends ConsumerWidget {
                     ),
                   ),
                   StockSelect(
-                    label: 'Loại biến động',
+                    label: l10n.invTxTypeLabel,
                     value: q.type?.code ?? 'all',
                     items: {
-                      'all': 'Tất cả biến động',
+                      'all': l10n.invAllTxTypes,
                       for (final v in InventoryTransactionType.values)
-                        v.code: v.label,
+                        v.code: inventoryTransactionTypeLabel(v, l10n),
                     },
                     changed: (v) => c.filter(
                       q.copyWith(
@@ -197,23 +209,30 @@ class InventoryTransactionList extends ConsumerWidget {
                     ),
                   ),
                   StockSelect(
-                    label: 'Thứ tự',
+                    label: l10n.commonOrder,
                     value: q.direction,
-                    items: const {'desc': 'Mới trước', 'asc': 'Cũ trước'},
+                    items: {
+                      'desc': l10n.invSortNewestFirstShort,
+                      'asc': l10n.invSortOldestFirstShort,
+                    },
                     changed: (v) => c.filter(q.copyWith(direction: v)),
                   ),
                 ];
               },
             ),
             IconButton(
-              tooltip: 'Tải lại biến động',
+              tooltip: l10n.invReloadTransactionsTooltip,
               onPressed: c.loading ? null : c.load,
               icon: const Icon(Icons.refresh),
             ),
             if (q.warehouseId != null)
               InputChip(
                 avatar: const Icon(Icons.warehouse_outlined, size: 18),
-                label: Text('Kho: ${name(q.warehouseId!, 'đã chọn')}'),
+                label: Text(
+                  l10n.invWarehousePrefix(
+                    name(q.warehouseId!, l10n.invSelectedFallback),
+                  ),
+                ),
                 onDeleted: () => c.filter(
                   q.copyWith(warehouseId: () => null, ingredientId: () => null),
                 ),
@@ -221,13 +240,21 @@ class InventoryTransactionList extends ConsumerWidget {
             if (q.ingredientId != null)
               InputChip(
                 avatar: const Icon(Icons.inventory_2_outlined, size: 18),
-                label: Text('Hàng hóa: ${name(q.ingredientId!, 'đã chọn')}'),
+                label: Text(
+                  l10n.invItemPrefix(
+                    name(q.ingredientId!, l10n.invSelectedFallback),
+                  ),
+                ),
                 onDeleted: () => c.filter(q.copyWith(ingredientId: () => null)),
               ),
             if (q.documentId != null)
               InputChip(
                 avatar: const Icon(Icons.receipt_long_outlined, size: 18),
-                label: Text('Phiếu: ${name(q.documentId!, 'đã chọn')}'),
+                label: Text(
+                  l10n.invDocPrefix(
+                    name(q.documentId!, l10n.invSelectedFallback),
+                  ),
+                ),
                 onDeleted: () => c.filter(q.copyWith(documentId: () => null)),
               ),
             if (q.orderId != null)
@@ -235,7 +262,7 @@ class InventoryTransactionList extends ConsumerWidget {
                 message: q.orderId!,
                 child: InputChip(
                   avatar: const Icon(Icons.receipt_outlined, size: 18),
-                  label: Text('Đơn: ${shortId(q.orderId!)}'),
+                  label: Text(l10n.invOrderPrefix(shortId(q.orderId!))),
                   onDeleted: () => c.filter(
                     q.copyWith(orderId: () => null, orderItemId: () => null),
                   ),
@@ -245,7 +272,7 @@ class InventoryTransactionList extends ConsumerWidget {
               Tooltip(
                 message: q.orderItemId!,
                 child: InputChip(
-                  label: Text('Dòng món: ${shortId(q.orderItemId!)}'),
+                  label: Text(l10n.invOrderItemPrefix(shortId(q.orderItemId!))),
                   onDeleted: () =>
                       c.filter(q.copyWith(orderItemId: () => null)),
                 ),
@@ -253,7 +280,7 @@ class InventoryTransactionList extends ConsumerWidget {
             if (filtered)
               TextButton(
                 onPressed: () => c.filter(const InventoryTransactionQuery()),
-                child: const Text('Xóa bộ lọc'),
+                child: Text(l10n.commonClearFilter),
               ),
           ],
         ),
@@ -264,14 +291,12 @@ class InventoryTransactionList extends ConsumerWidget {
           retry: c.loading ? null : c.load,
         ),
         if (c.failure != null && c.hasLoaded)
-          const Text('Đang hiển thị kết quả lần tải trước.'),
+          Text(l10n.invShowingPreviousResults),
         if (c.hasLoaded && c.rows.isEmpty && c.failure == null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
             child: Text(
-              filtered
-                  ? 'Không có biến động nào khớp bộ lọc. Thử bỏ bớt bộ lọc hoặc đổi khoảng ngày.'
-                  : 'Chưa có biến động kho. Lịch sử sẽ xuất hiện sau khi xác nhận phiếu nhập/xuất hoặc khi món được chế biến.',
+              filtered ? l10n.invEmptyTxFiltered : l10n.invEmptyTxAll,
             ),
           ),
         LayoutBuilder(
@@ -288,14 +313,14 @@ class InventoryTransactionList extends ConsumerWidget {
                     ),
                     dataRowMinHeight: 80,
                     dataRowMaxHeight: 112,
-                    columns: const [
-                      DataColumn(label: Text('Thời gian / Kho')),
-                      DataColumn(label: Text('Hàng hóa')),
-                      DataColumn(label: Text('Loại')),
-                      DataColumn(label: Text('Chênh lệch')),
-                      DataColumn(label: Text('Tồn trước → sau')),
-                      DataColumn(label: Text('Đơn giá')),
-                      DataColumn(label: Text('Nguồn giao dịch')),
+                    columns: [
+                      DataColumn(label: Text(l10n.invTimeWarehouseCol)),
+                      DataColumn(label: Text(l10n.invItemCol)),
+                      DataColumn(label: Text(l10n.invTypeCol)),
+                      DataColumn(label: Text(l10n.invDiffCol)),
+                      DataColumn(label: Text(l10n.invBeforeAfterCol)),
+                      DataColumn(label: Text(l10n.invUnitCostCol)),
+                      DataColumn(label: Text(l10n.invTxSourceLabel)),
                     ],
                     rows: [
                       for (final row in c.rows)
@@ -317,7 +342,11 @@ class InventoryTransactionList extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            DataCell(Text(row.type.label)),
+                            DataCell(
+                              Text(
+                                inventoryTransactionTypeLabel(row.type, l10n),
+                              ),
+                            ),
                             DataCell(change(row)),
                             DataCell(
                               Text(
@@ -343,9 +372,12 @@ class InventoryTransactionList extends ConsumerWidget {
                     key: ValueKey('stock-transaction-${row.id}'),
                     row: row,
                     details: [
-                      'Kho: ${row.warehouseCode} · Đơn giá: ${price(row)} · '
-                          'Nguồn: ${row.source.label}',
-                      'Người ghi nhận: ${shortId(row.createdBy)}',
+                      l10n.invTxDetailLine(
+                        row.warehouseCode,
+                        price(row),
+                        inventoryTransactionSourceLabel(row.source, l10n),
+                      ),
+                      l10n.invRecordedBy(shortId(row.createdBy)),
                     ],
                     origin: origin(row),
                   ),
@@ -357,7 +389,7 @@ class InventoryTransactionList extends ConsumerWidget {
           EndlessListFooter(
             hasMore: c.hasMore,
             failureMessage: c.endless.failure?.message,
-            endLabel: 'Đã hiển thị tất cả ${c.totalElements} biến động',
+            endLabel: l10n.invEndTransactions(c.totalElements),
             onLoadMore: c.loadMore,
           ),
       ],
@@ -387,6 +419,7 @@ class _TransactionTileState extends State<_TransactionTile> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final row = widget.row;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -427,7 +460,7 @@ class _TransactionTileState extends State<_TransactionTile> {
                           ),
                         ),
                         Text(
-                          '${row.type.label} · ${formatLocalDate(row.createdAt)}',
+                          '${inventoryTransactionTypeLabel(row.type, l10n)} · ${formatLocalDate(row.createdAt)}',
                           style: muted,
                         ),
                       ],
@@ -456,7 +489,9 @@ class _TransactionTileState extends State<_TransactionTile> {
                   ),
                   Icon(
                     _open ? Icons.expand_less : Icons.expand_more,
-                    semanticLabel: _open ? 'Thu gọn' : 'Xem chi tiết',
+                    semanticLabel: _open
+                        ? l10n.invCollapse
+                        : l10n.invViewDetails,
                     color: colors.onSurfaceVariant,
                   ),
                 ],

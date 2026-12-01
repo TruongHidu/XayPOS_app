@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/realtime_notice.dart';
 import '../../../app/theme/app_tokens.dart';
+import '../../l10n/app_l10n.dart';
 
 class StaffRealtimeNoticeOverlay extends ConsumerWidget {
   const StaffRealtimeNoticeOverlay({super.key});
@@ -33,7 +34,7 @@ class StaffRealtimeNoticeOverlay extends ConsumerWidget {
                         const SizedBox(width: 10),
                         Expanded(child: Text(message)),
                         Semantics(
-                          label: 'Đóng thông báo',
+                          label: context.l10n.commonCloseNotice,
                           child: IconButton(
                             onPressed: notice.dismiss,
                             icon: const Icon(Icons.close),

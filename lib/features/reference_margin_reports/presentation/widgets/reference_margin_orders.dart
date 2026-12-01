@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../reports/domain/entities/report_enums.dart';
@@ -29,6 +30,7 @@ class MarginOrdersFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final desc = filter.direction == ReportSortDirection.desc;
     final scale = marginTextScale(context).clamp(1.0, 2.0);
@@ -45,7 +47,7 @@ class MarginOrdersFilters extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Mức độ đủ giá vốn',
+                l10n.marginCoverageLevelTitle,
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -57,7 +59,7 @@ class MarginOrdersFilters extends StatelessWidget {
                 children: [
                   for (final coverage in CostCoverageFilter.values)
                     ChoiceChip(
-                      label: Text(coverage.label),
+                      label: Text(marginCoverageFilterLabel(coverage, l10n)),
                       selected: filter.costCoverage == coverage,
                       onSelected: busy ? null : (_) => onCoverage(coverage),
                     ),
@@ -77,13 +79,16 @@ class MarginOrdersFilters extends StatelessWidget {
                     isExpanded: true,
                     isDense: false,
                     itemHeight: null,
-                    decoration: const InputDecoration(
-                      labelText: 'Sắp xếp theo',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l10n.commonSortBy,
+                      border: const OutlineInputBorder(),
                     ),
                     items: [
                       for (final sort in ReferenceMarginOrderSort.values)
-                        DropdownMenuItem(value: sort, child: Text(sort.label)),
+                        DropdownMenuItem(
+                          value: sort,
+                          child: Text(marginOrderSortLabel(sort, l10n)),
+                        ),
                     ],
                     onChanged: busy
                         ? null
@@ -98,8 +103,8 @@ class MarginOrdersFilters extends StatelessWidget {
                 key: ValueKey(('margin-direction', filter.direction)),
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 tooltip: desc
-                    ? 'Đang giảm dần · bấm để tăng dần'
-                    : 'Đang tăng dần · bấm để giảm dần',
+                    ? l10n.marginDirectionDescTooltip
+                    : l10n.marginDirectionAscTooltip,
                 onPressed: busy
                     ? null
                     : () => onDirection(
@@ -130,15 +135,20 @@ class MarginOrders extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final page = value.data;
     final currency = value.meta.currencyCode;
     final scale = marginTextScale(context);
     return MarginSectionCard(
-      title: 'Đơn đối chiếu ($currency)',
+      title: l10n.marginOrdersCardTitle(currency),
       icon: Icons.fact_check_outlined,
       trailing: Text(
-        '${page.totalElements} đơn · ${value.meta.fromDate.formatDisplay()} – ${value.meta.toDate.formatDisplay()}',
+        l10n.marginOrdersCountRange(
+          page.totalElements,
+          value.meta.fromDate.formatDisplay(),
+          value.meta.toDate.formatDisplay(),
+        ),
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -147,7 +157,7 @@ class MarginOrders extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (page.content.isEmpty)
-            const MarginNotice(message: 'Không có đơn phù hợp với bộ lọc này.')
+            MarginNotice(message: l10n.marginOrdersEmpty)
           else
             LayoutBuilder(
               builder: (context, constraints) {
@@ -168,7 +178,7 @@ class MarginOrders extends StatelessWidget {
             EndlessListFooter(
               hasMore: page.hasNextPage,
               failureMessage: loadMoreFailure,
-              endLabel: 'Đã hiển thị tất cả ${page.totalElements} đơn',
+              endLabel: l10n.marginOrdersShowingAll(page.totalElements),
               onLoadMore: onLoadMore,
             ),
         ],
@@ -186,7 +196,7 @@ class MarginOrders extends StatelessWidget {
   }) {
     final theme = Theme.of(context);
     return Text(
-      marginMoney(amount, value.meta.currencyCode),
+      marginMoney(amount, value.meta.currencyCode, context.l10n),
       textAlign: TextAlign.right,
       style: TextStyle(
         fontWeight: margin ? FontWeight.w600 : null,
@@ -201,6 +211,7 @@ class MarginOrders extends StatelessWidget {
   }
 
   Widget _table(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final page = value.data;
     return SingleChildScrollView(
@@ -215,15 +226,15 @@ class MarginOrders extends StatelessWidget {
         headingTextStyle: theme.textTheme.labelLarge?.copyWith(
           fontWeight: FontWeight.bold,
         ),
-        columns: const [
-          DataColumn(label: Text('Đơn / Hoàn tất')),
-          DataColumn(label: Text('Phục vụ / Nguồn')),
-          DataColumn(label: Text('Doanh số thuần'), numeric: true),
-          DataColumn(label: Text('Giá vốn'), numeric: true),
-          DataColumn(label: Text('Lãi tham chiếu'), numeric: true),
-          DataColumn(label: Text('Tỷ lệ lãi'), numeric: true),
-          DataColumn(label: Text('Độ đủ giá vốn')),
-          DataColumn(label: Text('')),
+        columns: [
+          DataColumn(label: Text(l10n.marginColOrderCompleted)),
+          DataColumn(label: Text(l10n.marginColServiceSource)),
+          DataColumn(label: Text(l10n.marginSortNetSales), numeric: true),
+          DataColumn(label: Text(l10n.marginColCost), numeric: true),
+          DataColumn(label: Text(l10n.marginSortRefMargin), numeric: true),
+          DataColumn(label: Text(l10n.marginColMarginRate), numeric: true),
+          DataColumn(label: Text(l10n.marginColCoverage)),
+          const DataColumn(label: Text('')),
         ],
         rows: [
           for (final row in page.content)
@@ -255,7 +266,7 @@ class MarginOrders extends StatelessWidget {
                   SizedBox(
                     width: 120,
                     child: Text(
-                      '${marginServiceLabel(row.serviceType)}\n${row.sourceChannel.label}',
+                      '${marginServiceLabel(row.serviceType, l10n)}\n${marginSourceChannelLabel(row.sourceChannel, l10n)}',
                     ),
                   ),
                 ),
@@ -264,7 +275,7 @@ class MarginOrders extends StatelessWidget {
                 DataCell(
                   _money(context, row.referenceMarginAmount, margin: true),
                 ),
-                DataCell(Text(marginPercent(row.referenceMarginPercent))),
+                DataCell(Text(marginPercent(row.referenceMarginPercent, l10n))),
                 DataCell(
                   SizedBox(
                     width: 220,
@@ -278,7 +289,7 @@ class MarginOrders extends StatelessWidget {
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(
                               row.costIssues
-                                  .map((issue) => issue.label)
+                                  .map((issue) => marginIssueLabel(issue, l10n))
                                   .join('; '),
                               style: theme.textTheme.bodySmall,
                             ),
@@ -293,7 +304,7 @@ class MarginOrders extends StatelessWidget {
                       minimumSize: const Size(48, 48),
                     ),
                     onPressed: () => _open(context, row),
-                    child: const Text('Chi tiết'),
+                    child: Text(l10n.staffActionDetail),
                   ),
                 ),
               ],
@@ -304,6 +315,7 @@ class MarginOrders extends StatelessWidget {
   }
 
   Widget _orderCard(BuildContext context, ReferenceMarginOrderRow row) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     Widget cell(String label, Widget child) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,7 +353,7 @@ class MarginOrders extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${marginTimestamp(row.completedAt, value.meta.timezone)} · ${marginServiceLabel(row.serviceType)} · ${row.sourceChannel.label}',
+            '${marginTimestamp(row.completedAt, value.meta.timezone)} · ${marginServiceLabel(row.serviceType, l10n)} · ${marginSourceChannelLabel(row.sourceChannel, l10n)}',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -352,19 +364,19 @@ class MarginOrders extends StatelessWidget {
             maxColumns: 4,
             spacing: 12,
             children: [
-              cell('Doanh số thuần', _money(context, row.netSalesAmount)),
+              cell(l10n.marginSortNetSales, _money(context, row.netSalesAmount)),
               cell(
-                'Giá vốn tham chiếu',
+                l10n.marginSortRefCost,
                 _money(context, row.referenceCostAmount),
               ),
               cell(
-                'Lãi tham chiếu',
+                l10n.marginSortRefMargin,
                 _money(context, row.referenceMarginAmount, margin: true),
               ),
               cell(
-                'Tỷ lệ lãi',
+                l10n.marginColMarginRate,
                 Text(
-                  marginPercent(row.referenceMarginPercent),
+                  marginPercent(row.referenceMarginPercent, l10n),
                   style: TextStyle(
                     fontStyle: row.referenceMarginPercent == null
                         ? FontStyle.italic
@@ -391,7 +403,7 @@ class MarginOrders extends StatelessWidget {
                       size: 16,
                       color: theme.colorScheme.tertiary,
                     ),
-                    label: Text(issue.label),
+                    label: Text(marginIssueLabel(issue, l10n)),
                   ),
               ],
             ),
@@ -402,7 +414,7 @@ class MarginOrders extends StatelessWidget {
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => _open(context, row),
               icon: const Icon(Icons.info_outline),
-              label: const Text('Chi tiết đối chiếu'),
+              label: Text(l10n.marginReconcileDetailBtn),
             ),
           ),
         ],

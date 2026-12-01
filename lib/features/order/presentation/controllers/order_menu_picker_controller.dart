@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/paging/endless_pages.dart';
 import '../../../../core/result/result.dart';
 import '../../../menu/domain/entities/menu_group.dart';
@@ -79,7 +80,7 @@ class OrderMenuPickerController extends OrderController {
   Future<void> load() async {
     if (!allowed) return;
     if (!query.isValid(items: true)) {
-      failure = OrderController.invalid({'q': 'Tìm kiếm tối đa 100 ký tự.'});
+      failure = OrderController.invalid({'q': currentL10n.orderErrMaxSearch});
       loading = false;
       changed();
       return;

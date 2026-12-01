@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/app_search_field.dart';
 import '../../../../core/ui/widgets/filter_panel_button.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
@@ -24,7 +25,7 @@ class TablesManagementScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canTables(session, 'TABLE_VIEW')) {
-      return const Center(child: Text('Bạn không có quyền xem bàn.'));
+      return Center(child: Text(context.l10n.tableNoViewPermission));
     }
     return const DefaultTabController(length: 2, child: _Workspace());
   }
@@ -37,6 +38,7 @@ class _Workspace extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final tabs = DefaultTabController.of(context);
     final canCreate = AccessPolicy.canTables(
       ref.watch(currentSessionProvider),
@@ -51,27 +53,35 @@ class _Workspace extends ConsumerWidget {
                   ? FloatingActionButton(
                       key: const ValueKey('tables-create-action'),
                       heroTag: 'tables-create-action',
-                      tooltip: 'Thêm bàn',
+                      tooltip: l10n.tableAddTable,
                       onPressed: () => _createTable(context, ref),
                       child: const Icon(Icons.add),
                     )
                   : FloatingActionButton(
                       key: const ValueKey('areas-create-action'),
                       heroTag: 'areas-create-action',
-                      tooltip: 'Thêm khu vực',
+                      tooltip: l10n.tableAddArea,
                       onPressed: () => _createArea(context, ref),
                       child: const Icon(Icons.add),
                     ),
             ),
-      body: const Column(
+      body: Column(
         children: [
           TabBar(
             tabs: [
-              Tab(icon: Icon(Icons.table_restaurant_outlined), text: 'Bàn'),
-              Tab(icon: Icon(Icons.layers_outlined), text: 'Khu vực'),
+              Tab(
+                icon: const Icon(Icons.table_restaurant_outlined),
+                text: l10n.tableTabTables,
+              ),
+              Tab(
+                icon: const Icon(Icons.layers_outlined),
+                text: l10n.tableTabAreas,
+              ),
             ],
           ),
-          Expanded(child: TabBarView(children: [_TablesTab(), _AreasTab()])),
+          const Expanded(
+            child: TabBarView(children: [_TablesTab(), _AreasTab()]),
+          ),
         ],
       ),
     );
@@ -103,6 +113,7 @@ class TablesHistoryAction extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     if (!AccessPolicy.canTables(
       ref.watch(currentSessionProvider),
       'TABLE_VIEW',
@@ -117,7 +128,7 @@ class TablesHistoryAction extends ConsumerWidget {
     );
     if (MediaQuery.textScalerOf(context).scale(14) >= 21) {
       return IconButton(
-        tooltip: 'Lịch sử phiên',
+        tooltip: l10n.tableSessionHistoryShort,
         onPressed: open,
         icon: const Icon(Icons.history),
       );
@@ -125,7 +136,7 @@ class TablesHistoryAction extends ConsumerWidget {
     return TextButton.icon(
       onPressed: open,
       icon: const Icon(Icons.history),
-      label: const Text('Lịch sử phiên'),
+      label: Text(l10n.tableSessionHistoryShort),
     );
   }
 }
@@ -187,6 +198,7 @@ class _TablesTabState extends ConsumerState<_TablesTab> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final c = ref.watch(restaurantTableControllerProvider);
     final filtered =
         c.query.q.isNotEmpty ||
@@ -203,12 +215,12 @@ class _TablesTabState extends ConsumerState<_TablesTab> {
             child: _ListHeader(
               search: AppSearchField(
                 controller: _search,
-                hintText: 'Tìm mã hoặc tên bàn',
+                hintText: l10n.tableSearchHint,
                 onChanged: c.search,
               ),
               filter: FilterPanelButton(
                 listenable: c,
-                title: 'Bộ lọc bàn',
+                title: l10n.tableFilterTitle,
                 onRefresh: c.load,
                 activeCount: () => [
                   c.query.areaId,
@@ -235,7 +247,7 @@ class _TablesTabState extends ConsumerState<_TablesTab> {
                     },
                     icon: const Icon(Icons.layers_outlined),
                     label: Text(
-                      c.selectedArea?.name ?? 'Tất cả khu vực',
+                      c.selectedArea?.name ?? l10n.tableAllAreas,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -243,11 +255,17 @@ class _TablesTabState extends ConsumerState<_TablesTab> {
                     key: ValueKey(('table-occupied', c.query.occupied)),
                     isExpanded: true,
                     value: c.query.occupied,
-                    decoration: tableField('Tình trạng phục vụ'),
-                    items: const [
-                      DropdownMenuItem(value: null, child: Text('Tất cả')),
-                      DropdownMenuItem(value: true, child: Text('Có khách')),
-                      DropdownMenuItem(value: false, child: Text('Trống')),
+                    decoration: tableField(l10n.tableServiceStatusLabel),
+                    items: [
+                      DropdownMenuItem(value: null, child: Text(l10n.tableAll)),
+                      DropdownMenuItem(
+                        value: true,
+                        child: Text(l10n.tableOccupied),
+                      ),
+                      DropdownMenuItem(
+                        value: false,
+                        child: Text(l10n.tableEmpty),
+                      ),
                     ],
                     onChanged: (v) =>
                         c.setQuery(c.query.copyWith(occupied: () => v)),
@@ -256,16 +274,16 @@ class _TablesTabState extends ConsumerState<_TablesTab> {
                     key: ValueKey(('table-status', c.query.status)),
                     isExpanded: true,
                     value: c.query.status,
-                    decoration: tableField('Trạng thái bàn'),
-                    items: const [
-                      DropdownMenuItem(value: null, child: Text('Tất cả')),
+                    decoration: tableField(l10n.tableStatusFilterLabel),
+                    items: [
+                      DropdownMenuItem(value: null, child: Text(l10n.tableAll)),
                       DropdownMenuItem(
                         value: TableStatus.available,
-                        child: Text('Hoạt động'),
+                        child: Text(l10n.tableStatusActiveShort),
                       ),
                       DropdownMenuItem(
                         value: TableStatus.inactive,
-                        child: Text('Ngừng hoạt động'),
+                        child: Text(l10n.settingsStatusInactive),
                       ),
                     ],
                     onChanged: (v) =>
@@ -275,15 +293,15 @@ class _TablesTabState extends ConsumerState<_TablesTab> {
                     key: ValueKey(('table-sort', c.query.sortBy)),
                     isExpanded: true,
                     value: c.query.sortBy,
-                    decoration: tableField('Sắp xếp theo'),
+                    decoration: tableField(l10n.tableSortByLabel),
                     items: [
-                      for (final e in const {
-                        'displayOrder': 'Thứ tự',
-                        'name': 'Tên bàn',
-                        'code': 'Mã bàn',
-                        'capacity': 'Sức chứa',
-                        'createdAt': 'Ngày tạo',
-                        'updatedAt': 'Cập nhật',
+                      for (final e in {
+                        'displayOrder': l10n.tableSortDisplayOrder,
+                        'name': l10n.tableNameLabel,
+                        'code': l10n.tableCodeLabel,
+                        'capacity': l10n.tableCapacityLabel,
+                        'createdAt': l10n.tableSortCreatedAt,
+                        'updatedAt': l10n.settingsTransferUpdatedLabel,
                       }.entries)
                         DropdownMenuItem(value: e.key, child: Text(e.value)),
                     ],
@@ -293,10 +311,16 @@ class _TablesTabState extends ConsumerState<_TablesTab> {
                     key: ValueKey(('table-direction', c.query.direction)),
                     isExpanded: true,
                     value: c.query.direction,
-                    decoration: tableField('Thứ tự'),
-                    items: const [
-                      DropdownMenuItem(value: 'asc', child: Text('Tăng dần')),
-                      DropdownMenuItem(value: 'desc', child: Text('Giảm dần')),
+                    decoration: tableField(l10n.tableSortDisplayOrder),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'asc',
+                        child: Text(l10n.tableSortDirectionAsc),
+                      ),
+                      DropdownMenuItem(
+                        value: 'desc',
+                        child: Text(l10n.tableSortDirectionDesc),
+                      ),
                     ],
                     onChanged: (v) =>
                         c.setQuery(c.query.copyWith(direction: v)),
@@ -327,24 +351,23 @@ class _TablesTabState extends ConsumerState<_TablesTab> {
                       ? EmptyState(
                           icon: Icons.search_off,
                           message: c.query.q.isEmpty
-                              ? 'Không có bàn phù hợp bộ lọc.'
-                              : 'Không có bàn khớp “${c.query.q}”.',
-                          hint: 'Thử mã hoặc tên khác, hoặc xóa bộ lọc.',
+                              ? l10n.tableEmptyFilter
+                              : l10n.tableEmptySearch(c.query.q),
+                          hint: l10n.tableEmptySearchHint,
                           action: OutlinedButton(
                             onPressed: _clearAll,
-                            child: const Text('Xóa tìm kiếm và bộ lọc'),
+                            child: Text(l10n.tableClearSearchAndFilter),
                           ),
                         )
                       : EmptyState(
                           icon: Icons.table_restaurant_outlined,
-                          message: 'Chưa có bàn nào.',
-                          hint:
-                              'Thêm bàn để nhân viên chọn bàn khi gọi món và khách quét QR tại bàn.',
+                          message: l10n.tableEmptyList,
+                          hint: l10n.tableEmptyListHint,
                           action: c.can('TABLE_CREATE')
                               ? FilledButton.icon(
                                   onPressed: () => _createTable(context, ref),
                                   icon: const Icon(Icons.add),
-                                  label: const Text('Thêm bàn'),
+                                  label: Text(l10n.tableAddTable),
                                 )
                               : null,
                         ),
@@ -361,7 +384,7 @@ class _TablesTabState extends ConsumerState<_TablesTab> {
                   EndlessListFooter(
                     hasMore: c.hasMore,
                     failureMessage: c.endless.failure?.message,
-                    endLabel: 'Đã hiển thị tất cả ${c.totalElements} bàn',
+                    endLabel: l10n.tableFooterAllShown(c.totalElements),
                     onLoadMore: c.loadMore,
                   ),
               ],
@@ -375,19 +398,29 @@ class _TablesTabState extends ConsumerState<_TablesTab> {
 
 /// How a table reads at a glance: a word and an icon, not only the colour of
 /// the strip on top.
-(String, AppTone, IconData) tableServiceState(RestaurantTable table) {
+(String, AppTone, IconData) tableServiceState(
+  RestaurantTable table, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
   final session = table.currentSession;
   if (table.status == TableStatus.inactive) {
-    return ('Ngừng hoạt động', AppTone.neutral, Icons.pause_circle_outline);
+    return (
+      t.settingsStatusInactive,
+      AppTone.neutral,
+      Icons.pause_circle_outline,
+    );
   }
   if (table.occupied) {
     return (
-      'Có khách${session == null ? '' : ' · ${session.guestCount} người'}',
+      session == null
+          ? t.tableOccupied
+          : t.tableOccupiedWithGuests(session.guestCount),
       AppTone.warning,
       Icons.groups_outlined,
     );
   }
-  return ('Trống', AppTone.success, Icons.check_circle_outline);
+  return (t.tableEmpty, AppTone.success, Icons.check_circle_outline);
 }
 
 class _TableCard extends ConsumerWidget {
@@ -395,9 +428,10 @@ class _TableCard extends ConsumerWidget {
   final RestaurantTable table;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final (label, tone, icon) = tableServiceState(table);
+    final (label, tone, icon) = tableServiceState(table, l10n);
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
@@ -451,7 +485,7 @@ class _TableCard extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.only(right: AppSpacing.sm),
                     child: Text(
-                      '${table.code} · ${table.area?.name ?? 'Chưa gán khu vực'}',
+                      '${table.code} · ${table.area?.name ?? l10n.tableUnassignedArea}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: muted,
@@ -468,7 +502,7 @@ class _TableCard extends ConsumerWidget {
                       const SizedBox(width: AppSpacing.xs),
                       Flexible(
                         child: Text(
-                          'Sức chứa ${table.capacity} người',
+                          l10n.tableCardCapacity(table.capacity),
                           style: muted,
                         ),
                       ),
@@ -523,6 +557,7 @@ class _AreasTabState extends ConsumerState<_AreasTab> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final c = ref.watch(tableAreaControllerProvider);
     final filtered = c.query.q.isNotEmpty || c.query.active != null;
     return RefreshIndicator(
@@ -535,12 +570,12 @@ class _AreasTabState extends ConsumerState<_AreasTab> {
             child: _ListHeader(
               search: AppSearchField(
                 controller: _search,
-                hintText: 'Tìm khu vực',
+                hintText: l10n.tableSearchAreaHint,
                 onChanged: c.search,
               ),
               filter: FilterPanelButton(
                 listenable: c,
-                title: 'Bộ lọc khu vực',
+                title: l10n.tableAreaFilterTitle,
                 onRefresh: c.load,
                 activeCount: () => c.query.active == null ? 0 : 1,
                 onClear: () => c.setQuery(c.query.copyWith(active: () => null)),
@@ -549,13 +584,16 @@ class _AreasTabState extends ConsumerState<_AreasTab> {
                     key: ValueKey(('area-active', c.query.active)),
                     isExpanded: true,
                     value: c.query.active,
-                    decoration: tableField('Trạng thái'),
-                    items: const [
-                      DropdownMenuItem(value: null, child: Text('Tất cả')),
-                      DropdownMenuItem(value: true, child: Text('Hoạt động')),
+                    decoration: tableField(l10n.settingsRestaurantStatus),
+                    items: [
+                      DropdownMenuItem(value: null, child: Text(l10n.tableAll)),
+                      DropdownMenuItem(
+                        value: true,
+                        child: Text(l10n.tableStatusActiveShort),
+                      ),
                       DropdownMenuItem(
                         value: false,
-                        child: Text('Ngừng hoạt động'),
+                        child: Text(l10n.settingsStatusInactive),
                       ),
                     ],
                     onChanged: (v) =>
@@ -565,13 +603,13 @@ class _AreasTabState extends ConsumerState<_AreasTab> {
                     key: ValueKey(('area-sort', c.query.sortBy)),
                     isExpanded: true,
                     value: c.query.sortBy,
-                    decoration: tableField('Sắp xếp theo'),
+                    decoration: tableField(l10n.tableSortByLabel),
                     items: [
-                      for (final e in const {
-                        'displayOrder': 'Thứ tự',
-                        'name': 'Tên khu vực',
-                        'createdAt': 'Ngày tạo',
-                        'updatedAt': 'Cập nhật',
+                      for (final e in {
+                        'displayOrder': l10n.tableSortDisplayOrder,
+                        'name': l10n.tableAreaName,
+                        'createdAt': l10n.tableSortCreatedAt,
+                        'updatedAt': l10n.settingsTransferUpdatedLabel,
                       }.entries)
                         DropdownMenuItem(value: e.key, child: Text(e.value)),
                     ],
@@ -581,10 +619,16 @@ class _AreasTabState extends ConsumerState<_AreasTab> {
                     key: ValueKey(('area-direction', c.query.direction)),
                     isExpanded: true,
                     value: c.query.direction,
-                    decoration: tableField('Thứ tự'),
-                    items: const [
-                      DropdownMenuItem(value: 'asc', child: Text('Tăng dần')),
-                      DropdownMenuItem(value: 'desc', child: Text('Giảm dần')),
+                    decoration: tableField(l10n.tableSortDisplayOrder),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'asc',
+                        child: Text(l10n.tableSortDirectionAsc),
+                      ),
+                      DropdownMenuItem(
+                        value: 'desc',
+                        child: Text(l10n.tableSortDirectionDesc),
+                      ),
                     ],
                     onChanged: (v) =>
                         c.setQuery(c.query.copyWith(direction: v)),
@@ -610,9 +654,9 @@ class _AreasTabState extends ConsumerState<_AreasTab> {
                       ? EmptyState(
                           icon: Icons.search_off,
                           message: c.query.q.isEmpty
-                              ? 'Không có khu vực phù hợp bộ lọc.'
-                              : 'Không có khu vực khớp “${c.query.q}”.',
-                          hint: 'Thử tên khác, hoặc xóa bộ lọc.',
+                              ? l10n.tableAreaEmptyFilter
+                              : l10n.tableAreaEmptySearch(c.query.q),
+                          hint: l10n.tableAreaEmptySearchHint,
                           action: OutlinedButton(
                             onPressed: () {
                               _search.clear();
@@ -620,18 +664,18 @@ class _AreasTabState extends ConsumerState<_AreasTab> {
                                 c.query.copyWith(q: '', active: () => null),
                               );
                             },
-                            child: const Text('Xóa tìm kiếm và bộ lọc'),
+                            child: Text(l10n.tableClearSearchAndFilter),
                           ),
                         )
                       : EmptyState(
                           icon: Icons.layers_outlined,
-                          message: 'Chưa có khu vực nào.',
-                          hint: 'Chia bàn theo tầng hoặc khu để dễ tìm.',
+                          message: l10n.tableAreaEmptyList,
+                          hint: l10n.tableAreaEmptyListHint,
                           action: c.can('TABLE_CREATE')
                               ? FilledButton.icon(
                                   onPressed: () => _createArea(context, ref),
                                   icon: const Icon(Icons.add),
-                                  label: const Text('Thêm khu vực'),
+                                  label: Text(l10n.tableAddArea),
                                 )
                               : null,
                         ),
@@ -669,7 +713,7 @@ class _AreasTabState extends ConsumerState<_AreasTab> {
                   EndlessListFooter(
                     hasMore: c.hasMore,
                     failureMessage: c.endless.failure?.message,
-                    endLabel: 'Đã hiển thị tất cả ${c.totalElements} khu vực',
+                    endLabel: l10n.tableAreaFooterAllShown(c.totalElements),
                     onLoadMore: c.loadMore,
                   ),
               ],
@@ -695,6 +739,7 @@ class _AreaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(
@@ -744,10 +789,15 @@ class _AreaRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: muted,
                     ),
-                  Text('Thứ tự hiển thị: ${area.displayOrder}', style: muted),
+                  Text(
+                    l10n.tableAreaDisplayOrderPrefix(area.displayOrder),
+                    style: muted,
+                  ),
                   const SizedBox(height: AppSpacing.xs),
                   StatusBadge(
-                    label: area.active ? 'Đang hoạt động' : 'Ngừng hoạt động',
+                    label: area.active
+                        ? l10n.settingsStatusActive
+                        : l10n.settingsStatusInactive,
                     tone: area.active ? AppTone.success : AppTone.neutral,
                     icon: area.active
                         ? Icons.check_circle_outline
@@ -757,21 +807,28 @@ class _AreaRow extends StatelessWidget {
               ),
             ),
             PopupMenuButton<String>(
-              tooltip: 'Thao tác cho ${area.name}',
+              tooltip: l10n.tableActionsFor(area.name),
               enabled: !busy,
               onSelected: onAction,
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'detail', child: Text('Chi tiết')),
+                PopupMenuItem(
+                  value: 'detail',
+                  child: Text(l10n.tableDetailShort),
+                ),
                 if (canUpdate) ...[
-                  const PopupMenuItem(value: 'edit', child: Text('Sửa')),
+                  PopupMenuItem(value: 'edit', child: Text(l10n.commonEdit)),
                   PopupMenuItem(
                     value: 'status',
-                    child: Text(area.active ? 'Tắt khu vực' : 'Bật khu vực'),
+                    child: Text(
+                      area.active
+                          ? l10n.tableDisableAreaAction
+                          : l10n.tableEnableAreaAction,
+                    ),
                   ),
                   const PopupMenuDivider(),
                   PopupMenuItem(
                     value: 'delete',
-                    child: Text('Xóa', style: danger),
+                    child: Text(l10n.tableDeleteShort, style: danger),
                   ),
                 ],
               ],

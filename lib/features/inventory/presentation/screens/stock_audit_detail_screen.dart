@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../domain/entities/stock_audit.dart';
@@ -18,22 +19,26 @@ class StockAuditDetailScreen extends ConsumerWidget {
   const StockAuditDetailScreen({super.key, required this.id});
   final String id;
   Future<void> _start(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
     final c = ref.read(stockAuditDetailProvider(id));
     if (!c.headerEditable || c.audit?.status != StockAuditStatus.draft) return;
     if (await confirmAuditAction(
       context,
       ref,
       permission: 'STOCK_AUDIT_MANAGE',
-      title: 'Bắt đầu kiểm kê?',
-      message:
-          '${c.audit!.auditCode} · ${c.audit!.warehouseName}\n\nHệ thống chốt toàn bộ hàng hóa được theo dõi, gồm cả hàng hóa ngừng hoạt động. Kho vẫn có thể phát sinh giao dịch; nhập, xuất hoặc chế biến có thể khiến bạn phải hủy phiên và đếm lại. Nên kiểm kê lúc ít giao dịch.',
-      confirm: 'Bắt đầu kiểm kê',
+      title: l10n.invStartAuditTitle,
+      message: l10n.invStartAuditMessage(
+        c.audit!.auditCode,
+        c.audit!.warehouseName,
+      ),
+      confirm: l10n.invStartAuditAction,
     )) {
       await c.startCounting();
     }
   }
 
   Future<void> _confirm(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
     final c = ref.read(stockAuditDetailProvider(id));
     if (!c.canPost) return;
     final a = c.audit!;
@@ -41,10 +46,16 @@ class StockAuditDetailScreen extends ConsumerWidget {
       context,
       ref,
       permission: 'STOCK_AUDIT_CONFIRM',
-      title: 'Chốt kiểm kê?',
-      message:
-          '${a.auditCode}\n${a.warehouseName} · ${a.warehouseCode}\nĐã đếm ${a.countedItemCount}/${a.itemCount} · ${a.changedItemCount} dòng chênh lệch\n\nThao tác có thể điều chỉnh tồn vật lý bằng chứng từ tự động. Máy chủ sẽ kiểm tra tồn đang giữ và biến động kể từ lúc bắt đầu. Phiên đã chốt chỉ đọc.',
-      confirm: 'Chốt kiểm kê',
+      title: l10n.invConfirmAuditTitle,
+      message: l10n.invConfirmAuditMessage(
+        a.auditCode,
+        a.warehouseName,
+        a.warehouseCode,
+        a.countedItemCount,
+        a.itemCount,
+        a.changedItemCount,
+      ),
+      confirm: l10n.invConfirmAuditAction,
     )) {
       await c.post();
       if (c.snapshotStale && context.mounted) await _stale(context, ref);
@@ -90,19 +101,18 @@ class StockAuditDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canViewStockAudits(session)) {
-      return const Center(
-        child: Text('Bạn chưa có quyền hoặc tính năng xem kiểm kê kho.'),
-      );
+      return Center(child: Text(l10n.invNoAuditViewPerm));
     }
     final c = ref.watch(stockAuditDetailProvider(id)), a = c.audit;
     final page = StockAuditPageFrame(
-      title: a?.auditCode ?? 'Chi tiết kiểm kê',
+      title: a?.auditCode ?? l10n.invAuditDetailTitle,
       onRefresh: c.load,
       actions: [
         IconButton(
-          tooltip: 'Tải lại kiểm kê, giữ bản nhập',
+          tooltip: l10n.invReloadAuditKeepDraftTooltip,
           onPressed: c.busy || c.loading ? null : c.load,
           icon: const Icon(Icons.refresh),
         ),
@@ -110,21 +120,21 @@ class StockAuditDetailScreen extends ConsumerWidget {
           FilledButton.icon(
             onPressed: () => _start(context, ref),
             icon: const Icon(Icons.play_arrow),
-            label: const Text('Bắt đầu kiểm kê'),
+            label: Text(l10n.invStartAuditAction),
           ),
         // Less frequent, and cancelling is not undone: kept apart from the
         // main button.
         if (c.headerEditable)
           PopupMenuButton<String>(
-            tooltip: 'Thao tác phiên',
+            tooltip: l10n.invAuditSessionActionsTooltip,
             icon: const Icon(Icons.more_vert),
             onSelected: (v) => _note(context, ref, cancel: v == 'cancel'),
             itemBuilder: (menuContext) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'note',
                 child: ListTile(
-                  leading: Icon(Icons.edit_note),
-                  title: Text('Sửa ghi chú'),
+                  leading: const Icon(Icons.edit_note),
+                  title: Text(l10n.invEditNote),
                 ),
               ),
               const PopupMenuDivider(),
@@ -136,14 +146,12 @@ class StockAuditDetailScreen extends ConsumerWidget {
                     color: Theme.of(menuContext).colorScheme.error,
                   ),
                   title: Text(
-                    'Hủy phiên',
+                    l10n.invCancelAuditSession,
                     style: TextStyle(
                       color: Theme.of(menuContext).colorScheme.error,
                     ),
                   ),
-                  subtitle: const Text(
-                    'Không thay đổi tồn, vẫn giữ bảng số đếm đã lưu',
-                  ),
+                  subtitle: Text(l10n.invCancelAuditSubtitle),
                 ),
               ),
             ],
@@ -189,7 +197,7 @@ class StockAuditDetailScreen extends ConsumerWidget {
                       children: [
                         StockAuditStatusBadge(a.status),
                         InventoryBadge(
-                          '${a.changedItemCount} dòng chênh lệch',
+                          l10n.invChangedLinesBadge(a.changedItemCount),
                           warning: a.changedItemCount > 0,
                         ),
                       ],
@@ -204,13 +212,21 @@ class StockAuditDetailScreen extends ConsumerWidget {
                     const SizedBox(height: 8),
                     if (a.note != null) Text(a.note!),
                     for (final (label, at, by) in [
-                      ('Tạo', a.createdAt, a.createdBy),
+                      (l10n.invAuditEventCreated, a.createdAt, a.createdBy),
                       if (a.startedAt != null)
-                        ('Bắt đầu', a.startedAt!, a.startedBy),
+                        (l10n.invAuditEventStarted, a.startedAt!, a.startedBy),
                       if (a.confirmedAt != null)
-                        ('Chốt', a.confirmedAt!, a.confirmedBy),
+                        (
+                          l10n.invAuditEventConfirmed,
+                          a.confirmedAt!,
+                          a.confirmedBy,
+                        ),
                       if (a.cancelledAt != null)
-                        ('Hủy', a.cancelledAt!, a.cancelledBy),
+                        (
+                          l10n.invAuditEventCancelled,
+                          a.cancelledAt!,
+                          a.cancelledBy,
+                        ),
                     ])
                       Text(
                         '$label ${formatLocalDate(at)} · ${_shortId(by)}',
@@ -227,13 +243,13 @@ class StockAuditDetailScreen extends ConsumerWidget {
                           ),
                           icon: const Icon(Icons.receipt_long_outlined),
                           label: Text(
-                            'Xem chứng từ điều chỉnh ${a.adjustmentDocumentCode ?? ''}',
+                            l10n.invViewAdjustmentDoc(
+                              a.adjustmentDocumentCode ?? '',
+                            ),
                           ),
                         )
                       else
-                        const Text(
-                          'Số đếm khớp hệ thống, không phát sinh điều chỉnh.',
-                        ),
+                        Text(l10n.invAuditNoAdjustmentNeeded),
                     ],
                   ],
                 ),
@@ -241,18 +257,14 @@ class StockAuditDetailScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             if (a.status == StockAuditStatus.draft)
-              const Text(
-                'Phiên nháp chưa có bảng số đếm. Nhấn “Bắt đầu kiểm kê” để chốt phạm vi và dữ liệu hệ thống.',
-              )
+              Text(l10n.invAuditDraftNoSheetHint)
             else ...[
               if (a.status == StockAuditStatus.counting &&
                   c.stockMayHaveChanged &&
                   !c.snapshotStale)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    'Trong lúc đếm có đơn hàng hoặc phiếu kho mới. Bạn cứ đếm tiếp; hệ thống sẽ tự kiểm tra lại khi chốt.',
-                  ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(l10n.invAuditStockMovedHint),
                 ),
               StockAuditCountSheet(auditId: id),
             ],
@@ -293,13 +305,14 @@ class _CountProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final a = audit;
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Đã đếm ${a.countedItemCount}/${a.itemCount}',
+          l10n.invCountedProgress(a.countedItemCount, a.itemCount),
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -307,7 +320,10 @@ class _CountProgress extends StatelessWidget {
         if (a.itemCount > 0) ...[
           const SizedBox(height: 6),
           Semantics(
-            label: 'Đã đếm ${a.countedItemCount} trên ${a.itemCount} dòng',
+            label: l10n.invCountedProgressSemantics(
+              a.countedItemCount,
+              a.itemCount,
+            ),
             excludeSemantics: true,
             child: ClipRRect(
               borderRadius: AppRadius.pillAll,
@@ -331,6 +347,7 @@ class _ClosedBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final cancelled = audit.status == StockAuditStatus.cancelled;
     final at = cancelled ? audit.cancelledAt : audit.confirmedAt;
     final tone = context.tone(cancelled ? AppTone.neutral : AppTone.success);
@@ -358,8 +375,8 @@ class _ClosedBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${cancelled ? 'Phiên đã hủy' : 'Phiên đã chốt'}'
-                      '${at == null ? '' : ' lúc ${formatLocalDate(at)}'}',
+                      '${cancelled ? l10n.invAuditSessionCancelled : l10n.invAuditSessionConfirmed}'
+                      '${at == null ? '' : l10n.invAtTimeSuffix(formatLocalDate(at))}',
                       style: theme.textTheme.titleSmall?.copyWith(
                         color: tone.foreground,
                         fontWeight: FontWeight.w700,
@@ -367,8 +384,8 @@ class _ClosedBanner extends StatelessWidget {
                     ),
                     Text(
                       cancelled
-                          ? 'Không thay đổi tồn. Chỉ xem, không sửa được.'
-                          : 'Chỉ xem, không sửa được.',
+                          ? l10n.invAuditCancelledReadOnly
+                          : l10n.invAuditConfirmedReadOnly,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: tone.foreground,
                       ),
@@ -400,6 +417,7 @@ class _AuditBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final c = controller, a = audit;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -409,10 +427,10 @@ class _AuditBar extends StatelessWidget {
     final reason = !showConfirm || c.canPost || c.snapshotStale
         ? null
         : c.dirty
-        ? 'Lưu hết bản nhập trước khi chốt kiểm kê.'
+        ? l10n.invAuditSaveDraftsBeforeConfirm
         : a.countedItemCount != a.itemCount
-        ? 'Còn dòng chưa đếm trên toàn phiên. Dùng bộ lọc “Chưa đếm” để tìm.'
-        : 'Chưa thể chốt khi đang tải, xử lý hoặc cần đối chiếu dữ liệu.';
+        ? l10n.invAuditUncountedRemaining
+        : l10n.invAuditCannotConfirmBusy;
     return Material(
       color: colors.surface,
       child: DecoratedBox(
@@ -442,14 +460,14 @@ class _AuditBar extends StatelessWidget {
                       overflowSpacing: 6,
                       children: [
                         Text(
-                          '${c.dirtyCount} dòng chưa lưu${c.headerNoteDraft != null ? ' · Có ghi chú chưa lưu' : ''}',
+                          '${l10n.invUnsavedLinesCount(c.dirtyCount)}${c.headerNoteDraft != null ? l10n.invUnsavedNoteSuffix : ''}',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         OutlinedButton.icon(
                           key: const ValueKey('audit-save-drafts'),
                           onPressed: c.canSaveDrafts ? c.saveDrafts : null,
                           icon: const Icon(Icons.save_outlined),
-                          label: const Text('Lưu bản nhập'),
+                          label: Text(l10n.invSaveDrafts),
                         ),
                       ],
                     ),
@@ -465,14 +483,17 @@ class _AuditBar extends StatelessWidget {
                         TextSpan(
                           children: [
                             TextSpan(
-                              text:
-                                  'Đã đếm ${a.countedItemCount}/${a.itemCount}',
+                              text: l10n.invCountedProgress(
+                                a.countedItemCount,
+                                a.itemCount,
+                              ),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             TextSpan(
-                              text: ' · ${a.changedItemCount} dòng chênh lệch',
+                              text:
+                                  ' · ${l10n.invChangedLinesBadge(a.changedItemCount)}',
                               style: muted,
                             ),
                           ],
@@ -488,7 +509,7 @@ class _AuditBar extends StatelessWidget {
                                 ),
                               )
                             : const Icon(Icons.fact_check_outlined),
-                        label: const Text('Chốt kiểm kê'),
+                        label: Text(l10n.invConfirmAuditAction),
                       ),
                     ],
                   ),
@@ -506,6 +527,7 @@ class _AuditReview extends ConsumerWidget {
   final StockAuditDetailController controller;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = controller;
     return Card(
       child: Padding(
@@ -513,14 +535,12 @@ class _AuditReview extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Cần đối chiếu dữ liệu',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            Text(
+              l10n.invAuditReviewTitle,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Số bạn đã nhập vẫn được giữ. Hãy tải lại để xem dữ liệu mới nhất trước khi tiếp tục.',
-            ),
+            Text(l10n.invAuditReviewMessage),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -528,12 +548,12 @@ class _AuditReview extends ConsumerWidget {
                 OutlinedButton.icon(
                   onPressed: c.busy ? null : c.verify,
                   icon: const Icon(Icons.sync),
-                  label: const Text('Tải và đối chiếu'),
+                  label: Text(l10n.invLoadAndReconcile),
                 ),
                 if (c.hasCompared && c.pendingCommand == null)
                   FilledButton(
                     onPressed: c.busy ? null : c.acknowledgeReview,
-                    child: const Text('Đã đối chiếu, tiếp tục'),
+                    child: Text(l10n.invReconciledContinue),
                   ),
                 if (c.hasCompared &&
                     c.pendingCommand != null &&
@@ -544,7 +564,7 @@ class _AuditReview extends ConsumerWidget {
                     }.contains(c.pendingCommand!.kind))
                   FilledButton(
                     onPressed: c.busy ? null : c.retryPendingTransition,
-                    child: const Text('Thử lại đúng yêu cầu ban đầu'),
+                    child: Text(l10n.invRetryExactOriginal),
                   ),
                 if (c.hasCompared &&
                     c.pendingCommand != null &&
@@ -560,15 +580,14 @@ class _AuditReview extends ConsumerWidget {
                               context,
                               ref,
                               permission: 'STOCK_AUDIT_MANAGE',
-                              title: 'Đã đối chiếu bản nhập?',
-                              message:
-                                  'Chưa xác nhận được lần lưu vừa rồi đã áp dụng hay chưa. Chỉ tiếp tục sau khi đã đối chiếu các dòng và ghi chú với dữ liệu máy chủ. Thao tác này giữ bản nhập và không tự gửi lại.',
-                              confirm: 'Đã đối chiếu, giữ bản nhập',
+                              title: l10n.invReconcileDraftTitle,
+                              message: l10n.invReconcileDraftMessage,
+                              confirm: l10n.invReconciledKeepDraft,
                             )) {
                               c.acknowledgeUnappliedPatch();
                             }
                           },
-                    child: const Text('Tiếp tục sửa sau đối chiếu'),
+                    child: Text(l10n.invContinueEditingAfterReconcile),
                   ),
               ],
             ),
@@ -603,15 +622,18 @@ class _AuditNoteEditorState extends ConsumerState<_AuditNoteEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final c = ref.watch(stockAuditDetailProvider(widget.auditId));
     return InventoryDialogFrame(
-      title: widget.cancel ? 'Hủy phiên kiểm kê?' : 'Sửa ghi chú kiểm kê',
+      title: widget.cancel
+          ? l10n.invCancelAuditDialogTitle
+          : l10n.invEditAuditNoteTitle,
       busy: c.busy,
       actions: [
         if (widget.cancel)
           TextButton(
             onPressed: c.busy ? null : () => Navigator.of(context).pop(),
-            child: const Text('Không hủy'),
+            child: Text(l10n.invDoNotCancel),
           ),
         FilledButton(
           style: widget.cancel
@@ -630,13 +652,17 @@ class _AuditNoteEditorState extends ConsumerState<_AuditNoteEditor> {
                     Navigator.of(context).pop(true);
                   }
                 },
-          child: Text(widget.cancel ? 'Xác nhận hủy phiên' : 'Lưu ghi chú'),
+          child: Text(
+            widget.cancel ? l10n.invConfirmCancelAudit : l10n.invSaveNote,
+          ),
         ),
       ],
       children: [
         if (widget.cancel)
           Text(
-            'Hủy phiên không thay đổi tồn và vẫn giữ bảng số đếm đã lưu.${c.dirty ? ' ${c.dirtyCount} dòng đang nhập chưa lưu sẽ được bỏ sau khi hủy thành công.' : ''} Để trống ghi chú sẽ giữ ghi chú cũ.',
+            l10n.invCancelAuditDialogBody(
+              c.dirty ? l10n.invCancelAuditDirtyPart(c.dirtyCount) : '',
+            ),
           ),
         const SizedBox(height: 12),
         TextField(
@@ -648,15 +674,12 @@ class _AuditNoteEditorState extends ConsumerState<_AuditNoteEditor> {
           onChanged: widget.cancel ? null : c.setHeaderNoteDraft,
           decoration: inventoryField(
             widget.cancel
-                ? 'Lý do / ghi chú (tùy chọn)'
-                : 'Ghi chú (để trống để xóa)',
+                ? l10n.invCancelReasonOptionalField
+                : l10n.invNoteBlankToClearField,
           ),
         ),
         InventoryFailurePanel(failure: c.failure),
-        if (c.requiresReview)
-          const Text(
-            'Đóng cửa sổ để đối chiếu dữ liệu. Ghi chú đang soạn được giữ để bạn mở lại và tiếp tục.',
-          ),
+        if (c.requiresReview) Text(l10n.invCloseDialogToReconcileNote),
       ],
     );
   }

@@ -5,6 +5,7 @@ import '../../../../app/providers.dart'
     show authControllerProvider, currentSessionProvider;
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../inventory/presentation/widgets/stock_widgets.dart'
     show stockDetailLocation;
 import '../../domain/entities/cashbook_records.dart';
@@ -81,7 +82,9 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
           content: Text(
-            'Đã hủy phiếu chi ${_controller.expense?.expenseCode ?? ''}.',
+            context.l10n.cashbookVoidSuccess(
+              _controller.expense?.expenseCode ?? '',
+            ),
           ),
         ),
       );
@@ -90,6 +93,7 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     final timezone = ref.watch(
       cashbookRangeProvider.select((c) => c.meta?.timezone),
@@ -106,7 +110,7 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
         return PopScope(
           canPop: !c.voiding,
           child: CashbookDialogFrame(
-            title: expense?.expenseCode ?? 'Phiếu chi',
+            title: expense?.expenseCode ?? l10n.cashbookExpenseTitleFallback,
             subtitle: expense?.categoryName,
             icon: Icons.request_quote_outlined,
             actions: [
@@ -118,11 +122,11 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
                   ),
                   onPressed: () => setState(() => _voidOpen = true),
                   icon: const Icon(Icons.block),
-                  label: const Text('Hủy phiếu ghi nhầm'),
+                  label: Text(l10n.cashbookVoidAction),
                 ),
               FilledButton(
                 onPressed: c.voiding ? null : () => Navigator.of(context).pop(),
-                child: const Text('Đóng'),
+                child: Text(l10n.commonClose),
               ),
             ],
             body: expense == null
@@ -132,7 +136,7 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
                           tone: CashbookNoticeTone.error,
                           action: TextButton(
                             onPressed: c.load,
-                            child: const Text('Thử lại'),
+                            child: Text(l10n.commonRetry),
                           ),
                         )
                       : const SizedBox(
@@ -151,6 +155,7 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
     CashbookExpense expense,
     String? timezone,
   ) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final c = _controller;
     final appSession = ref.read(authControllerProvider).state.session;
@@ -160,7 +165,9 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
     final userId = appSession?.authenticatedUser.id;
     String person(String? id) => id == null
         ? '—'
-        : (id == userId ? 'Bạn' : 'Nhân viên ${id.substring(0, 8)}');
+        : (id == userId
+              ? l10n.cashbookPersonYou
+              : l10n.cashbookPersonStaff(id.substring(0, 8)));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -188,26 +195,38 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
                 ),
               ),
             ),
-            CashbookBadge.status(theme.colorScheme, expense.status),
+            CashbookBadge.status(theme.colorScheme, expense.status, l10n),
           ],
         ),
         const SizedBox(height: 12),
         _Section(
-          title: 'Thanh toán',
+          title: l10n.reportColPayment,
           rows: [
-            ('Ngày thực chi', cashbookDateTime(expense.expenseAt, timezone)),
-            ('Phương thức', expense.paymentMethod.label),
-            ('Người nhận', expense.payeeName ?? '—'),
-            ('Mã tham chiếu', expense.referenceNo ?? '—'),
+            (
+              l10n.cashbookDetailPaidAt,
+              cashbookDateTime(expense.expenseAt, timezone),
+            ),
+            (
+              l10n.cashbookMethodLabel,
+              cashbookPaymentMethodLabel(expense.paymentMethod, l10n),
+            ),
+            (l10n.cashbookDetailPayee, expense.payeeName ?? '—'),
+            (l10n.cashbookDetailRefNo, expense.referenceNo ?? '—'),
           ],
         ),
         if (expense.stockDocumentId != null)
           _Section(
-            title: 'Nguồn liên kết',
+            title: l10n.cashbookDetailLinkedSource,
             rows: [
-              ('Phiếu nhập', expense.sourceDocumentCode ?? '—'),
+              (
+                l10n.cashbookSourceReceiptFallback,
+                expense.sourceDocumentCode ?? '—',
+              ),
               if (expense.sourceCurrencyStatus?.apiCode == 'UNKNOWN')
-                ('Tiền tệ phiếu nhập', 'Chưa rõ'),
+                (
+                  l10n.cashbookDetailReceiptCurrency,
+                  l10n.cashbookDetailUnknownShort,
+                ),
             ],
             action: canOpenReceipt
                 ? TextButton.icon(
@@ -218,31 +237,37 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
                       );
                     },
                     icon: const Icon(Icons.open_in_new, size: 16),
-                    label: const Text('Mở phiếu nhập'),
+                    label: Text(l10n.cashbookDetailOpenReceipt),
                   )
                 : null,
           ),
         if (expense.note != null)
-          _Section(title: 'Ghi chú', rows: [('', expense.note!)]),
+          _Section(
+            title: l10n.qrReviewNoteLabel,
+            rows: [('', expense.note!)],
+          ),
         _Section(
-          title: 'Ghi sổ',
+          title: l10n.cashbookDetailBookkeeping,
           rows: [
-            ('Người ghi', person(expense.createdBy)),
-            ('Thời điểm ghi sổ', cashbookDateTime(expense.createdAt, timezone)),
+            (l10n.cashbookDetailRecordedBy, person(expense.createdBy)),
+            (
+              l10n.cashbookDetailRecordedAt,
+              cashbookDateTime(expense.createdAt, timezone),
+            ),
           ],
         ),
         if (expense.isVoided)
           _Section(
-            title: 'Đã hủy',
+            title: l10n.cashbookStatusVoided,
             rows: [
-              ('Người hủy', person(expense.voidedBy)),
+              (l10n.cashbookDetailVoidedBy, person(expense.voidedBy)),
               (
-                'Thời điểm hủy',
+                l10n.cashbookDetailVoidedAt,
                 expense.voidedAt == null
                     ? '—'
                     : cashbookDateTime(expense.voidedAt!, timezone),
               ),
-              ('Lý do', expense.voidReason ?? '—'),
+              (l10n.cashbookDetailReason, expense.voidReason ?? '—'),
             ],
           ),
         if (_voidOpen && !expense.isVoided) ...[
@@ -257,18 +282,14 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Hủy phiếu ghi nhầm',
+                  l10n.cashbookVoidAction,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.error,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Phiếu giữ nguyên lịch sử nhưng không còn tính vào tổng chi. '
-                  'Không hoàn tiền, không thay đổi tồn kho. Báo cáo các kỳ trước có thể thay đổi. '
-                  'Nếu ghi sai, hãy lập phiếu thay thế sau khi hủy.',
-                ),
+                Text(l10n.cashbookVoidWarning),
                 const SizedBox(height: 12),
                 TextField(
                   key: const ValueKey('expense-void-reason'),
@@ -278,8 +299,8 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
                   minLines: 2,
                   maxLines: 4,
                   decoration: InputDecoration(
-                    labelText: 'Lý do hủy *',
-                    hintText: 'Ví dụ: ghi nhầm số tiền, sẽ lập phiếu thay thế',
+                    labelText: l10n.cashbookVoidReasonLabel,
+                    hintText: l10n.cashbookVoidReasonHint,
                     border: const OutlineInputBorder(),
                     errorText: _reasonError,
                   ),
@@ -292,7 +313,7 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
                       onPressed: c.voiding
                           ? null
                           : () => setState(() => _voidOpen = false),
-                      child: const Text('Thôi'),
+                      child: Text(l10n.cashbookVoidDismissBtn),
                     ),
                     FilledButton.icon(
                       key: const ValueKey('expense-void-confirm'),
@@ -308,7 +329,7 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.block),
-                      label: const Text('Xác nhận hủy'),
+                      label: Text(l10n.cashbookVoidConfirmBtn),
                     ),
                   ],
                 ),

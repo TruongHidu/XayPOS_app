@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../core/auth/access_policy.dart';
+import '../core/l10n/app_l10n.dart';
 import '../core/network/api_error_mapper.dart';
 import '../core/errors/failure.dart';
 import '../core/realtime/realtime_config.dart';
@@ -170,12 +171,13 @@ final qrRealtimeCoordinatorProvider = Provider<QrRealtimeCoordinator?>((ref) {
     isCurrent: () => scope == AccessPolicy.orderScope(auth.state.session),
     debounce: ref.read(realtimeConfigProvider).debounce,
     onCreated: (tables, takeaway) {
+      final l10n = currentL10n;
       ref
           .read(staffRealtimeNoticeProvider)
           .show(
             takeaway > 0
-                ? 'Có ${tables + takeaway} yêu cầu QR mới chờ duyệt ($takeaway mang đi).'
-                : 'Có $tables yêu cầu QR tại bàn mới chờ duyệt.',
+                ? l10n.realtimeQrNewWithTakeaway(tables + takeaway, takeaway)
+                : l10n.realtimeQrNewTableOnly(tables),
           );
     },
   );
@@ -198,7 +200,7 @@ final kitchenRealtimeCoordinatorProvider =
         debounce: ref.read(realtimeConfigProvider).debounce,
         onNewItems: (count) => ref
             .read(staffRealtimeNoticeProvider)
-            .show('Bếp có $count lượt món mới cần chế biến.'),
+            .show(currentL10n.realtimeKitchenNewItems(count)),
       );
       ref.onDispose(coordinator.dispose);
       return coordinator;

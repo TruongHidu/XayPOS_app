@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../domain/entities/ingredient.dart';
@@ -147,8 +148,7 @@ class _IngredientFormState extends ConsumerState<IngredientForm> {
         _failure = failure;
         _errors.addAll(failure.fieldErrors);
         if (failure.code == 'SKU_EXISTS') {
-          _errors['sku'] =
-              'SKU có thể đang được món bán, nguyên liệu hoặc bản ghi đã xóa sử dụng.';
+          _errors['sku'] = context.l10n.menuSkuExistsHint;
         }
       });
     }
@@ -220,16 +220,21 @@ class _IngredientFormState extends ConsumerState<IngredientForm> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final controller = ref.watch(ingredientControllerProvider);
     final creating = _baseline == null;
 
     return Form(
       key: _form,
       child: MenuFormLayout(
-        title: creating ? 'Thêm nguyên liệu' : 'Sửa thông tin nguyên liệu',
+        title: creating
+            ? l10n.menuAddIngredientTitle
+            : l10n.menuEditIngredientTitle,
         header: widget.typeSelector,
         busy: _busy,
-        submitLabel: creating ? 'Tạo nguyên liệu' : 'Lưu thay đổi',
+        submitLabel: creating
+            ? l10n.menuCreateIngredientSubmit
+            : l10n.menuSaveChanges,
         onSubmit:
             (!creating && ingredientNeedsReload(_failure)) ||
                 !controller.can(
@@ -250,45 +255,53 @@ class _IngredientFormState extends ConsumerState<IngredientForm> {
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text('Trạng thái: '),
+                  Text(l10n.menuStatusPrefix),
                   Chip(
                     padding: EdgeInsets.zero,
                     labelPadding: const EdgeInsets.symmetric(horizontal: 8),
                     label: Text(
-                      _baseline!.active ? 'Đang sử dụng' : 'Ngừng sử dụng',
-                      style: const TextStyle(fontSize: 12),
+                      _baseline!.active
+                          ? l10n.menuIngredientActive
+                          : l10n.menuIngredientInactive,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                     backgroundColor: _baseline!.active
                         ? AppColors.success.withAlpha(30)
                         : AppColors.grey500.withAlpha(30),
                   ),
-                  const Text(
-                    'Trạng thái được đổi bằng thao tác riêng.',
-                    style: TextStyle(fontSize: 12, color: AppColors.grey500),
+                  Text(
+                    l10n.menuStatusSeparateActionHint,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
             ),
-          _buildSectionHeader('Thông tin cơ bản'),
+          _buildSectionHeader(l10n.menuSectionBasicInfo),
           ResponsiveColumns(
             children: [
-              _field('name', 'Tên nguyên liệu *', IngredientValidation.name),
+              _field(
+                'name',
+                l10n.menuIngredientNameField,
+                IngredientValidation.name,
+              ),
               _field(
                 'sku',
-                'SKU',
+                l10n.menuSkuLabel,
                 IngredientValidation.sku,
-                helper: 'Tối đa 80 ký tự, tự động viết hoa.',
+                helper: l10n.menuSkuHelper,
               ),
               _field(
                 'baseUnit',
-                'Đơn vị cơ sở *',
+                l10n.menuBaseUnitField,
                 IngredientValidation.baseUnit,
-                helper: 'Ví dụ: g, kg, ml, lít, cái.',
+                helper: l10n.menuIngredientBaseUnitHelper,
               ),
             ],
           ),
           const SizedBox(height: 8),
-          _buildSectionHeader('Giá vốn và theo dõi'),
+          _buildSectionHeader(l10n.menuSectionCostAndTracking),
           ResponsiveColumns(
             children: [
               ReferenceCostField(
@@ -328,10 +341,8 @@ class _IngredientFormState extends ConsumerState<IngredientForm> {
               SwitchListTile(
                 key: const ValueKey('ingredient-track-inventory'),
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Theo dõi tồn kho'),
-                subtitle: const Text(
-                  'Đánh dấu nguyên liệu cần theo dõi tồn kho',
-                ),
+                title: Text(l10n.menuTrackInventory),
+                subtitle: Text(l10n.menuIngredientTrackInventorySubtitle),
                 value: _trackInventory,
                 onChanged: (val) {
                   _edited('trackInventory');
@@ -342,21 +353,25 @@ class _IngredientFormState extends ConsumerState<IngredientForm> {
                 SwitchListTile(
                   key: const ValueKey('ingredient-active'),
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Đang sử dụng'),
-                  subtitle: Text(_active ? 'Đang sử dụng' : 'Ngừng sử dụng'),
+                  title: Text(l10n.menuIngredientActive),
+                  subtitle: Text(
+                    _active
+                        ? l10n.menuIngredientActive
+                        : l10n.menuIngredientInactive,
+                  ),
                   value: _active,
                   onChanged: (val) => setState(() => _active = val),
                 ),
             ],
           ),
           const SizedBox(height: 8),
-          _buildSectionHeader('Mô tả'),
+          _buildSectionHeader(l10n.menuDescriptionLabel),
           _field(
             'description',
-            'Mô tả',
+            l10n.menuDescriptionLabel,
             IngredientValidation.description,
             lines: 3,
-            helper: 'Tùy chọn, tối đa 10.000 ký tự.',
+            helper: l10n.menuDescriptionOptionalHelper,
           ),
         ],
       ),

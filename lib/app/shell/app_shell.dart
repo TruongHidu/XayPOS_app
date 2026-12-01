@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/auth/access_policy.dart';
 import '../../core/auth/app_session.dart';
+import '../../core/l10n/app_l10n.dart';
 import '../../core/ui/shell/app_bottom_tabs.dart';
 import '../../core/ui/shell/exit_confirm_dialog.dart';
 import '../../core/ui/sidebar/app_sidebar.dart';
@@ -257,7 +258,9 @@ class _AppShellState extends ConsumerState<AppShell>
                             onPressed: widget.isInner
                                 ? _goBack
                                 : _toggleSidebar,
-                            tooltip: widget.isInner ? 'Quay lại' : 'Menu',
+                            tooltip: widget.isInner
+                                ? context.l10n.commonBack
+                                : context.l10n.commonMenu,
                             icon: widget.isInner
                                 ? const Icon(Icons.arrow_back)
                                 : AnimatedIcon(
@@ -267,7 +270,8 @@ class _AppShellState extends ConsumerState<AppShell>
                           )
                         : null,
                     title: Text(
-                      widget.innerTitle ?? _currentTitle(allVisibleItems),
+                      widget.innerTitle ??
+                          _currentTitle(context, allVisibleItems),
                     ),
                     actions: [
                       ...?widget.actions,
@@ -341,12 +345,16 @@ class _AppShellState extends ConsumerState<AppShell>
     );
   }
 
-  String _currentTitle(List<SidebarMenuItem> items) {
+  String _currentTitle(BuildContext context, List<SidebarMenuItem> items) {
+    final l10n = context.l10n;
     final selected = items.where((i) => i.id == _selectedId).firstOrNull;
-    return selected?.label ?? 'Xây POS';
+    return selected == null
+        ? l10n.appTitle
+        : AppSidebarRegistry.itemLabel(l10n, selected);
   }
 
   Widget _buildContent(AppSession session, List<SidebarMenuItem> items) {
+    final l10n = context.l10n;
     // Contextual routes can be authorized without a visible catalog sidebar item.
     if (widget.child != null) {
       return KeyedSubtree(
@@ -355,23 +363,24 @@ class _AppShellState extends ConsumerState<AppShell>
       );
     }
     if (items.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.lock_outline,
-        message: 'Tài khoản chưa được cấp quyền truy cập chức năng nào.',
+        message: l10n.navNoAccessibleFeature,
       );
     }
 
     final selected = items.where((i) => i.id == _selectedId).firstOrNull;
     if (selected == null) {
-      return const Center(child: Text('Chọn chức năng từ menu.'));
+      return Center(child: Text(l10n.navSelectFeatureHint));
     }
     final section = shellSections[selected.id];
     if (section != null) return section.build(session);
 
+    final label = AppSidebarRegistry.itemLabel(l10n, selected);
     return EmptyState(
       icon: selected.icon,
-      message: selected.label,
-      hint: 'Màn hình ${selected.label} đang được hoàn thiện.',
+      message: label,
+      hint: l10n.navScreenComingSoon(label),
     );
   }
 

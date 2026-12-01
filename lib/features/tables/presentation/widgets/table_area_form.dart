@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/table_entities.dart';
 import '../../domain/entities/table_inputs.dart';
@@ -129,48 +130,53 @@ class _TableAreaFormState extends ConsumerState<TableAreaForm> {
   }
 
   @override
-  Widget build(BuildContext context) => TableFormLayout(
-    title: _baseline == null ? 'Thêm khu vực' : 'Sửa khu vực',
-    busy: _busy,
-    onSubmit: tableNeedsReload(_failure) ? null : _save,
-    submitLabel: _baseline == null ? 'Thêm khu vực' : 'Lưu thay đổi',
-    children: [
-      TableFailurePanel(failure: _failure, onReload: _reload),
-      Form(
-        key: _form,
-        child: Column(
-          children: [
-            _field(
-              _name,
-              'name',
-              'Tên khu vực',
-              (v) => TableValidation.text(v, 100, required: true),
-            ),
-            _field(
-              _description,
-              'description',
-              'Mô tả',
-              (v) => TableValidation.text(v, 2000),
-              lines: 3,
-            ),
-            _field(
-              _order,
-              'displayOrder',
-              'Thứ tự hiển thị',
-              (v) => TableValidation.number(int.tryParse(v ?? '')),
-              number: true,
-            ),
-            if (_baseline == null)
-              SwitchListTile(
-                title: const Text('Đang hoạt động'),
-                value: _active,
-                onChanged: (v) => setState(() => _active = v),
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return TableFormLayout(
+      title: _baseline == null ? l10n.tableAddArea : l10n.tableEditArea,
+      busy: _busy,
+      onSubmit: tableNeedsReload(_failure) ? null : _save,
+      submitLabel: _baseline == null
+          ? l10n.tableAddArea
+          : l10n.tableSaveChanges,
+      children: [
+        TableFailurePanel(failure: _failure, onReload: _reload),
+        Form(
+          key: _form,
+          child: Column(
+            children: [
+              _field(
+                _name,
+                'name',
+                l10n.tableAreaName,
+                (v) => TableValidation.text(v, 100, required: true),
               ),
-          ],
+              _field(
+                _description,
+                'description',
+                l10n.tableDescription,
+                (v) => TableValidation.text(v, 2000),
+                lines: 3,
+              ),
+              _field(
+                _order,
+                'displayOrder',
+                l10n.tableDisplayOrder,
+                (v) => TableValidation.number(int.tryParse(v ?? '')),
+                number: true,
+              ),
+              if (_baseline == null)
+                SwitchListTile(
+                  title: Text(l10n.settingsStatusActive),
+                  value: _active,
+                  onChanged: (v) => setState(() => _active = v),
+                ),
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
   Widget _field(
     TextEditingController c,
     String key,

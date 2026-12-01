@@ -6,6 +6,7 @@ import '../../../../app/providers.dart' show currentSessionProvider;
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/app_network_image.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
@@ -129,37 +130,42 @@ class MenuItemBadges extends StatelessWidget {
   const MenuItemBadges({super.key, required this.item});
   final MenuItem item;
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 6,
-    runSpacing: 6,
-    children: [
-      MenuBadge(
-        label: item.active ? 'Đang kinh doanh' : 'Ngừng kinh doanh',
-        positive: item.active,
-        icon: item.active ? Icons.storefront : Icons.store_outlined,
-      ),
-      MenuBadge(
-        label: item.availabilityStatus == AvailabilityStatus.available
-            ? 'Còn hàng'
-            : 'Hết hàng',
-        positive: item.availabilityStatus == AvailabilityStatus.available,
-        icon: item.availabilityStatus == AvailabilityStatus.available
-            ? Icons.inventory_2_outlined
-            : Icons.remove_shopping_cart_outlined,
-      ),
-      MenuBadge(
-        label: item.sellable ? 'Có thể bán' : 'Chưa thể bán',
-        positive: item.sellable,
-        icon: item.sellable ? Icons.check_circle_outline : Icons.block_outlined,
-      ),
-      if (item.trackInventory)
-        const MenuBadge(
-          label: 'Trừ tồn trực tiếp',
-          positive: true,
-          icon: Icons.warehouse_outlined,
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        MenuBadge(
+          label: item.active ? l10n.menuStatusActive : l10n.menuStatusInactive,
+          positive: item.active,
+          icon: item.active ? Icons.storefront : Icons.store_outlined,
         ),
-    ],
-  );
+        MenuBadge(
+          label: item.availabilityStatus == AvailabilityStatus.available
+              ? l10n.menuAvailabilityAvailable
+              : l10n.menuAvailabilityOutOfStock,
+          positive: item.availabilityStatus == AvailabilityStatus.available,
+          icon: item.availabilityStatus == AvailabilityStatus.available
+              ? Icons.inventory_2_outlined
+              : Icons.remove_shopping_cart_outlined,
+        ),
+        MenuBadge(
+          label: item.sellable ? l10n.menuSellableYes : l10n.menuSellableNo,
+          positive: item.sellable,
+          icon: item.sellable
+              ? Icons.check_circle_outline
+              : Icons.block_outlined,
+        ),
+        if (item.trackInventory)
+          MenuBadge(
+            label: l10n.menuInventoryModeDirect,
+            positive: true,
+            icon: Icons.warehouse_outlined,
+          ),
+      ],
+    );
+  }
 }
 
 class MenuBadge extends StatelessWidget {
@@ -223,6 +229,7 @@ class _MenuItemDetailsState extends ConsumerState<MenuItemDetails> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     ref.listen(
@@ -264,7 +271,7 @@ class _MenuItemDetailsState extends ConsumerState<MenuItemDetails> {
                     Padding(
                       padding: EdgeInsets.fromLTRB(padding, 20, 56, 0),
                       child: Text(
-                        'Chi tiết món',
+                        l10n.menuItemDetailTitle,
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
@@ -299,7 +306,7 @@ class _MenuItemDetailsState extends ConsumerState<MenuItemDetails> {
                                 Expanded(
                                   child: _priceColumn(
                                     theme,
-                                    label: 'Giá bán',
+                                    label: l10n.menuSalePriceLabel,
                                     value:
                                         '${menuMoney(_item.salePrice)} / ${_item.baseUnit}',
                                     style: theme.textTheme.titleMedium
@@ -314,11 +321,11 @@ class _MenuItemDetailsState extends ConsumerState<MenuItemDetails> {
                                   child: _priceColumn(
                                     theme,
                                     label: _item.trackInventory
-                                        ? 'Giá vốn'
-                                        : 'Giá vốn thủ công',
+                                        ? l10n.menuCostPriceLabel
+                                        : l10n.menuManualCostLabel,
                                     value: hasCost
                                         ? '${menuMoney(_item.costPrice!)} / ${_item.baseUnit}'
-                                        : 'Chưa cấu hình giá vốn',
+                                        : l10n.menuCostNotConfigured,
                                     style: hasCost
                                         ? theme.textTheme.titleMedium?.copyWith(
                                             fontWeight: FontWeight.w600,
@@ -333,47 +340,51 @@ class _MenuItemDetailsState extends ConsumerState<MenuItemDetails> {
                           ),
                           if (_item.trackInventory) ...[
                             const SizedBox(height: 8),
-                            const Text(
-                              'Tồn của món xem tại mục Kho. Xác nhận phiếu nhập kho sẽ tính lại giá vốn.',
-                            ),
+                            Text(l10n.menuDirectStockNote),
                           ],
                           if (_item.description?.isNotEmpty == true) ...[
                             const SizedBox(height: 16),
-                            _sectionLabel(theme, 'Mô tả'),
+                            _sectionLabel(theme, l10n.menuDescriptionLabel),
                             const SizedBox(height: 4),
                             Text(_item.description!),
                           ],
                           const SizedBox(height: 16),
-                          _sectionLabel(theme, 'Thông tin'),
+                          _sectionLabel(theme, l10n.menuSectionInfo),
                           const SizedBox(height: 4),
                           _infoRow(
                             context,
                             Icons.qr_code,
-                            'SKU',
-                            _item.sku ?? 'Chưa có',
+                            l10n.menuSkuLabel,
+                            _item.sku ?? l10n.menuNotSet,
                           ),
                           _infoRow(
                             context,
                             Icons.folder_outlined,
-                            'Nhóm',
-                            '${_item.group?.name ?? "Chưa phân nhóm"}${_item.group?.active == false ? " (ngừng hoạt động)" : ""}',
+                            l10n.menuGroupLabel,
+                            _item.group == null
+                                ? l10n.menuUngrouped
+                                : _item.group!.active
+                                ? _item.group!.name
+                                : l10n.menuGroupInactiveSuffix(
+                                    _item.group!.name,
+                                  ),
                           ),
                           _infoRow(
                             context,
                             Icons.straighten,
-                            'Đơn vị tính',
+                            l10n.menuUnitLabel,
                             _item.baseUnit,
                           ),
                           _infoRow(
                             context,
                             Icons.event_outlined,
-                            'Ngày tạo',
+                            l10n.menuSortCreatedAt,
                             menuDate(_item.createdAt),
                           ),
                           _infoRow(
                             context,
                             Icons.update,
-                            'Cập nhật',
+                            l10n.menuUpdatedLabel,
                             menuDate(_item.updatedAt),
                           ),
                           RecipeApplicationControl(
@@ -391,7 +402,7 @@ class _MenuItemDetailsState extends ConsumerState<MenuItemDetails> {
                             if (_failure == null && canRecipe)
                               OutlinedButton.icon(
                                 icon: const Icon(Icons.menu_book_outlined),
-                                label: const Text('Công thức'),
+                                label: Text(l10n.menuActionRecipe),
                                 onPressed: () {
                                   final router = GoRouter.of(context);
                                   final item = _item;
@@ -402,7 +413,7 @@ class _MenuItemDetailsState extends ConsumerState<MenuItemDetails> {
                             TextButton.icon(
                               onPressed: _loading ? null : _reload,
                               icon: const Icon(Icons.refresh, size: 18),
-                              label: const Text('Làm mới'),
+                              label: Text(l10n.commonRefresh),
                             ),
                           ],
                         ),
@@ -424,7 +435,7 @@ class _MenuItemDetailsState extends ConsumerState<MenuItemDetails> {
               right: 8,
               child: IconButton(
                 onPressed: () => Navigator.of(context).pop(),
-                tooltip: 'Đóng',
+                tooltip: l10n.commonClose,
                 icon: const Icon(Icons.close),
                 style: IconButton.styleFrom(
                   backgroundColor: colors.surface.withValues(alpha: 0.92),
@@ -506,6 +517,7 @@ class MenuGroupDetails extends StatelessWidget {
   final MenuGroup group;
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return ResponsiveDialog(
@@ -521,14 +533,16 @@ class MenuGroupDetails extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  tooltip: 'Đóng',
+                  tooltip: l10n.commonClose,
                   icon: const Icon(Icons.close),
                 ),
               ],
             ),
             const SizedBox(height: 12),
             MenuBadge(
-              label: group.active ? 'Đang hoạt động' : 'Ngừng hoạt động',
+              label: group.active
+                  ? l10n.menuGroupActive
+                  : l10n.menuGroupInactive,
               positive: group.active,
               icon: group.active
                   ? Icons.check_circle_outline
@@ -538,12 +552,15 @@ class MenuGroupDetails extends StatelessWidget {
             _detailRow(
               context,
               Icons.reorder,
-              'Thứ tự hiển thị',
+              l10n.menuDisplayOrder,
               '${group.displayOrder}',
             ),
             const Divider(height: 24),
             Text(
-              'Tạo: ${menuDate(group.createdAt)}\nCập nhật: ${menuDate(group.updatedAt)}',
+              l10n.menuGroupTimestamps(
+                menuDate(group.createdAt),
+                menuDate(group.updatedAt),
+              ),
               style: theme.textTheme.bodySmall?.copyWith(color: colors.outline),
             ),
           ],

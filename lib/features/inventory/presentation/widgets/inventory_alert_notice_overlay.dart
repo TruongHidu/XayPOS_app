@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../app/router/app_router.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import 'inventory_alert_widgets.dart';
 import '../../../../app/theme/app_tokens.dart';
 
@@ -79,7 +80,7 @@ class InventoryAlertNoticeOverlay extends ConsumerWidget {
                               // This layer sits above the Navigator Overlay, so
                               // label the button without an Overlay-dependent Tooltip.
                               Semantics(
-                                label: 'Đóng thông báo',
+                                label: context.l10n.commonCloseNotice,
                                 child: IconButton(
                                   key: const ValueKey(
                                     'inventory-alert-notice-close',
@@ -124,7 +125,7 @@ class InventoryAlertNoticeOverlay extends ConsumerWidget {
                                     );
                               },
                               icon: const Icon(Icons.visibility_outlined),
-                              label: const Text('Xem'),
+                              label: Text(context.l10n.invView),
                             ),
                           ),
                         ],

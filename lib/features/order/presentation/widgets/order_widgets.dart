@@ -7,6 +7,7 @@ import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/formatters/money_format.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/values/ingredient_quantity.dart';
@@ -44,13 +45,13 @@ class OrderFailurePanel extends StatelessWidget {
     super.key,
     required this.failure,
     this.retry,
-    this.label = 'Tải lại để xác minh',
+    this.label,
     this.cart = const [],
     this.onEditCart,
   });
   final Failure? failure;
   final VoidCallback? retry;
-  final String label;
+  final String? label;
 
   /// The cart that was sent, so a stock refusal can name each line's note.
   final List<ShortageCartLine> cart;
@@ -84,7 +85,10 @@ class OrderFailurePanel extends StatelessWidget {
                   onEditCart: onEditCart,
                 ),
               if (retry != null)
-                TextButton(onPressed: retry, child: Text(label)),
+                TextButton(
+                  onPressed: retry,
+                  child: Text(label ?? context.l10n.orderReloadToVerify),
+                ),
               if (failure!.code == 'INVENTORY_DEFAULT_WAREHOUSE_REQUIRED')
                 const _WarehouseSettingsLink(),
             ],
@@ -154,7 +158,7 @@ class _StockShortageButtonState extends State<_StockShortageButton> {
     return TextButton.icon(
       onPressed: _open,
       icon: const Icon(Icons.list_alt),
-      label: Text('Xem ${dishes.length} món thiếu nguyên liệu'),
+      label: Text(context.l10n.orderViewShortageDishes(dishes.length)),
     );
   }
 }
@@ -175,7 +179,7 @@ class _WarehouseSettingsLink extends ConsumerWidget {
     }
     return TextButton(
       onPressed: () => router.push(AppRoutes.inventoryWarehouses),
-      child: const Text('Mở quản lý kho'),
+      child: Text(context.l10n.orderOpenWarehouseManagement),
     );
   }
 }
@@ -238,7 +242,7 @@ Future<bool> confirmOrderAction(
       child: AppConfirmDialog(
         title: title,
         message: message,
-        cancelLabel: 'Quay lại',
+        cancelLabel: context.l10n.commonBack,
       ),
     ) ??
     false;
@@ -267,65 +271,71 @@ class _OrderLineEditorState extends State<OrderLineEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => ResponsiveDialog(
-    child: SingleChildScrollView(
-      child: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Số lượng và ghi chú',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _quantity,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Số lượng',
-                border: OutlineInputBorder(),
-              ),
-              validator: (text) {
-                try {
-                  OrderQuantity.parse(text ?? '');
-                  return null;
-                } on FormatException catch (e) {
-                  return e.message.toString();
-                }
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _note,
-              maxLength: 2000,
-              minLines: 1,
-              maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Ghi chú món'),
-            ),
-            Wrap(
-              alignment: WrapAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Bỏ thay đổi'),
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ResponsiveDialog(
+      child: SingleChildScrollView(
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.orderQuantityAndNoteTitle,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
                 ),
-                FilledButton(
-                  onPressed: () => _form.currentState!.validate()
-                      ? Navigator.of(
-                          context,
-                        ).pop((OrderQuantity.parse(_quantity.text), _note.text))
-                      : null,
-                  child: const Text('Áp dụng'),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _quantity,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-              ],
-            ),
-          ],
+                decoration: InputDecoration(
+                  labelText: l10n.orderQuantityLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (text) {
+                  try {
+                    OrderQuantity.parse(text ?? '');
+                    return null;
+                  } on FormatException catch (e) {
+                    return e.message.toString();
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _note,
+                maxLength: 2000,
+                minLines: 1,
+                maxLines: 4,
+                decoration: InputDecoration(labelText: l10n.orderItemNoteLabel),
+              ),
+              Wrap(
+                alignment: WrapAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(l10n.orderDiscardChanges),
+                  ),
+                  FilledButton(
+                    onPressed: () => _form.currentState!.validate()
+                        ? Navigator.of(
+                            context,
+                          ).pop((OrderQuantity.parse(_quantity.text), _note.text))
+                        : null,
+                    child: Text(l10n.orderApply),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

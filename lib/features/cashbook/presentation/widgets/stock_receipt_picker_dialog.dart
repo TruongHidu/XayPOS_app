@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart' show authControllerProvider;
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../reports/domain/entities/report_date.dart';
 import '../../domain/entities/cashbook_filters.dart';
 import '../../domain/entities/cashbook_records.dart';
@@ -67,9 +68,10 @@ class _StockReceiptPickerDialogState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return CashbookDialogFrame(
-      title: 'Chọn phiếu nhập',
-      subtitle: 'Phiếu nhập đã xác nhận, lọc theo ngày xác nhận',
+      title: l10n.cashbookPickReceiptBtn,
+      subtitle: l10n.cashbookPickerSubtitle,
       icon: Icons.inventory_2_outlined,
       maxWidth: 640,
       body: ListenableBuilder(
@@ -91,7 +93,11 @@ class _StockReceiptPickerDialogState
                 children: [
                   for (final days in _lookbacks)
                     ChoiceChip(
-                      label: Text(days == 366 ? '1 năm' : '$days ngày'),
+                      label: Text(
+                        days == 366
+                            ? l10n.cashbookLookbackOneYear
+                            : l10n.cashbookLookbackDays(days),
+                      ),
                       selected: _days == days,
                       onSelected: (_) {
                         setState(() => _days = days);
@@ -103,7 +109,7 @@ class _StockReceiptPickerDialogState
               const SizedBox(height: 12),
               CashbookSearchField(
                 initial: c.queryText,
-                hint: 'Tìm mã phiếu nhập',
+                hint: l10n.cashbookPickerSearchHint,
                 onChanged: c.setQuery,
               ),
               const SizedBox(height: 8),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../domain/entities/stock_numbers.dart';
@@ -21,7 +22,7 @@ class StockDocumentCreateScreen extends ConsumerWidget {
     final scope = ref.watch(inventoryScopeProvider);
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canInventory(session, 'INVENTORY_VIEW')) {
-      return const Center(child: Text('Bạn chưa có quyền xem kho.'));
+      return Center(child: Text(context.l10n.invNoViewInventoryPerm));
     }
     return _StockCreateWorkspace(key: ValueKey(scope));
   }
@@ -81,10 +82,11 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final c = ref.watch(stockDocumentCreateProvider);
     if (c.result != null) {
       return StockPageFrame(
-        title: 'Phiếu đã được lưu',
+        title: l10n.invDocSavedTitle,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -93,19 +95,17 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
             const SizedBox(height: 12),
             FilledButton(
               onPressed: () => context.go(stockDetailLocation(c.result!.id)),
-              child: const Text('Mở chi tiết chứng từ'),
+              child: Text(l10n.invOpenDocDetail),
             ),
           ],
         ),
       );
     }
     if (c.allowedTypes.isEmpty) {
-      return const StockPageFrame(
-        title: 'Tạo chứng từ',
+      return StockPageFrame(
+        title: l10n.invCreateDocTitle,
         showTitle: false,
-        child: Text(
-          'Bạn cần quyền nhập, xuất hoặc điều chỉnh kho để tạo phiếu.',
-        ),
+        child: Text(l10n.invNeedDocCreatePerm),
       );
     }
     Future<void> save() async {
@@ -114,14 +114,14 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
       if (response case Success(value: final value)) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Đã lưu chứng từ.')));
+        ).showSnackBar(SnackBar(content: Text(l10n.invDocSavedSnackbar)));
         context.go(stockDetailLocation(value.id));
       }
     }
 
     final receipt = c.type == StockDocumentType.receipt;
     final form = StockPageFrame(
-      title: 'Tạo chứng từ',
+      title: l10n.invCreateDocTitle,
       showTitle: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -134,13 +134,11 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Chưa rõ phiếu đã được lưu hay chưa. Nội dung được giữ nguyên; bấm thử lại sẽ không tạo trùng phiếu.',
-                  ),
+                  Text(l10n.invDocUncertainNotice),
                   TextButton(
                     onPressed: () =>
                         context.go('/app/inventory/stock-documents'),
-                    child: const Text('Đối chiếu danh sách chứng từ'),
+                    child: Text(l10n.invReconcileDocList),
                   ),
                   if (c.failure?.code == 'IDEMPOTENCY_KEY_REUSED')
                     OutlinedButton(
@@ -151,20 +149,19 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
                                 context,
                                 ref,
                                 permission: c.type.permission,
-                                title: 'Đã đối chiếu phiếu?',
-                                message:
-                                    'Chỉ bắt đầu yêu cầu khác sau khi đã kiểm tra danh sách và xác định đúng chứng từ. Không dùng thao tác này để thử lại một yêu cầu timeout.',
-                                confirm: 'Đã đối chiếu dữ liệu',
+                                title: l10n.invDocConflictTitle,
+                                message: l10n.invDocConflictMessage,
+                                confirm: l10n.invDataReconciled,
                               )) {
                                 c.acknowledgeKeyConflict();
                               }
                             },
-                      child: const Text('Đã kiểm tra dữ liệu máy chủ'),
+                      child: Text(l10n.invCheckedServerData),
                     ),
                 ],
               ),
             ),
-          Text('Loại chứng từ', style: Theme.of(context).textTheme.labelLarge),
+          Text(l10n.invDocTypeLabel, style: Theme.of(context).textTheme.labelLarge),
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
@@ -173,7 +170,10 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
               showSelectedIcon: false,
               segments: [
                 for (final t in c.allowedTypes)
-                  ButtonSegment(value: t, label: Text(t.label)),
+                  ButtonSegment(
+                    value: t,
+                    label: Text(stockDocumentTypeLabel(t, l10n)),
+                  ),
               ],
               selected: {c.type},
               onSelectionChanged: !c.editable
@@ -186,10 +186,9 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
                             context,
                             ref,
                             permission: c.type.permission,
-                            title: 'Đổi loại chứng từ?',
-                            message:
-                                'Các dòng đang nhập sẽ được bỏ để chọn lại đúng loại phiếu.',
-                            confirm: 'Đổi loại',
+                            title: l10n.invChangeDocTypeTitle,
+                            message: l10n.invChangeDocTypeMessage,
+                            confirm: l10n.invChangeDocTypeConfirm,
                           )) {
                         return;
                       }
@@ -216,9 +215,9 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
                           }
                           if (!value.active) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
+                              SnackBar(
                                 content: Text(
-                                  'Kho ngừng hoạt động, không thể tạo phiếu mới.',
+                                  l10n.invWarehouseInactiveNoCreate,
                                 ),
                               ),
                             );
@@ -230,10 +229,9 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
                                 context,
                                 ref,
                                 permission: c.type.permission,
-                                title: 'Đổi kho của phiếu?',
-                                message:
-                                    'Các dòng đang nhập sẽ được bỏ. Hãy chọn lại hàng hóa và số dư của kho mới.',
-                                confirm: 'Đổi kho',
+                                title: l10n.invChangeWarehouseTitle,
+                                message: l10n.invChangeWarehouseMessage,
+                                confirm: l10n.invChangeWarehouseConfirm,
                               )) {
                             return;
                           }
@@ -244,7 +242,7 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
                   icon: const Icon(Icons.warehouse_outlined),
                   label: Text(
                     c.warehouse == null
-                        ? 'Chọn kho'
+                        ? l10n.invSelectWarehouse
                         : '${c.warehouse!.name} · ${c.warehouse!.code}',
                   ),
                 ),
@@ -260,7 +258,7 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
             minLines: 2,
             maxLines: 6,
             decoration: inventoryField(
-              'Ghi chú chứng từ',
+              l10n.invDocNoteField,
               error: c.failure?.fieldErrors['note'],
             ),
             onChanged: c.setNote,
@@ -272,7 +270,7 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '${c.lines.length} dòng hàng hóa',
+                l10n.invItemLinesCount(c.lines.length),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               OutlinedButton.icon(
@@ -281,20 +279,16 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
                     ? null
                     : () => _line(context, ref),
                 icon: const Icon(Icons.add),
-                label: const Text('Thêm hàng hóa'),
+                label: Text(l10n.invAddItem),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Lưu nháp chưa làm thay đổi tồn kho. Bạn sẽ kiểm tra và xác nhận riêng ở chi tiết phiếu.',
-          ),
+          Text(l10n.invDraftNoStockChangeHint),
           if (c.lines.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                'Chưa có dòng hàng hóa. Có thể lưu nháp rỗng và bổ sung sau.',
-              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(l10n.invEmptyDraftLinesHint),
             ),
           for (final row in c.lines.indexed)
             _LineRow(
@@ -316,10 +310,10 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
           total: receipt ? _total(c.lines) : null,
           busy: c.busy,
           label: c.busy && !c.uncertain
-              ? 'Đang lưu nháp…'
+              ? l10n.invSavingDraft
               : c.uncertain
-              ? 'Thử lại yêu cầu ban đầu'
-              : 'Lưu nháp',
+              ? l10n.invRetryOriginalRequest
+              : l10n.invSaveDraft,
           onSave: c.busy ? null : save,
         ),
       ],
@@ -358,6 +352,7 @@ class _SaveBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Material(
@@ -381,7 +376,9 @@ class _SaveBar extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      total == null ? '$lines dòng' : '$lines dòng · tạm tính',
+                      total == null
+                          ? l10n.invLinesCount(lines)
+                          : l10n.invLinesCountProvisional(lines),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -428,6 +425,7 @@ class _LineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final name = line.ingredient.ingredientName;
@@ -476,7 +474,7 @@ class _LineRow extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: InventoryBadge(
-                        line.input.direction!.label,
+                        adjustmentDirectionLabel(line.input.direction!, l10n),
                         warning:
                             line.input.direction ==
                             AdjustmentDirection.decrease,
@@ -498,14 +496,17 @@ class _LineRow extends StatelessWidget {
                 ),
               ),
             PopupMenuButton<String>(
-              tooltip: 'Sửa hoặc xóa dòng $name',
+              tooltip: l10n.invEditOrRemoveLineTooltip(name),
               enabled: editable,
               onSelected: (v) => v == 'edit' ? onEdit() : onRemove(),
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'edit', child: Text('Sửa dòng')),
+                PopupMenuItem(value: 'edit', child: Text(l10n.invEditLine)),
                 PopupMenuItem(
                   value: 'remove',
-                  child: Text('Bỏ dòng', style: TextStyle(color: colors.error)),
+                  child: Text(
+                    l10n.invRemoveLine,
+                    style: TextStyle(color: colors.error),
+                  ),
                 ),
               ],
             ),

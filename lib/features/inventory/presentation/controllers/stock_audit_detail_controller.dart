@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/inventory_quantity.dart';
 import '../../domain/entities/stock_audit.dart';
@@ -29,11 +30,11 @@ class StockAuditDraftRow {
   }
 
   String? get error => rawQuantity.trim().isEmpty
-      ? 'Nhập số đếm; ô trống không xóa số đã lưu.'
+      ? currentL10n.invErrAuditCountRequired
       : quantity == null
-      ? 'Số không âm, tối đa 11 chữ số nguyên và 3 số lẻ.'
+      ? currentL10n.invErrAuditCountFormat
       : note.length > 1000
-      ? 'Ghi chú dòng tối đa 1000 ký tự.'
+      ? currentL10n.invErrLineNoteMax
       : null;
   bool get noteChanged => note.trim() != (baseline.note ?? '').trim();
   bool get dirty =>
@@ -190,11 +191,10 @@ class StockAuditDetailController extends StockAuditController {
           if (dirty && audit != null && value.version != audit!.version) {
             needsReview = true;
             hasCompared = false;
-            failure = const Failure(
+            failure = Failure(
               type: FailureType.conflict,
               code: 'CONCURRENT_STOCK_AUDIT_UPDATE',
-              message:
-                  'Phiên đã thay đổi trên máy chủ. Bản nhập được giữ; hãy đối chiếu trước khi lưu.',
+              message: currentL10n.invErrAuditConcurrent,
             );
             events.requireVerification(key, failure!);
           }
@@ -222,7 +222,7 @@ class StockAuditDetailController extends StockAuditController {
     final generation = ++_itemsGeneration, q = query;
     if (!q.valid) {
       itemFailure = InventoryController.invalid({
-        'query': 'Bộ lọc dòng kiểm kê không hợp lệ.',
+        'query': currentL10n.invErrAuditItemFilterInvalid,
       });
       itemsLoading = false;
       changed();
@@ -362,9 +362,9 @@ class StockAuditDetailController extends StockAuditController {
     bool insideSave = false,
   }) async {
     if (!_allowed(command.kind) || !insideSave && busy) {
-      return const Error(InventoryController.denied);
+      return Error(InventoryController.denied);
     }
-    if (!events.lock(key)) return const Error(InventoryController.busy);
+    if (!events.lock(key)) return Error(InventoryController.busy);
     ++_headerGeneration;
     ++_itemsGeneration;
     _debounce?.cancel();
@@ -375,7 +375,7 @@ class StockAuditDetailController extends StockAuditController {
     try {
       final response = await command.operation();
       if (!_allowed(command.kind)) {
-        return const Error(InventoryController.denied);
+        return Error(InventoryController.denied);
       }
       switch (response) {
         case Success(value: final value):
@@ -399,7 +399,7 @@ class StockAuditDetailController extends StockAuditController {
         case Error(failure: final error):
           failure = error;
           await report(error);
-          if (!canView) return const Error(InventoryController.denied);
+          if (!canView) return Error(InventoryController.denied);
           if (error.code == 'STOCK_AUDIT_SNAPSHOT_STALE') {
             // A definite refusal checked after the version: nothing changed
             // and recounting is the only way on, so there is nothing to
@@ -432,7 +432,7 @@ class StockAuditDetailController extends StockAuditController {
         hasCompared = false;
         events.requireVerification(key, failure!);
       }
-      return const Error(InventoryController.invalidResponse);
+      return Error(InventoryController.invalidResponse);
     } finally {
       if (current) {
         events.unlock(key);
@@ -445,7 +445,7 @@ class StockAuditDetailController extends StockAuditController {
     if (!headerEditable || (note?.length ?? 0) > 2000) {
       return Error(
         InventoryController.invalid({
-          'note': 'Chưa thể sửa hoặc ghi chú vượt 2000 ký tự.',
+          'note': currentL10n.invErrAuditNoteInvalid,
         }),
       );
     }
@@ -468,7 +468,7 @@ class StockAuditDetailController extends StockAuditController {
 
   Future<Result<StockAuditDetail>> startCounting() async {
     if (!headerEditable || audit!.status != StockAuditStatus.draft) {
-      return const Error(InventoryController.denied);
+      return Error(InventoryController.denied);
     }
     final input = StockAuditTransitionInput(expectedVersion: audit!.version);
     final response = await _run(
@@ -484,7 +484,7 @@ class StockAuditDetailController extends StockAuditController {
 
   Future<Result<StockAuditDetail>> cancelAudit(String? note) async {
     if (!headerEditable || (note?.length ?? 0) > 2000) {
-      return const Error(InventoryController.denied);
+      return Error(InventoryController.denied);
     }
     final input = CancelStockAuditInput(
       expectedVersion: audit!.version,
@@ -501,7 +501,7 @@ class StockAuditDetailController extends StockAuditController {
   }
 
   Future<Result<StockAuditDetail>> post() async {
-    if (!canPost) return const Error(InventoryController.denied);
+    if (!canPost) return Error(InventoryController.denied);
     final input = StockAuditTransitionInput(expectedVersion: audit!.version);
     return _run(
       StockAuditPendingCommand(
@@ -514,7 +514,7 @@ class StockAuditDetailController extends StockAuditController {
 
   Future<Result<StockAuditDetail>> saveCounts() async {
     if (!editable || !hasCountDrafts) {
-      return const Error(InventoryController.denied);
+      return Error(InventoryController.denied);
     }
     final errors = <String, String>{
       for (final e in _drafts.entries)
@@ -533,7 +533,7 @@ class StockAuditDetailController extends StockAuditController {
     try {
       for (var offset = 0; offset < edits.length; offset += 100) {
         if (!canManage || requiresReview) {
-          return const Error(InventoryController.denied);
+          return Error(InventoryController.denied);
         }
         final batch = Map<String, StockAuditDraftRow>.fromEntries(
           edits.skip(offset).take(100),
@@ -558,16 +558,18 @@ class StockAuditDetailController extends StockAuditController {
           ),
           insideSave: true,
         );
-        if (!canView) return const Error(InventoryController.denied);
+        if (!canView) return Error(InventoryController.denied);
         if (response case Error(failure: final error)) {
-          notice =
-              'Đã lưu $savedInLastRun dòng; còn ${_drafts.length} dòng chưa được xác nhận lưu.';
+          notice = currentL10n.invAuditPartialSaved(
+            savedInLastRun,
+            _drafts.length,
+          );
           return Error(error);
         }
         _acceptRows(batch);
         savedInLastRun += batch.length;
       }
-      notice = 'Đã lưu $savedInLastRun dòng số đếm.';
+      notice = currentL10n.invAuditSavedCounts(savedInLastRun);
       await loadItems();
       return Success(audit!);
     } finally {
@@ -671,12 +673,12 @@ class StockAuditDetailController extends StockAuditController {
         failure = null;
         events.resolve(key);
         _publish(value, posted: pending.kind == StockAuditCommand.confirm);
-        notice = 'Đã đối chiếu và xác nhận kết quả trên máy chủ.';
+        notice = currentL10n.invAuditVerifyConfirmed;
       } else {
         needsReview = true;
         notice = pending == null
-            ? 'Đã tải dữ liệu mới. Hãy đối chiếu bản nhập trước khi tiếp tục.'
-            : 'Chưa xác nhận yêu cầu đã được áp dụng. Bản nhập và yêu cầu ban đầu được giữ để đối chiếu.';
+            ? currentL10n.invAuditVerifyLoaded
+            : currentL10n.invAuditVerifyUnconfirmed;
       }
       await loadItems();
     } finally {
@@ -733,7 +735,7 @@ class StockAuditDetailController extends StockAuditController {
         pending.kind == StockAuditCommand.note ||
         busy ||
         !hasCompared) {
-      return const Error(InventoryController.denied);
+      return Error(InventoryController.denied);
     }
     return _run(pending);
   }
@@ -765,7 +767,7 @@ class StockAuditDetailController extends StockAuditController {
     }
     if (hasCountDrafts) return saveCounts();
     return audit == null
-        ? const Error(InventoryController.denied)
+        ? Error(InventoryController.denied)
         : Success(audit!);
   }
 

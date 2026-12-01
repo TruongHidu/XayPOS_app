@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
 import '../../domain/entities/order_entities.dart';
@@ -112,13 +113,14 @@ class _OrderMutationFormState extends ConsumerState<OrderMutationForm> {
 
   Future<void> _close() async {
     if (_busy) return;
+    final l10n = context.l10n;
     if (_touched &&
         !await confirmOrderAction(
           context,
           ref,
           permission,
-          'Bỏ bản đang nhập?',
-          'Các thay đổi trong hộp thoại chưa được lưu sẽ bị bỏ.',
+          l10n.orderFormDiscardTitle,
+          l10n.orderFormDiscardBody,
         )) {
       return;
     }
@@ -135,13 +137,14 @@ class _OrderMutationFormState extends ConsumerState<OrderMutationForm> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final c = ref.watch(orderDetailProvider(widget.order.id));
     final title = switch (widget.action) {
-      OrderFormAction.metadata => 'Thông tin đơn',
-      OrderFormAction.line => 'Sửa dòng món',
-      OrderFormAction.cancel => 'Hủy đơn',
-      OrderFormAction.cancelLine => 'Hủy dòng món',
-      OrderFormAction.confirm => 'Xác nhận đơn',
+      OrderFormAction.metadata => l10n.orderFormMetadataTitle,
+      OrderFormAction.line => l10n.orderFormLineTitle,
+      OrderFormAction.cancel => l10n.orderFormCancelTitle,
+      OrderFormAction.cancelLine => l10n.orderFormCancelLineTitle,
+      OrderFormAction.confirm => l10n.orderFormConfirmTitle,
     };
     Widget field(
       TextEditingController controller,
@@ -192,34 +195,32 @@ class _OrderMutationFormState extends ConsumerState<OrderMutationForm> {
                     ),
                   ),
                 if (c.requiresVerification)
-                  const Text(
-                    'Kết quả đã thay đổi hoặc chưa xác định. Bản đang nhập được giữ. Đóng hộp thoại rồi tải lại đơn để đối chiếu; không tự gửi lại.',
-                  ),
+                  Text(l10n.orderFormVerificationNotice),
                 if (widget.action == OrderFormAction.metadata) ...[
-                  field(_name, 'Tên khách', max: 100),
+                  field(_name, l10n.orderCustomerNameLabel, max: 100),
                   field(
                     _phone,
-                    'Số điện thoại',
+                    l10n.orderPhoneLabel,
                     max: 30,
                     keyboard: TextInputType.phone,
                   ),
                   field(
                     _guests,
-                    'Số khách',
+                    l10n.orderGuestCountLabel,
                     keyboard: TextInputType.number,
                     validator: (v) {
                       final n = int.tryParse(v ?? '');
                       return n == null || n < 1 || n > 32767
-                          ? 'Nhập số từ 1 đến 32767'
+                          ? l10n.orderGuestCountRangeError
                           : null;
                     },
                   ),
-                  field(_note, 'Ghi chú đơn', max: 2000, lines: 3),
+                  field(_note, l10n.orderOrderNoteLabel, max: 2000, lines: 3),
                 ],
                 if (widget.action == OrderFormAction.line) ...[
                   field(
                     _quantity,
-                    'Số lượng',
+                    l10n.orderQuantityLabel,
                     keyboard: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
@@ -232,7 +233,7 @@ class _OrderMutationFormState extends ConsumerState<OrderMutationForm> {
                       }
                     },
                   ),
-                  field(_note, 'Ghi chú món', max: 2000, lines: 3),
+                  field(_note, l10n.orderItemNoteLabel, max: 2000, lines: 3),
                 ],
                 if (const {
                   OrderFormAction.cancel,
@@ -240,16 +241,14 @@ class _OrderMutationFormState extends ConsumerState<OrderMutationForm> {
                 }.contains(widget.action))
                   field(
                     _reason,
-                    'Lý do hủy',
+                    l10n.orderCancelReasonLabel,
                     max: 1000,
                     lines: 3,
                     validator: (v) =>
                         OrderValidation.text(v, 1000, required: true),
                   ),
                 if (widget.action == OrderFormAction.confirm)
-                  const Text(
-                    'Xác nhận khóa sửa thông tin và món đã lưu. Bạn vẫn có thể gọi thêm vào đơn này; hủy món sau xác nhận cần ORDER_CANCEL. Chưa gửi bếp hoặc thanh toán.',
-                  ),
+                  Text(l10n.orderFormConfirmNotice),
                 const SizedBox(height: 12),
                 Wrap(
                   alignment: WrapAlignment.end,
@@ -258,13 +257,17 @@ class _OrderMutationFormState extends ConsumerState<OrderMutationForm> {
                   children: [
                     TextButton(
                       onPressed: _busy ? null : _close,
-                      child: const Text('Đóng'),
+                      child: Text(l10n.commonClose),
                     ),
                     FilledButton(
                       onPressed: _busy || c.busy || c.requiresVerification
                           ? null
                           : _save,
-                      child: Text(_busy ? 'Đang xử lý...' : 'Xác nhận'),
+                      child: Text(
+                        _busy
+                            ? l10n.orderProcessingEllipsis
+                            : l10n.commonConfirm,
+                      ),
                     ),
                   ],
                 ),

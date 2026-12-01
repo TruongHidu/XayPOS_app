@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_l10n.dart';
 import 'sidebar_category.dart';
 import 'sidebar_menu_item.dart';
 
@@ -193,4 +194,64 @@ abstract final class AppSidebarRegistry {
       ],
     ),
   ];
+
+  static String categoryTitle(
+    AppLocalizations l10n,
+    SidebarCategory category,
+  ) => switch (category.title) {
+    'BÁN HÀNG & VẬN HÀNH' => l10n.navCategorySalesOps,
+    'BẾP' => l10n.navCategoryKitchen,
+    'QUẢN LÝ' => l10n.navCategoryManagement,
+    'BÁO CÁO' => l10n.navCategoryReports,
+    'KHO' => l10n.navCategoryInventory,
+    'TÀI KHOẢN' => l10n.navCategoryAccount,
+    _ => category.title,
+  };
+
+  static final Map<String, SidebarMenuItem> _registeredById = {
+    for (final category in categories)
+      for (final item in category.items) item.id: item,
+  };
+
+  static String itemLabel(AppLocalizations l10n, SidebarMenuItem item) {
+    final registered = _registeredById[item.id];
+    if (registered == null || registered.label != item.label) {
+      return item.label;
+    }
+    return switch (item.id) {
+      'overview' => l10n.navOverview,
+      'orders' => l10n.navOrders,
+      'order-create' => l10n.navOrderCreate,
+      'takeaway-orders' => l10n.navTakeawayOrders,
+      'kitchen-display' => l10n.navKitchenDisplay,
+      'staff' => l10n.navStaff,
+      'menu' => l10n.navMenu,
+      'tables' => l10n.navTables,
+      'daily-revenue' => l10n.navDailyRevenue,
+      'reports' => l10n.navReports,
+      'reference-margin-reports' => l10n.navReferenceMargin,
+      'cashbook' => l10n.navCashbook,
+      'inventory' => l10n.navInventory,
+      'inventory-documents' => l10n.navInventoryDocuments,
+      'inventory-alerts' => l10n.navInventoryAlerts,
+      'inventory-audits' => l10n.navInventoryAudits,
+      'settings' => l10n.navSettings,
+      _ => item.label,
+    };
+  }
+
+  static String itemCompactLabel(AppLocalizations l10n, SidebarMenuItem item) {
+    final registered = _registeredById[item.id];
+    if (registered == null ||
+        registered.label != item.label ||
+        registered.shortLabel != item.shortLabel) {
+      return item.compactLabel;
+    }
+    return switch (item.id) {
+      'takeaway-orders' => l10n.navTakeawayShort,
+      'kitchen-display' => l10n.navKitchenShort,
+      'tables' => l10n.navTablesShort,
+      _ => itemLabel(l10n, item),
+    };
+  }
 }

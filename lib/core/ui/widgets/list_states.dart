@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_tokens.dart';
+import '../../l10n/app_l10n.dart';
 import 'responsive_columns.dart';
 
 /// Thin progress line in a fixed slot, so a refresh never shifts the list.
@@ -140,19 +141,15 @@ class LoadingState extends StatelessWidget {
 
 /// The "Thử lại" button of error states.
 class RetryButton extends StatelessWidget {
-  const RetryButton({
-    super.key,
-    required this.onPressed,
-    this.label = 'Thử lại',
-  });
+  const RetryButton({super.key, required this.onPressed, this.label});
   final VoidCallback? onPressed;
-  final String label;
+  final String? label;
 
   @override
   Widget build(BuildContext context) => TextButton.icon(
     onPressed: onPressed,
     icon: const Icon(Icons.refresh),
-    label: Text(label),
+    label: Text(label ?? context.l10n.commonRetry),
   );
 }
 
@@ -237,12 +234,12 @@ class ErrorState extends StatelessWidget {
     super.key,
     required this.message,
     this.onRetry,
-    this.retryLabel = 'Thử lại',
+    this.retryLabel,
   });
 
   final String message;
   final VoidCallback? onRetry;
-  final String retryLabel;
+  final String? retryLabel;
 
   @override
   Widget build(BuildContext context) => EmptyState(

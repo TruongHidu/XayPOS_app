@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../controllers/login_form_controller.dart';
 
 class LoginForm extends StatelessWidget {
@@ -30,6 +31,7 @@ class LoginForm extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final l10n = context.l10n;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -45,8 +47,8 @@ class LoginForm extends StatelessWidget {
               key: const Key('email-field'),
               controller: controller.emailController,
               focusNode: controller.emailFocusNode,
-              label: 'Gmail',
-              hintText: 'ten@gmail.com',
+              label: l10n.authEmailLabel,
+              hintText: l10n.authEmailHint,
               icon: Icons.mail_outline,
               errorText: emailError,
               enabled: !isLoading,
@@ -60,8 +62,8 @@ class LoginForm extends StatelessWidget {
               key: const Key('password-field'),
               controller: controller.passwordController,
               focusNode: controller.passwordFocusNode,
-              label: 'Mật khẩu',
-              hintText: 'Nhập mật khẩu',
+              label: l10n.authPasswordLabel,
+              hintText: l10n.authPasswordHint,
               icon: Icons.lock_outline,
               errorText: passwordError,
               enabled: !isLoading,
@@ -78,8 +80,8 @@ class LoginForm extends StatelessWidget {
                     ? null
                     : controller.togglePasswordVisibility,
                 tooltip: controller.obscurePassword
-                    ? 'Hiện mật khẩu'
-                    : 'Ẩn mật khẩu',
+                    ? l10n.authShowPassword
+                    : l10n.authHidePassword,
                 icon: Icon(
                   controller.obscurePassword
                       ? Icons.visibility_outlined
@@ -112,10 +114,10 @@ class LoginForm extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm + 2),
-                        const Flexible(child: Text('Đang đăng nhập…')),
+                        Flexible(child: Text(l10n.authLoggingIn)),
                       ],
                     )
-                  : const Text('Đăng nhập'),
+                  : Text(l10n.authLoginButton),
             ),
             if (onRegister != null) ...[
               const SizedBox(height: AppSpacing.sm),
@@ -124,7 +126,7 @@ class LoginForm extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    'Chưa có tài khoản?',
+                    l10n.authNoAccountPrompt,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),
@@ -135,7 +137,7 @@ class LoginForm extends StatelessWidget {
                       minimumSize: const Size(48, 44),
                     ),
                     onPressed: isLoading ? null : onRegister,
-                    child: const Text('Đăng ký nhà hàng'),
+                    child: Text(l10n.authRegisterRestaurant),
                   ),
                 ],
               ),
@@ -177,7 +179,7 @@ class _ErrorBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Không đăng nhập được',
+                      context.l10n.authLoginErrorTitle,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: t.foreground,
                         fontWeight: FontWeight.w600,

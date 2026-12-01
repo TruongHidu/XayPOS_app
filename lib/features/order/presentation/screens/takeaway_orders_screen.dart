@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../../qr_order/presentation/widgets/qr_takeaway_banner.dart';
 import '../../domain/entities/order_entities.dart';
 import '../controllers/takeaway_orders_controller.dart';
+import '../widgets/order_labels.dart';
 import '../widgets/order_widgets.dart';
 import '../widgets/takeaway_order_card.dart';
 
@@ -62,13 +64,14 @@ class _TakeawayOrdersScreenState extends ConsumerState<TakeawayOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canOrders(session, 'ORDER_VIEW')) {
-      return const SingleChildScrollView(
+      return SingleChildScrollView(
         child: EmptyState(
           icon: Icons.lock_outline,
-          message: 'Bạn không có quyền xem đơn.',
-          hint: 'Liên hệ chủ quán hoặc quản lý để được cấp quyền.',
+          message: l10n.orderNoViewPermission,
+          hint: l10n.orderNoViewPermissionHint,
         ),
       );
     }
@@ -101,17 +104,17 @@ class _TakeawayOrdersScreenState extends ConsumerState<TakeawayOrdersScreen> {
             OrderFailurePanel(
               failure: c.failure,
               retry: c.loading ? null : c.load,
-              label: 'Tải lại',
+              label: l10n.kitchenReload,
             ),
           ],
         );
         final fab = canCreate && !wide
             ? FloatingActionButton.extended(
                 key: const ValueKey('takeaway-create-action'),
-                tooltip: 'Tạo đơn mang đi',
+                tooltip: l10n.orderCreateTakeawayTooltip,
                 onPressed: _create,
                 icon: const Icon(Icons.add),
-                label: const Text('Đơn mới'),
+                label: Text(l10n.orderNewOrder),
               )
             : null;
 
@@ -127,11 +130,11 @@ class _TakeawayOrdersScreenState extends ConsumerState<TakeawayOrdersScreen> {
                 status,
                 EmptyState(
                   icon: Icons.shopping_bag_outlined,
-                  message: 'Chưa có đơn mang đi nào đang xử lý.',
+                  message: l10n.orderTakeawayEmptyBoard,
                   action: TextButton.icon(
                     onPressed: _history,
                     icon: const Icon(Icons.history),
-                    label: const Text('Xem lịch sử đơn mang đi'),
+                    label: Text(l10n.orderTakeawayViewHistory),
                   ),
                 ),
               ],
@@ -202,6 +205,7 @@ class _BoardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final c = controller;
     final at = updatedAt;
@@ -223,13 +227,15 @@ class _BoardHeader extends StatelessWidget {
               children: [
                 Text(
                   c.hasLoaded
-                      ? '${c.activeCount} đơn đang xử lý'
-                      : 'Đang tải đơn…',
+                      ? l10n.orderTakeawayActiveCount(c.activeCount)
+                      : l10n.orderTakeawayLoading,
                   style: theme.textTheme.titleSmall,
                 ),
                 if (at != null && c.hasLoaded)
                   Text(
-                    'Cập nhật ${two(at.hour)}:${two(at.minute)}',
+                    l10n.orderTakeawayUpdatedAt(
+                      '${two(at.hour)}:${two(at.minute)}',
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -241,26 +247,26 @@ class _BoardHeader extends StatelessWidget {
           // Large text has no room for the label: history moves into ⋮.
           if (MediaQuery.textScalerOf(context).scale(14) >= 14 * 1.5)
             PopupMenuButton<void>(
-              tooltip: 'Thao tác khác',
+              tooltip: l10n.orderMoreActions,
               icon: const Icon(Icons.more_vert),
               itemBuilder: (context) => [
                 PopupMenuItem(
                   onTap: onHistory,
-                  child: const Text('Lịch sử đơn mang đi'),
+                  child: Text(l10n.orderTakeawayHistoryTitle),
                 ),
               ],
             )
           else
             Tooltip(
-              message: 'Xem lịch sử đơn mang đi',
+              message: l10n.orderTakeawayViewHistory,
               child: TextButton.icon(
                 onPressed: onHistory,
                 icon: const Icon(Icons.history),
-                label: const Text('Lịch sử'),
+                label: Text(l10n.orderHistoryShort),
               ),
             ),
           IconButton(
-            tooltip: 'Tải lại đơn mang đi',
+            tooltip: l10n.orderTakeawayReloadTooltip,
             onPressed: c.loading ? null : c.load,
             icon: c.loading
                 ? const SizedBox.square(
@@ -272,12 +278,12 @@ class _BoardHeader extends StatelessWidget {
           if (onCreate != null) ...[
             const SizedBox(width: AppSpacing.sm),
             Tooltip(
-              message: 'Tạo đơn mang đi',
+              message: l10n.orderCreateTakeawayTooltip,
               child: FilledButton.icon(
                 key: const ValueKey('takeaway-create-action'),
                 onPressed: onCreate,
                 icon: const Icon(Icons.add),
-                label: const Text('Đơn mới'),
+                label: Text(l10n.orderNewOrder),
               ),
             ),
           ],
@@ -336,7 +342,11 @@ class _StageLabel extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       Flexible(
-        child: Text(stage.label, textAlign: TextAlign.center, maxLines: 2),
+        child: Text(
+          takeawayStageLabel(context.l10n, stage),
+          textAlign: TextAlign.center,
+          maxLines: 2,
+        ),
       ),
       const SizedBox(width: AppSpacing.sm),
       _StageCount(stage: stage, count: count),
@@ -517,13 +527,18 @@ class _StageList extends StatelessWidget {
           else if (rows.isEmpty)
             EmptyState(
               icon: Icons.shopping_bag_outlined,
-              message: 'Không có đơn ${stage.label.toLowerCase()}.',
+              message: context.l10n.orderTakeawayStageEmpty(
+                takeawayStageLabel(context.l10n, stage).toLowerCase(),
+              ),
               action: elsewhere == null
                   ? null
                   : TextButton(
                       onPressed: () => onShowStage!(elsewhere),
                       child: Text(
-                        '${elsewhere.label} có ${c.stage(elsewhere).length} đơn · Xem',
+                        context.l10n.orderTakeawayStageElsewhere(
+                          takeawayStageLabel(context.l10n, elsewhere),
+                          c.stage(elsewhere).length,
+                        ),
                       ),
                     ),
             ),

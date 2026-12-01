@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
 import '../../domain/entities/restaurant_profile.dart';
@@ -73,6 +74,7 @@ class _RestaurantProfileDialogState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return ResponsiveDialog(
       child: Form(
         key: _form,
@@ -82,7 +84,7 @@ class _RestaurantProfileDialogState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Sửa thông tin nhà hàng',
+                l10n.settingsRestaurantEditTooltip,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 16),
@@ -92,11 +94,11 @@ class _RestaurantProfileDialogState
                 maxLength: 150,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  labelText: 'Tên nhà hàng',
+                  labelText: l10n.settingsRestaurantName,
                   errorText: _fieldError('name'),
                 ),
                 validator: (value) => (value ?? '').trim().length < 2
-                    ? 'Tên cần ít nhất 2 ký tự.'
+                    ? l10n.settingsRestaurantNameMinLength
                     : null,
               ),
               TextFormField(
@@ -105,7 +107,7 @@ class _RestaurantProfileDialogState
                 maxLength: 200,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  labelText: 'Tên pháp lý (không bắt buộc)',
+                  labelText: l10n.settingsRestaurantLegalNameOptional,
                   errorText: _fieldError('legalName'),
                 ),
               ),
@@ -116,7 +118,7 @@ class _RestaurantProfileDialogState
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  labelText: 'Số điện thoại',
+                  labelText: l10n.settingsRestaurantPhone,
                   errorText: _fieldError('phone'),
                 ),
               ),
@@ -127,7 +129,7 @@ class _RestaurantProfileDialogState
                 minLines: 1,
                 maxLines: 3,
                 decoration: InputDecoration(
-                  labelText: 'Địa chỉ',
+                  labelText: l10n.settingsRestaurantAddress,
                   errorText: _fieldError('address'),
                 ),
               ),
@@ -148,7 +150,7 @@ class _RestaurantProfileDialogState
                     onPressed: _saving
                         ? null
                         : () => Navigator.of(context).pop(),
-                    child: const Text('Hủy'),
+                    child: Text(l10n.commonCancelAlt),
                   ),
                   FilledButton(
                     onPressed: _saving ? null : _save,
@@ -157,7 +159,7 @@ class _RestaurantProfileDialogState
                             dimension: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Lưu'),
+                        : Text(l10n.commonSave),
                   ),
                 ],
               ),

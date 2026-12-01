@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/table_entities.dart';
 import '../providers/tables_providers.dart';
@@ -20,10 +21,11 @@ Future<TableSessionTransferResult?> showTableTransferDialog(
     child: TableTransferDialog(sessionId: sessionId),
   );
   if (value != null && context.mounted) {
+    final l10n = context.l10n;
     final session = value.session;
     final message = value.replayed == true
-        ? 'Đã đối chiếu yêu cầu. Phiên hiện ở ${session.tableCode} • ${session.tableName}.'
-        : 'Đã chuyển phiên đến ${session.tableCode} • ${session.tableName}.';
+        ? l10n.tableTransferReplayed(session.tableCode, session.tableName)
+        : l10n.tableTransferSuccess(session.tableCode, session.tableName);
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
@@ -75,6 +77,7 @@ class _TableTransferDialogState extends ConsumerState<TableTransferDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final controller = ref.watch(
       tableTransferControllerProvider(widget.sessionId),
     );
@@ -82,12 +85,14 @@ class _TableTransferDialogState extends ConsumerState<TableTransferDialog> {
     final selected = controller.selected;
     final uncertain = controller.uncertain;
     return TableFormLayout(
-      title: 'Chuyển bàn',
+      title: l10n.tableTransfer,
       busy: controller.busy,
       onSubmit: uncertain
           ? (controller.canRetry ? _submit : null)
           : (controller.canSubmit ? _submit : null),
-      submitLabel: uncertain ? 'Thử lại yêu cầu cũ' : 'Xác nhận chuyển bàn',
+      submitLabel: uncertain
+          ? l10n.tableTransferRetryPrevious
+          : l10n.tableTransferConfirm,
       children: [
         if (controller.sessionLoading || controller.targetsLoading)
           const LinearProgressIndicator(),
@@ -103,26 +108,22 @@ class _TableTransferDialogState extends ConsumerState<TableTransferDialog> {
           failure: controller.failure,
           onReload: uncertain ? null : controller.loadContext,
         ),
-        if (uncertain)
-          const _Notice(
-            text:
-                'Chưa xác định lần chuyển trước đã thành công hay chưa. Bàn đích, version và lý do đã được khóa. Hãy thử lại đúng yêu cầu cũ.',
-          ),
+        if (uncertain) _Notice(text: l10n.tableTransferUncertainNotice),
         if (controller.conflictingMutation && !uncertain)
-          const _Notice(
-            text:
-                'Phiên đang có thao tác tạo, sửa hoặc gọi thêm món. Hãy hoàn tất thao tác đó trước khi chuyển bàn.',
-          ),
+          _Notice(text: l10n.tableTransferConflictingMutationNotice),
         if (session != null) ...[
           Text(
-            'Bàn hiện tại: ${session.tableCode} • ${session.tableName}',
+            l10n.tableTransferCurrentTable(
+              session.tableCode,
+              session.tableName,
+            ),
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          Text('${session.sessionCode} • ${session.guestCount} khách'),
+          Text(
+            '${session.sessionCode} • ${l10n.tableGuestsCount(session.guestCount)}',
+          ),
           if (session.status != TableSessionStatus.open && !uncertain)
-            const _Notice(
-              text: 'Chỉ phiên đang phục vụ mới có thể chuyển bàn.',
-            ),
+            _Notice(text: l10n.tableTransferOpenOnlyNotice),
           const SizedBox(height: 16),
           AbsorbPointer(
             absorbing: controller.frozen,
@@ -132,8 +133,8 @@ class _TableTransferDialogState extends ConsumerState<TableTransferDialog> {
                 TextField(
                   onChanged: controller.search,
                   decoration: tableField(
-                    'Tìm bàn trống',
-                    helper: 'Tìm theo mã hoặc tên bàn.',
+                    l10n.tableTransferSearchEmpty,
+                    helper: l10n.tableTransferSearchHelper,
                   ).copyWith(prefixIcon: const Icon(Icons.search)),
                 ),
                 const SizedBox(height: 12),
@@ -155,14 +156,14 @@ class _TableTransferDialogState extends ConsumerState<TableTransferDialog> {
                       icon: const Icon(Icons.filter_alt_outlined),
                       label: Text(
                         controller.query.areaId == null
-                            ? 'Tất cả khu vực'
-                            : 'Đổi khu vực',
+                            ? l10n.tableAllAreas
+                            : l10n.tableTransferChangeArea,
                       ),
                     ),
                     if (controller.query.areaId != null)
                       TextButton(
                         onPressed: () => controller.filterArea(null),
-                        child: const Text('Bỏ lọc'),
+                        child: Text(l10n.tableClearFilterShort),
                       ),
                   ],
                 ),
@@ -176,8 +177,8 @@ class _TableTransferDialogState extends ConsumerState<TableTransferDialog> {
             Text(
               controller.query.q.trim().isEmpty &&
                       controller.query.areaId == null
-                  ? 'Hiện không có bàn trống phù hợp.'
-                  : 'Không có kết quả phù hợp với bộ lọc.',
+                  ? l10n.tableTransferNoAvailableTables
+                  : l10n.tableTransferNoMatchingFilter,
             ),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -231,7 +232,7 @@ class _TableTransferDialogState extends ConsumerState<TableTransferDialog> {
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           const SizedBox(height: 4),
-                          Text(table.area?.name ?? 'Không thuộc khu vực'),
+                          Text(table.area?.name ?? l10n.tableNoArea),
                         ],
                       ),
                     ),
@@ -249,7 +250,7 @@ class _TableTransferDialogState extends ConsumerState<TableTransferDialog> {
           if (selected != null) ...[
             const SizedBox(height: 12),
             Text(
-              'Đã chọn: ${selected.code} • ${selected.name}',
+              l10n.tableTransferSelected(selected.code, selected.name),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
           ],
@@ -262,7 +263,7 @@ class _TableTransferDialogState extends ConsumerState<TableTransferDialog> {
             minLines: 2,
             maxLines: 4,
             decoration: tableField(
-              'Lý do chuyển (không bắt buộc)',
+              l10n.tableTransferReasonLabel,
               error: controller.failure?.fieldErrors['reason'],
             ),
           ),
@@ -312,11 +313,12 @@ class _TableTransferHistoryViewState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final controller = ref.watch(
       tableTransferHistoryControllerProvider(widget.sessionId),
     );
     return TableFormLayout(
-      title: 'Lịch sử chuyển bàn',
+      title: l10n.tableTransferHistory,
       busy: false,
       onSubmit: null,
       showSubmit: false,
@@ -327,7 +329,7 @@ class _TableTransferHistoryViewState
           onReload: controller.load,
         ),
         if (controller.hasLoaded && controller.rows.isEmpty)
-          const Text('Phiên này chưa có lịch sử chuyển bàn.'),
+          Text(l10n.tableTransferHistoryEmpty),
         for (final entry in controller.rows)
           Card(
             child: ListTile(
@@ -338,8 +340,8 @@ class _TableTransferHistoryViewState
               ),
               subtitle: Text(
                 '${tableDate(entry.transferredAt)}\n'
-                'Người chuyển: ${entry.actorUserId}'
-                '${entry.reason == null ? '' : '\nLý do: ${entry.reason}'}',
+                '${l10n.tableTransferActor(entry.actorUserId)}'
+                '${entry.reason == null ? '' : '\n${l10n.tableTransferReasonPrefix(entry.reason!)}'}',
               ),
               isThreeLine: true,
             ),

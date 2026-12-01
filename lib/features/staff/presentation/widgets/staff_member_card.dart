@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/staff_member.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
 
 /// "14/11/2026 12:28", or "Chưa đăng nhập".
-String staffDate(DateTime? value) {
+String staffDate(DateTime? value, [AppLocalizations? l10n]) {
   final date = value?.toLocal();
-  if (date == null) return 'Chưa đăng nhập';
+  if (date == null) return (l10n ?? currentL10n).staffNeverLoggedIn;
   String twoDigits(int number) => number.toString().padLeft(2, '0');
   return '${twoDigits(date.day)}/${twoDigits(date.month)}/${date.year} '
       '${twoDigits(date.hour)}:${twoDigits(date.minute)}';
@@ -55,22 +56,29 @@ class StaffBadges extends StatelessWidget {
   final StaffMember staff;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: AppSpacing.sm - 2,
-    runSpacing: AppSpacing.xs,
-    children: [
-      StatusBadge(
-        icon: Icons.badge_outlined,
-        label: staff.role.name,
-        maxLines: 3,
-      ),
-      StatusBadge(
-        icon: staff.active ? Icons.check_circle_outline : Icons.block_outlined,
-        label: staff.active ? 'Hoạt động' : 'Đã vô hiệu hóa',
-        tone: staff.active ? AppTone.success : AppTone.neutral,
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Wrap(
+      spacing: AppSpacing.sm - 2,
+      runSpacing: AppSpacing.xs,
+      children: [
+        StatusBadge(
+          icon: Icons.badge_outlined,
+          label: staff.role.name,
+          maxLines: 3,
+        ),
+        StatusBadge(
+          icon: staff.active
+              ? Icons.check_circle_outline
+              : Icons.block_outlined,
+          label: staff.active
+              ? l10n.staffStatusActive
+              : l10n.staffStatusDisabled,
+          tone: staff.active ? AppTone.success : AppTone.neutral,
+        ),
+      ],
+    );
+  }
 }
 
 /// One staff member as a compact row: tapping it opens the details, the
@@ -92,6 +100,7 @@ class StaffMemberCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(
@@ -128,8 +137,10 @@ class StaffMemberCard extends StatelessWidget {
                   _Line(
                     icon: Icons.schedule_outlined,
                     text: staff.lastLoginAt == null
-                        ? 'Chưa đăng nhập'
-                        : 'Đăng nhập cuối ${staffDate(staff.lastLoginAt)}',
+                        ? l10n.staffNeverLoggedIn
+                        : l10n.staffLastLoginPrefix(
+                            staffDate(staff.lastLoginAt, l10n),
+                          ),
                   ),
                   if (protectedReason != null) ...[
                     const SizedBox(height: AppSpacing.xs),

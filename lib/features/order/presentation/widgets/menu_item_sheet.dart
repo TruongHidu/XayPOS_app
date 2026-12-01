@@ -6,6 +6,7 @@ import '../../../../app/providers.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/formatters/money_format.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/app_network_image.dart';
 import '../../../menu/domain/entities/menu_item.dart';
 import '../../domain/entities/order_quantity.dart';
@@ -170,7 +171,7 @@ class _MenuItemSheetState extends State<MenuItemSheet> with OrderCartUndo {
                     ],
                     if (mine.isNotEmpty || showUndo) ...[
                       const SizedBox(height: 20),
-                      const _SectionLabel('Đang có trong giỏ'),
+                      _SectionLabel(context.l10n.orderSheetInCart),
                       const SizedBox(height: 8),
                       for (final line in mine)
                         _CartLineRow(
@@ -188,7 +189,11 @@ class _MenuItemSheetState extends State<MenuItemSheet> with OrderCartUndo {
                         ),
                     ],
                     const SizedBox(height: 20),
-                    _SectionLabel(mine.isEmpty ? 'Số lượng' : 'Thêm phần mới'),
+                    _SectionLabel(
+                      mine.isEmpty
+                          ? context.l10n.orderQuantityLabel
+                          : context.l10n.orderSheetAddNewPortion,
+                    ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -221,12 +226,12 @@ class _MenuItemSheetState extends State<MenuItemSheet> with OrderCartUndo {
                       minLines: 1,
                       maxLines: 3,
                       textInputAction: TextInputAction.done,
-                      decoration: const InputDecoration(
-                        labelText: 'Ghi chú món (không bắt buộc)',
-                        hintText: 'Ví dụ: ít cay, không hành',
+                      decoration: InputDecoration(
+                        labelText: context.l10n.orderSheetNoteOptionalLabel,
+                        hintText: context.l10n.orderSheetNoteHint,
                         counterText: '',
-                        prefixIcon: Icon(Icons.edit_note),
-                        border: OutlineInputBorder(
+                        prefixIcon: const Icon(Icons.edit_note),
+                        border: const OutlineInputBorder(
                           borderRadius: AppRadius.mdAll,
                         ),
                       ),
@@ -235,11 +240,11 @@ class _MenuItemSheetState extends State<MenuItemSheet> with OrderCartUndo {
                     if (_refused && cart.failure != null)
                       OrderFailurePanel(failure: cart.failure),
                     if (!orderable)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 12),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
                         child: Text(
-                          'Món này hiện chưa bán được nên chưa thêm vào giỏ.',
-                          style: TextStyle(color: AppColors.danger),
+                          context.l10n.orderSheetCannotSell,
+                          style: const TextStyle(color: AppColors.danger),
                         ),
                       ),
                   ],
@@ -260,7 +265,9 @@ class _MenuItemSheetState extends State<MenuItemSheet> with OrderCartUndo {
                 ),
                 onPressed: canChange ? _add : null,
                 icon: const Icon(Icons.add_shopping_cart_rounded),
-                label: Text('Thêm vào giỏ · ${_money(total.previewMinor)}'),
+                label: Text(
+                  context.l10n.orderSheetAddToCart(_money(total.previewMinor)),
+                ),
               ),
             ),
           ],
@@ -282,22 +289,23 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final orderable = OrderLinePolicy.orderable(item);
     final outOfStock = item.availabilityStatus == AvailabilityStatus.outOfStock;
     final (label, color, soft) = !orderable
         ? (
             outOfStock
-                ? 'Hết hàng'
+                ? l10n.orderItemStatusOutOfStock
                 : !item.active
-                ? 'Ngừng bán'
-                : 'Chưa thể bán',
+                ? l10n.orderItemStatusInactive
+                : l10n.orderItemStatusUnavailable,
             AppColors.danger,
             AppColors.dangerSoft,
           )
         : lowStock
-        ? ('Sắp hết', AppColors.warning, AppColors.warningSoft)
-        : ('Còn món', AppColors.success, AppColors.successSoft);
+        ? (l10n.orderItemStatusLowStock, AppColors.warning, AppColors.warningSoft)
+        : (l10n.orderItemStatusAvailable, AppColors.success, AppColors.successSoft);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -445,7 +453,7 @@ class _CartLineRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  line.note ?? 'Không ghi chú',
+                  line.note ?? context.l10n.orderNoNote,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: line.note == null
@@ -494,7 +502,7 @@ class _Stepper extends StatelessWidget {
     children: [
       IconButton.outlined(
         key: ValueKey('$keyPrefix-minus'),
-        tooltip: 'Bớt',
+        tooltip: context.l10n.orderStepMinus,
         onPressed: onMinus,
         icon: const Icon(Icons.remove),
       ),
@@ -510,7 +518,7 @@ class _Stepper extends StatelessWidget {
       ),
       IconButton.filled(
         key: ValueKey('$keyPrefix-plus'),
-        tooltip: 'Thêm',
+        tooltip: context.l10n.orderStepPlus,
         onPressed: onPlus,
         icon: const Icon(Icons.add),
       ),

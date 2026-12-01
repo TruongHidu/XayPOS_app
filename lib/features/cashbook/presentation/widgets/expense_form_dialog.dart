@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart' show currentSessionProvider;
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/cashbook_enums.dart';
 import '../../domain/entities/cashbook_inputs.dart';
 import '../../domain/entities/cashbook_records.dart';
@@ -16,6 +17,7 @@ import 'stock_receipts_table.dart';
 /// Records money that was already paid. After a successful save the cashbook
 /// rereads every tab and the caller gets the stored voucher.
 Future<void> showExpenseFormDialog(BuildContext context) async {
+  final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
   final result = await showDialog<ExpenseCreateResult>(
     context: context,
@@ -28,8 +30,8 @@ Future<void> showExpenseFormDialog(BuildContext context) async {
     SnackBar(
       content: Text(
         result.replayed
-            ? 'Phiếu chi $code đã được ghi nhận trước đó, không tạo trùng.'
-            : 'Đã ghi nhận phiếu chi $code.',
+            ? l10n.cashbookCreateReplayed(code)
+            : l10n.cashbookCreateSuccess(code),
       ),
     ),
   );
@@ -137,8 +139,9 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
     ref.read(cashbookChangesProvider.notifier).notifyChanged();
     if (result.replayed && result.expense.isVoided) {
       setState(
-        () => _notice =
-            'Khoản chi này đã được ghi nhận trước đó (${result.expense.expenseCode}) và đã bị hủy. Không tạo phiếu mới; hãy đổi nội dung nếu cần ghi lại.',
+        () => _notice = context.l10n.cashbookCreateReplayedVoided(
+          result.expense.expenseCode,
+        ),
       );
       return;
     }
@@ -152,7 +155,7 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
       initialDate: _paidAt.isAfter(today) ? today : _paidAt,
       firstDate: DateTime(2020),
       lastDate: today,
-      helpText: 'Ngày đã chi tiền',
+      helpText: context.l10n.cashbookPickDateHelp,
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -171,7 +174,7 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(_paidAt),
-      helpText: 'Giờ đã chi tiền',
+      helpText: context.l10n.cashbookPickTimeHelp,
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -197,6 +200,7 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final submitter = ref.watch(expenseSubmitProvider);
     final categories = ref.watch(cashbookCategoriesProvider);
@@ -215,14 +219,13 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
     return PopScope(
       canPop: !busy,
       child: CashbookDialogFrame(
-        title: 'Ghi nhận khoản chi',
-        subtitle:
-            'Ghi sổ khoản tiền đã trả cho nhà cung cấp, lương, điện nước…',
+        title: l10n.cashbookRecordExpenseTitle,
+        subtitle: l10n.cashbookRecordExpenseSubtitle,
         icon: Icons.request_quote_outlined,
         actions: [
           TextButton(
             onPressed: busy ? null : () => Navigator.of(context).pop(),
-            child: const Text('Hủy'),
+            child: Text(l10n.commonCancel),
           ),
           FilledButton.icon(
             key: const ValueKey('expense-form-submit'),
@@ -234,16 +237,13 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.check),
-            label: const Text('Ghi nhận'),
+            label: Text(l10n.cashbookRecordSubmitBtn),
           ),
         ],
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const CashbookNotice(
-              message:
-                  'Chỉ ghi nhận sau khi đã trả tiền. Hệ thống không thực hiện chuyển khoản.',
-            ),
+            CashbookNotice(message: l10n.cashbookRecordNotice),
             if (_notice != null) ...[
               const SizedBox(height: 8),
               CashbookNotice(
@@ -255,7 +255,7 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
               const SizedBox(height: 8),
               CashbookNotice(
                 message: submitter.failure!.isNetwork
-                    ? '${submitter.failure!.message} Bấm Ghi nhận để thử lại; hệ thống sẽ không tạo trùng.'
+                    ? l10n.cashbookNetworkRetrySuffix(submitter.failure!.message)
                     : submitter.failure!.message,
                 tone: CashbookNoticeTone.error,
               ),
@@ -268,11 +268,11 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
                   : null,
               isExpanded: true,
               decoration: InputDecoration(
-                labelText: 'Danh mục chi *',
+                labelText: l10n.cashbookCategoryRequiredLabel,
                 border: const OutlineInputBorder(),
                 errorText: _errors['categoryCode'],
                 helperText: categories.hasError
-                    ? 'Chưa tải được danh mục. Đóng và mở lại form.'
+                    ? l10n.cashbookCategoryLoadError
                     : null,
               ),
               items: [
@@ -301,27 +301,27 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
                 fontWeight: FontWeight.bold,
               ),
               decoration: InputDecoration(
-                labelText: 'Số tiền đã chi *',
-                hintText: 'Ví dụ 1.250.000',
+                labelText: l10n.cashbookAmountRequiredLabel,
+                hintText: l10n.cashbookAmountHint,
                 border: const OutlineInputBorder(),
-                suffixText: currency ?? 'tiền tệ nhà hàng',
+                suffixText: currency ?? l10n.cashbookRestaurantCurrencySuffix,
                 errorText: _errors['amount'],
               ),
             ),
             const SizedBox(height: 16),
-            Text('Phương thức', style: theme.textTheme.labelLarge),
+            Text(l10n.cashbookMethodLabel, style: theme.textTheme.labelLarge),
             const SizedBox(height: 6),
             SegmentedButton<CashbookPaymentMethod>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: CashbookPaymentMethod.cash,
-                  icon: Icon(Icons.payments_outlined),
-                  label: Text('Tiền mặt'),
+                  icon: const Icon(Icons.payments_outlined),
+                  label: Text(l10n.reportPaymentCash),
                 ),
                 ButtonSegment(
                   value: CashbookPaymentMethod.transfer,
-                  icon: Icon(Icons.account_balance_outlined),
-                  label: Text('Chuyển khoản'),
+                  icon: const Icon(Icons.account_balance_outlined),
+                  label: Text(l10n.reportPaymentTransfer),
                 ),
               ],
               selected: {_method},
@@ -357,11 +357,11 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
               maxLength: ExpenseLimits.referenceNo,
               decoration: InputDecoration(
                 labelText: _method == CashbookPaymentMethod.transfer
-                    ? 'Mã giao dịch ngân hàng'
-                    : 'Mã tham chiếu',
+                    ? l10n.cashbookBankTxLabel
+                    : l10n.cashbookDetailRefNo,
                 helperText: _method == CashbookPaymentMethod.transfer
-                    ? 'Nên nhập để đối soát sao kê.'
-                    : 'Số hóa đơn, biên nhận… (không bắt buộc)',
+                    ? l10n.cashbookBankTxHelper
+                    : l10n.cashbookRefNoHelper,
                 border: const OutlineInputBorder(),
                 errorText: _errors['referenceNo'],
               ),
@@ -372,8 +372,8 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
               enabled: !busy,
               maxLength: ExpenseLimits.payeeName,
               decoration: InputDecoration(
-                labelText: 'Người nhận',
-                hintText: 'Nhà cung cấp, nhân viên…',
+                labelText: l10n.cashbookDetailPayee,
+                hintText: l10n.cashbookPayeeHint,
                 border: const OutlineInputBorder(),
                 errorText: _errors['payeeName'],
               ),
@@ -385,7 +385,7 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
               minLines: 2,
               maxLines: 4,
               decoration: InputDecoration(
-                labelText: 'Ghi chú',
+                labelText: l10n.qrReviewNoteLabel,
                 border: const OutlineInputBorder(),
                 errorText: _errors['note'],
               ),
@@ -413,14 +413,16 @@ class _PaidAtField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     String two(int n) => n.toString().padLeft(2, '0');
     return InputDecorator(
       decoration: InputDecoration(
-        labelText: 'Thời điểm đã chi *',
+        labelText: l10n.cashbookPaidAtRequiredLabel,
         border: const OutlineInputBorder(),
         errorText: error,
-        helperText:
-            'Giờ ${zone ?? 'thiết bị'}. Có thể chọn ngày trước nếu ghi sổ muộn.',
+        helperText: l10n.cashbookPaidAtHelper(
+          zone ?? l10n.cashbookDeviceTimezone,
+        ),
         helperMaxLines: 2,
       ),
       child: Wrap(
@@ -458,14 +460,15 @@ class _ReceiptField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final receipt = this.receipt;
     return InputDecorator(
       decoration: InputDecoration(
-        labelText: 'Phiếu nhập liên kết',
+        labelText: l10n.cashbookLinkedReceiptLabel,
         border: const OutlineInputBorder(),
         errorText: error,
-        helperText: 'Không bắt buộc. Có thể ghi nhiều lần chi cho một phiếu.',
+        helperText: l10n.cashbookLinkedReceiptHelper,
       ),
       child: receipt == null
           ? Align(
@@ -474,7 +477,7 @@ class _ReceiptField extends StatelessWidget {
                 key: const ValueKey('expense-form-pick-receipt'),
                 onPressed: onPick,
                 icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                label: const Text('Chọn phiếu nhập'),
+                label: Text(l10n.cashbookPickReceiptBtn),
               ),
             )
           : Column(
@@ -489,21 +492,24 @@ class _ReceiptField extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Bỏ liên kết',
+                      tooltip: l10n.cashbookUnlinkReceiptTooltip,
                       onPressed: onClear,
                       icon: const Icon(Icons.close),
                     ),
                   ],
                 ),
                 Text(
-                  'Giá trị phiếu: ${receiptMoney(receipt)} · Đã ghi chi: ${receiptRecorded(receipt)}',
+                  l10n.cashbookReceiptSummaryLine(
+                    receiptMoney(receipt),
+                    receiptRecorded(receipt),
+                  ),
                   style: theme.textTheme.bodySmall,
                 ),
                 if (receipt.currencyUnknown)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                      'Phiếu cũ chưa rõ tiền tệ; khoản chi dùng tiền tệ hiện tại của nhà hàng.',
+                      l10n.cashbookLegacyReceiptCurrencyNote,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.tertiary,
                       ),
@@ -511,7 +517,7 @@ class _ReceiptField extends StatelessWidget {
                   ),
                 TextButton(
                   onPressed: onUseValue,
-                  child: const Text('Dùng giá trị phiếu làm số tiền'),
+                  child: Text(l10n.cashbookUseReceiptValueBtn),
                 ),
               ],
             ),

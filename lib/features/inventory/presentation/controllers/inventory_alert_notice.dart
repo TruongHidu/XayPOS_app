@@ -1,3 +1,5 @@
+import '../../../../core/l10n/app_l10n.dart';
+
 /// A short-lived display hint, never a substitute for an alert REST response.
 class InventoryAlertNotice {
   InventoryAlertNotice({required Set<String> alertIds, this.hasMore = false})
@@ -10,8 +12,8 @@ class InventoryAlertNotice {
       !hasMore && alertIds.length == 1 ? alertIds.single : null;
 
   String get message {
-    if (hasMore) return 'Có nhiều cảnh báo tồn thấp mới.';
-    if (alertIds.length == 1) return 'Có cảnh báo tồn thấp mới.';
-    return 'Có ${alertIds.length} cảnh báo tồn thấp mới.';
+    if (hasMore) return currentL10n.invAlertNoticeMany;
+    if (alertIds.length == 1) return currentL10n.invAlertNoticeSingle;
+    return currentL10n.invAlertNoticeCount(alertIds.length);
   }
 }

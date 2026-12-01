@@ -1,6 +1,7 @@
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/result/result.dart';
@@ -144,8 +145,8 @@ class StaffPermissionController extends ChangeNotifier {
     _state = const StaffPermissionState(isLoading: true);
     notifyListeners();
     if (!AccessPolicy.canStaff(_session(), 'STAFF_PERMISSION_MANAGE')) {
-      _state = const StaffPermissionState(
-        errorMessage: 'Không có quyền phân quyền nhân viên.',
+      _state = StaffPermissionState(
+        errorMessage: currentL10n.staffErrNoPermManage,
       );
       notifyListeners();
       return;
@@ -178,8 +179,8 @@ class StaffPermissionController extends ChangeNotifier {
           staffId,
           config.roleCode,
         )) {
-      _state = const StaffPermissionState(
-        errorMessage: 'Dữ liệu hoặc đối tượng phân quyền không hợp lệ.',
+      _state = StaffPermissionState(
+        errorMessage: currentL10n.staffErrInvalidPermTarget,
       );
     } else {
       _ready = true;
@@ -272,8 +273,9 @@ class StaffPermissionController extends ChangeNotifier {
   }
 
   Future<String?> saveOverrides(String staffId) async {
+    final l10n = currentL10n;
     if (!canSave || _staffId != staffId) {
-      return 'Chưa tải xong cấu hình đúng nhân viên hoặc không còn quyền lưu.';
+      return l10n.staffErrPermNotReady;
     }
     final generation = _generation;
     _state = _state.copyWith(
@@ -290,13 +292,13 @@ class StaffPermissionController extends ChangeNotifier {
     );
 
     if (_disposed || generation != _generation) {
-      return 'Phiên làm việc đã thay đổi.';
+      return l10n.staffErrSessionChanged;
     }
     if (result is Success<StaffPermissionConfig> &&
         result.value.staffId != staffId) {
       _ready = false;
-      _state = const StaffPermissionState(
-        errorMessage: 'Dữ liệu phản hồi không đúng nhân viên.',
+      _state = StaffPermissionState(
+        errorMessage: l10n.staffErrPermMismatch,
       );
       notifyListeners();
       return _state.errorMessage;
@@ -308,7 +310,7 @@ class StaffPermissionController extends ChangeNotifier {
         config: updatedConfig,
         localGrants: updatedConfig.grants.toSet(),
         localDenies: updatedConfig.denies.toSet(),
-        successMessage: () => 'Cập nhật phân quyền thành công!',
+        successMessage: () => l10n.staffPermSaveSuccess,
       );
       notifyListeners();
       return null;
@@ -323,6 +325,6 @@ class StaffPermissionController extends ChangeNotifier {
     }
     _state = _state.copyWith(isSaving: false);
     notifyListeners();
-    return 'Lỗi không xác định';
+    return l10n.staffErrUnknown;
   }
 }

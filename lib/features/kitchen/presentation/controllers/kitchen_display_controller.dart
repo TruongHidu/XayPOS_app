@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../order/domain/entities/order_entities.dart';
 import '../../domain/entities/kitchen_queue.dart';
@@ -328,11 +329,10 @@ class KitchenDisplayController extends KitchenController {
           final value = (result as Success<KitchenQueuePage>).value;
           if (value.page != page ||
               value.content.any((item) => item.itemStatus != status)) {
-            failures[status] = const Failure(
+            failures[status] = Failure(
               type: FailureType.internal,
               code: 'INVALID_KITCHEN_PAGE',
-              message:
-                  'Hàng đợi bếp trả về trang hoặc trạng thái không hợp lệ.',
+              message: currentL10n.kitchenErrInvalidPage,
             );
             changed();
             return;

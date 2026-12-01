@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
 import '../../../../app/theme/app_tokens.dart';
 
@@ -71,7 +72,7 @@ class CashbookDialogFrame extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Đóng',
+                    tooltip: context.l10n.commonClose,
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.close),
                   ),

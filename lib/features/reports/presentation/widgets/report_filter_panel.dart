@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/providers.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/anchored_overlay.dart';
 import '../../../order/domain/entities/order_entities.dart' show ServiceType;
 import '../../domain/entities/report_date.dart';
@@ -41,6 +42,7 @@ class ReportFilterAction extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final appliedFilter = ref.watch(
       reportSummaryControllerProvider.select((c) => c.appliedFilter),
     );
@@ -48,7 +50,7 @@ class ReportFilterAction extends ConsumerWidget {
         appliedFilter != ReportRangeFilter(range: ReportDateRange.last7Days());
 
     return IconButton(
-      tooltip: 'Bộ lọc báo cáo',
+      tooltip: l10n.reportFilterTitle,
       onPressed: () => _openOverlay(context, ref),
       icon: Badge(
         isLabelVisible: isFiltered,
@@ -82,7 +84,7 @@ Future<void> openReportFilters(BuildContext context, WidgetRef ref) async {
         )
       : showAnchoredPanel<bool>(
           anchorContext: context,
-          barrierLabel: 'Đóng bộ lọc',
+          barrierLabel: context.l10n.reportFilterCloseBarrier,
           child: const ReportFilterPanel(),
         );
   final applied = await opened;
@@ -97,34 +99,34 @@ Future<void> openReportFilters(BuildContext context, WidgetRef ref) async {
 class ReportFilterPanel extends ConsumerWidget {
   const ReportFilterPanel({super.key});
 
-  static const _presets = <(String, ReportDateRange Function())>[
-    ('Hôm nay', ReportDateRange.today),
-    ('Hôm qua', ReportDateRange.yesterday),
-    ('7 ngày qua', ReportDateRange.last7Days),
-    ('30 ngày qua', ReportDateRange.last30Days),
-    ('Tháng này', ReportDateRange.thisMonth),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final presets = <(String, ReportDateRange Function())>[
+      (l10n.reportPresetToday, ReportDateRange.today),
+      (l10n.reportPresetYesterday, ReportDateRange.yesterday),
+      (l10n.reportPresetLast7Days, ReportDateRange.last7Days),
+      (l10n.reportPresetLast30Days, ReportDateRange.last30Days),
+      (l10n.reportPresetThisMonth, ReportDateRange.thisMonth),
+    ];
     final summaryCtrl = ref.watch(reportSummaryControllerProvider);
     final draft = summaryCtrl.draftFilter;
     final range = draft.range;
     final isLoading = summaryCtrl.isAnyLoading || summaryCtrl.isAnyRefreshing;
 
     return OverlayPanel(
-      title: 'Bộ lọc báo cáo',
+      title: l10n.reportFilterTitle,
       onRefresh: isLoading ? null : summaryCtrl.refreshAll,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _SectionLabel('Khoảng thời gian'),
+          _SectionLabel(l10n.reportFilterDateRange),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (final (label, preset) in _presets)
+              for (final (label, preset) in presets)
                 ChoiceChip(
                   label: Text(label),
                   selected: range == preset(),
@@ -138,13 +140,17 @@ class ReportFilterPanel extends ConsumerWidget {
           OutlinedButton.icon(
             icon: const Icon(Icons.date_range, size: 18),
             label: Text(
-              '${range.fromDate.formatDisplay()} - ${range.toDate.formatDisplay()} (${range.daysCount} ngày)',
+              l10n.reportFilterDateRangeValue(
+                range.fromDate.formatDisplay(),
+                range.toDate.formatDisplay(),
+                range.daysCount,
+              ),
             ),
             onPressed: () =>
                 _pickRange(context, range, summaryCtrl.setDraftRange),
           ),
           const SizedBox(height: 20),
-          const _SectionLabel('Loại phục vụ'),
+          _SectionLabel(l10n.marginServiceTypeLabel),
           const SizedBox(height: 8),
           DropdownButtonFormField<ServiceType?>(
             value: draft.serviceType,
@@ -153,21 +159,21 @@ class ReportFilterPanel extends ConsumerWidget {
               border: OutlineInputBorder(),
               isDense: true,
             ),
-            items: const [
-              DropdownMenuItem(value: null, child: Text('Tất cả')),
+            items: [
+              DropdownMenuItem(value: null, child: Text(l10n.commonAll)),
               DropdownMenuItem(
                 value: ServiceType.dineIn,
-                child: Text('Ăn tại bàn'),
+                child: Text(l10n.reportServiceDineInFull),
               ),
               DropdownMenuItem(
                 value: ServiceType.takeaway,
-                child: Text('Mang đi'),
+                child: Text(l10n.orderLabelServiceTakeaway),
               ),
             ],
             onChanged: summaryCtrl.setDraftServiceType,
           ),
           const SizedBox(height: 16),
-          const _SectionLabel('Kênh tạo'),
+          _SectionLabel(l10n.reportFilterChannelLabel),
           const SizedBox(height: 8),
           DropdownButtonFormField<ReportSourceChannel?>(
             value: draft.sourceChannel,
@@ -176,23 +182,23 @@ class ReportFilterPanel extends ConsumerWidget {
               border: OutlineInputBorder(),
               isDense: true,
             ),
-            items: const [
-              DropdownMenuItem(value: null, child: Text('Tất cả')),
+            items: [
+              DropdownMenuItem(value: null, child: Text(l10n.commonAll)),
               DropdownMenuItem(
                 value: ReportSourceChannel.cashier,
-                child: Text('Thu ngân'),
+                child: Text(l10n.reportSourceCashier),
               ),
               DropdownMenuItem(
                 value: ReportSourceChannel.waiter,
-                child: Text('Phục vụ'),
+                child: Text(l10n.reportSourceWaiterAlt),
               ),
               DropdownMenuItem(
                 value: ReportSourceChannel.qrStatic,
-                child: Text('QR tĩnh'),
+                child: Text(l10n.reportSourceQrStatic),
               ),
               DropdownMenuItem(
                 value: ReportSourceChannel.qrTable,
-                child: Text('QR bàn'),
+                child: Text(l10n.reportSourceQrTableAlt),
               ),
             ],
             onChanged: summaryCtrl.setDraftSourceChannel,
@@ -206,7 +212,7 @@ class ReportFilterPanel extends ConsumerWidget {
                     resetReportFilters(ref);
                     Navigator.of(context).pop(true);
                   },
-                  child: const Text('Đặt lại'),
+                  child: Text(l10n.commonReset),
                 ),
               ),
               const SizedBox(width: 12),
@@ -222,7 +228,7 @@ class ReportFilterPanel extends ConsumerWidget {
                           ),
                         )
                       : const Icon(Icons.filter_alt, size: 18),
-                  label: const Text('Áp dụng'),
+                  label: Text(l10n.commonApply),
                   onPressed: isLoading
                       ? null
                       : () {
@@ -260,8 +266,8 @@ class ReportFilterPanel extends ConsumerWidget {
     if (newRange.daysCount > 366) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Khoảng ngày không được vượt quá 366 ngày.'),
+          SnackBar(
+            content: Text(context.l10n.reportFilterMaxDaysError),
             backgroundColor: AppColors.danger,
           ),
         );

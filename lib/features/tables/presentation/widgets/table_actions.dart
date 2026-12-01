@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/table_entities.dart';
 import 'table_dialogs.dart';
@@ -72,7 +73,7 @@ class _TableConfirmationState<T> extends ConsumerState<TableConfirmation<T>> {
     title: widget.title,
     busy: _busy,
     onSubmit: tableNeedsReload(_failure) ? null : _save,
-    submitLabel: 'Xác nhận',
+    submitLabel: context.l10n.commonConfirm,
     children: [
       TableFailurePanel(failure: _failure, onReload: _reload),
       Text(widget.describe(_baseline)),
@@ -134,50 +135,51 @@ class _TableAreaAssignmentState extends ConsumerState<TableAreaAssignment> {
   }
 
   @override
-  Widget build(BuildContext context) => TableFormLayout(
-    title: 'Gán khu vực • ${_baseline.code}',
-    busy: _busy,
-    onSubmit:
-        tableNeedsReload(_failure) ||
-            _baseline.occupied ||
-            _area?.id == _baseline.area?.id
-        ? null
-        : _save,
-    children: [
-      TableFailurePanel(failure: _failure, onReload: _reload),
-      if (_failure?.fieldErrors['areaId'] != null)
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return TableFormLayout(
+      title: l10n.tableAssignAreaTitle(_baseline.code),
+      busy: _busy,
+      onSubmit:
+          tableNeedsReload(_failure) ||
+              _baseline.occupied ||
+              _area?.id == _baseline.area?.id
+          ? null
+          : _save,
+      children: [
+        TableFailurePanel(failure: _failure, onReload: _reload),
+        if (_failure?.fieldErrors['areaId'] != null)
+          Text(
+            _failure!.fieldErrors['areaId']!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
         Text(
-          _failure!.fieldErrors['areaId']!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+          _area == null
+              ? l10n.tableNoArea
+              : '${_area!.name}${_area!.active ? '' : l10n.tableInactiveSuffix}',
         ),
-
-      Text(
-        _area == null
-            ? 'Không thuộc khu vực'
-            : '${_area!.name}${_area!.active ? '' : ' (ngừng hoạt động)'}',
-      ),
-      if (_baseline.occupied)
-        const Text('Không thể đổi khu vực khi bàn đang có khách.'),
-      TextButton(
-        onPressed: _baseline.occupied
-            ? null
-            : () async {
-                final selected = await pickTableArea(
-                  context,
-                  ref,
-                  activeOnly: true,
-                );
-                if (mounted && selected != null) {
-                  setState(() {
-                    _area = selected.area;
-                    if (_failure?.code == 'TABLE_AREA_NOT_FOUND') {
-                      _failure = null;
-                    }
-                  });
-                }
-              },
-        child: const Text('Chọn hoặc bỏ gán khu vực'),
-      ),
-    ],
-  );
+        if (_baseline.occupied) Text(l10n.tableCannotChangeAreaOccupied),
+        TextButton(
+          onPressed: _baseline.occupied
+              ? null
+              : () async {
+                  final selected = await pickTableArea(
+                    context,
+                    ref,
+                    activeOnly: true,
+                  );
+                  if (mounted && selected != null) {
+                    setState(() {
+                      _area = selected.area;
+                      if (_failure?.code == 'TABLE_AREA_NOT_FOUND') {
+                        _failure = null;
+                      }
+                    });
+                  }
+                },
+          child: Text(l10n.tablePickOrClearArea),
+        ),
+      ],
+    );
+  }
 }

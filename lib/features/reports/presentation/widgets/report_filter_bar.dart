@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../order/domain/entities/order_entities.dart' show ServiceType;
 import '../../domain/entities/report_date.dart';
 import '../../domain/entities/report_enums.dart';
@@ -37,6 +38,7 @@ class DailyReportFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
 
     return Card(
@@ -67,7 +69,7 @@ class DailyReportFilterBar extends StatelessWidget {
                   label: Text(
                     selectedDate != null
                         ? selectedDate!.formatDisplay()
-                        : 'Hôm nay (mặc định)',
+                        : l10n.reportDailyDefaultToday,
                   ),
                   onPressed: () async {
                     final now = DateTime.now();
@@ -86,19 +88,19 @@ class DailyReportFilterBar extends StatelessWidget {
                 // Service Type Dropdown
                 _ReportFilterDropdown<ServiceType?>(
                   value: serviceType,
-                  hint: const Text('Loại phục vụ: Tất cả'),
-                  items: const [
+                  hint: Text(l10n.reportServiceTypeAll),
+                  items: [
                     DropdownMenuItem(
                       value: null,
-                      child: Text('Loại phục vụ: Tất cả'),
+                      child: Text(l10n.reportServiceTypeAll),
                     ),
                     DropdownMenuItem(
                       value: ServiceType.dineIn,
-                      child: Text('Ăn tại bàn'),
+                      child: Text(l10n.reportServiceDineInFull),
                     ),
                     DropdownMenuItem(
                       value: ServiceType.takeaway,
-                      child: Text('Mang đi'),
+                      child: Text(l10n.orderLabelServiceTakeaway),
                     ),
                   ],
                   onChanged: onServiceTypeChanged,
@@ -106,27 +108,27 @@ class DailyReportFilterBar extends StatelessWidget {
                 // Source Channel Dropdown
                 _ReportFilterDropdown<ReportSourceChannel?>(
                   value: sourceChannel,
-                  hint: const Text('Kênh tạo: Tất cả'),
-                  items: const [
+                  hint: Text(l10n.reportSourceChannelAll),
+                  items: [
                     DropdownMenuItem(
                       value: null,
-                      child: Text('Kênh tạo: Tất cả'),
+                      child: Text(l10n.reportSourceChannelAll),
                     ),
                     DropdownMenuItem(
                       value: ReportSourceChannel.cashier,
-                      child: Text('Thu ngân'),
+                      child: Text(l10n.reportSourceCashier),
                     ),
                     DropdownMenuItem(
                       value: ReportSourceChannel.waiter,
-                      child: Text('Phục vụ'),
+                      child: Text(l10n.reportSourceWaiterAlt),
                     ),
                     DropdownMenuItem(
                       value: ReportSourceChannel.qrStatic,
-                      child: Text('QR tĩnh'),
+                      child: Text(l10n.reportSourceQrStatic),
                     ),
                     DropdownMenuItem(
                       value: ReportSourceChannel.qrTable,
-                      child: Text('QR bàn'),
+                      child: Text(l10n.reportSourceQrTableAlt),
                     ),
                   ],
                   onChanged: onSourceChannelChanged,
@@ -141,7 +143,7 @@ class DailyReportFilterBar extends StatelessWidget {
               children: [
                 OutlinedButton(
                   onPressed: onReset,
-                  child: const Text('Đặt lại'),
+                  child: Text(l10n.commonReset),
                 ),
                 FilledButton.icon(
                   icon: isLoading
@@ -154,11 +156,11 @@ class DailyReportFilterBar extends StatelessWidget {
                           ),
                         )
                       : const Icon(Icons.filter_alt, size: 18),
-                  label: const Text('Áp dụng'),
+                  label: Text(l10n.commonApply),
                   onPressed: isLoading ? null : onApply,
                 ),
                 IconButton(
-                  tooltip: 'Tải lại',
+                  tooltip: l10n.reportReloadTooltip,
                   icon: const Icon(Icons.refresh),
                   onPressed: isLoading ? null : onRefresh,
                 ),

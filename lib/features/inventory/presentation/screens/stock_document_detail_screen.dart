@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../../core/ui/formatters/local_date.dart';
@@ -28,7 +29,7 @@ Future<void> showStockDocumentDetailOverlay(
   return showGeneralDialog(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Đóng chi tiết chứng từ',
+    barrierLabel: context.l10n.invCloseDocDetailBarrier,
     barrierColor: Colors.black54,
     transitionDuration: const Duration(milliseconds: 300),
     pageBuilder: (context, animation, secondaryAnimation) {
@@ -82,6 +83,7 @@ class _StockDetailOverlayState extends ConsumerState<_StockDetailOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final detailState = ref.watch(stockDocumentDetailProvider(widget.id));
     final doc = detailState.document;
@@ -131,7 +133,8 @@ class _StockDetailOverlayState extends ConsumerState<_StockDetailOverlay> {
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      doc?.documentCode ?? 'Chi tiết chứng từ',
+                                      doc?.documentCode ??
+                                          l10n.invDocDetailTitle,
                                       style: theme.textTheme.titleLarge
                                           ?.copyWith(
                                             fontWeight: FontWeight.bold,
@@ -160,7 +163,7 @@ class _StockDetailOverlayState extends ConsumerState<_StockDetailOverlay> {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Tải lại',
+                          tooltip: l10n.invReload,
                           onPressed: detailState.loading || detailState.busy
                               ? null
                               : () => ref
@@ -171,7 +174,7 @@ class _StockDetailOverlayState extends ConsumerState<_StockDetailOverlay> {
                           icon: const Icon(Icons.refresh),
                         ),
                         IconButton(
-                          tooltip: 'Đóng',
+                          tooltip: l10n.commonClose,
                           icon: const Icon(Icons.close),
                           onPressed: () => Navigator.of(context).pop(),
                         ),
@@ -206,7 +209,7 @@ class StockDocumentDetailScreen extends ConsumerWidget {
       ref.watch(currentSessionProvider),
       'INVENTORY_VIEW',
     )) {
-      return const Center(child: Text('Bạn chưa có quyền xem chứng từ.'));
+      return Center(child: Text(context.l10n.invNoViewDocPerm));
     }
     return _StockDetailWorkspace(key: ValueKey((scope, id)), id: id);
   }
@@ -218,13 +221,14 @@ class _StockDetailWorkspace extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(stockDocumentDetailProvider(id));
     return StockPageFrame(
-      title: c.document?.documentCode ?? 'Chi tiết chứng từ',
+      title: c.document?.documentCode ?? l10n.invDocDetailTitle,
       onRefresh: c.load,
       actions: [
         IconButton(
-          tooltip: 'Tải lại chi tiết',
+          tooltip: l10n.invReloadDetailTooltip,
           onPressed: c.loading || c.busy ? null : c.load,
           icon: const Icon(Icons.refresh),
         ),
@@ -249,7 +253,7 @@ Future<void> _editNote(BuildContext context, WidgetRef ref, String id) async {
   if (context.mounted && saved == true) {
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Đã lưu ghi chú.')));
+    ).showSnackBar(SnackBar(content: Text(context.l10n.invNoteSavedSnackbar)));
   }
 }
 
@@ -305,7 +309,7 @@ Future<void> _editLine(
   if (context.mounted && saved == true) {
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Đã lưu dòng hàng hóa.')));
+    ).showSnackBar(SnackBar(content: Text(context.l10n.invLineSavedSnackbar)));
   }
 }
 
@@ -318,6 +322,7 @@ Future<void> _deleteLine(
   final c = ref.read(stockDocumentDetailProvider(id));
   await c.load();
   if (!context.mounted || !c.current || !c.editable) return;
+  final l10n = context.l10n;
   final baseline = c.document!,
       row = c.document!.items.where((r) => r.id == item).firstOrNull;
   if (row == null) return;
@@ -325,10 +330,12 @@ Future<void> _deleteLine(
     context,
     ref,
     permission: baseline.type.permission,
-    title: 'Xóa dòng hàng hóa?',
-    message:
-        'Xóa ${row.ingredientName} khỏi phiếu ${baseline.documentCode}? Phiếu vẫn là nháp và chưa thay đổi tồn.',
-    confirm: 'Xóa dòng',
+    title: l10n.invDeleteLineTitle,
+    message: l10n.invDeleteLineMessage(
+      row.ingredientName,
+      baseline.documentCode,
+    ),
+    confirm: l10n.invDeleteLine,
   )) {
     return;
   }
@@ -338,9 +345,7 @@ Future<void> _deleteLine(
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          c.needsRead
-              ? 'Đã xóa dòng. Cần tải lại để kiểm tra version.'
-              : 'Đã xóa dòng.',
+          c.needsRead ? l10n.invLineDeletedNeedReload : l10n.invLineDeleted,
         ),
       ),
     );
@@ -356,20 +361,30 @@ Future<void> _transition(
   final c = ref.read(stockDocumentDetailProvider(id));
   await c.load();
   if (!context.mounted || !c.current || !c.editable) return;
+  final l10n = context.l10n;
   final d = c.document!;
+  final effect = d.type == StockDocumentType.adjustment
+      ? l10n.invEffectAdjustment
+      : d.type == StockDocumentType.receipt
+      ? l10n.invEffectReceipt
+      : l10n.invEffectIssue;
   if (!await confirmStockAction(
     context,
     ref,
     permission: d.type.permission,
-    title: posting ? 'Xác nhận chứng từ?' : 'Hủy phiếu nháp?',
+    title: posting ? l10n.invConfirmDocTitle : l10n.invCancelDraftTitle,
     message: posting
-        ? '${d.documentCode}\n${d.type.label} · ${d.warehouseName} (${d.warehouseCode})\n${d.lineCount} dòng · Giá trị: ${stockDisplay(d.totalCost)}\n\nXác nhận sẽ ghi nhận ${d.type == StockDocumentType.adjustment
-              ? 'tăng/giảm theo từng dòng'
-              : d.type == StockDocumentType.receipt
-              ? 'tăng tồn'
-              : 'giảm tồn'}. Một dòng không hợp lệ sẽ hủy toàn bộ lần ghi nhận. Phiếu đã xác nhận không còn sửa hoặc hủy được.'
-        : 'Hủy phiếu ${d.documentCode} tại ${d.warehouseName}? Phiếu nháp bị hủy không làm thay đổi tồn kho.',
-    confirm: posting ? 'Xác nhận ghi nhận tồn' : 'Hủy phiếu',
+        ? l10n.invConfirmDocMessage(
+            d.documentCode,
+            stockDocumentTypeLabel(d.type, l10n),
+            d.warehouseName,
+            d.warehouseCode,
+            d.lineCount,
+            stockDisplay(d.totalCost),
+            effect,
+          )
+        : l10n.invCancelDraftMessage(d.documentCode, d.warehouseName),
+    confirm: posting ? l10n.invConfirmPostStock : l10n.invCancelDocAction,
   )) {
     return;
   }
@@ -378,7 +393,11 @@ Future<void> _transition(
   if (context.mounted && response is Success) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(posting ? 'Đã xác nhận chứng từ.' : 'Đã hủy phiếu nháp.'),
+        content: Text(
+          posting
+              ? l10n.invDocConfirmedSnackbar
+              : l10n.invDraftCancelledSnackbar,
+        ),
       ),
     );
   }
@@ -393,6 +412,7 @@ class _StockDetailBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(stockDocumentDetailProvider(id)), d = c.document;
     Widget actions(StockDocumentItem row) => Wrap(
       spacing: 4,
@@ -403,14 +423,14 @@ class _StockDetailBody extends ConsumerWidget {
               ? () => _editLine(context, ref, id, itemId: row.id)
               : null,
           icon: const Icon(Icons.edit_outlined),
-          label: const Text('Sửa dòng'),
+          label: Text(l10n.invEditLine),
         ),
         TextButton.icon(
           onPressed: c.editable
               ? () => _deleteLine(context, ref, id, row.id)
               : null,
           icon: const Icon(Icons.delete_outline),
-          label: const Text('Xóa dòng'),
+          label: Text(l10n.invDeleteLine),
         ),
       ],
     );
@@ -421,14 +441,12 @@ class _StockDetailBody extends ConsumerWidget {
         InventoryFailurePanel(
           failure: c.failure,
           retry: c.loading || c.busy ? null : c.load,
-          label: 'Tải lại để đối chiếu',
+          label: l10n.invReloadToReconcile,
         ),
         if (c.requiresReview)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              'Chưa tải được dữ liệu mới nhất của phiếu. Hãy tải lại trước khi sửa hoặc xác nhận.',
-            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(l10n.invDocRequiresReviewNotice),
           ),
         if (d != null) ...[
           _DocumentSummary(
@@ -443,7 +461,7 @@ class _StockDetailBody extends ConsumerWidget {
           ),
           if (d.stockAuditId != null) ...[
             const SizedBox(height: 12),
-            const InventoryBadge('Sinh từ kiểm kê — chỉ đọc'),
+            InventoryBadge(l10n.invGeneratedByAuditBadge),
             if (AccessPolicy.canViewStockAudits(
               ref.watch(currentSessionProvider),
             ))
@@ -452,7 +470,7 @@ class _StockDetailBody extends ConsumerWidget {
                   '/app/inventory/audits/${Uri.encodeComponent(d.stockAuditId!)}',
                 ),
                 icon: const Icon(Icons.fact_check_outlined),
-                label: const Text('Xem phiên kiểm kê'),
+                label: Text(l10n.invViewAuditSession),
               ),
           ],
           const SizedBox(height: 16),
@@ -467,27 +485,27 @@ class _StockDetailBody extends ConsumerWidget {
                   onPressed: c.editable
                       ? () => _editNote(context, ref, id)
                       : null,
-                  child: const Text('Sửa ghi chú'),
+                  child: Text(l10n.invEditNote),
                 ),
                 OutlinedButton.icon(
                   onPressed: c.editable
                       ? () => _editLine(context, ref, id)
                       : null,
                   icon: const Icon(Icons.add),
-                  label: const Text('Thêm hàng hóa'),
+                  label: Text(l10n.invAddItem),
                 ),
                 FilledButton.icon(
                   onPressed: c.editable && d.items.isNotEmpty
                       ? () => _transition(context, ref, id, true)
                       : null,
                   icon: const Icon(Icons.check_circle_outline),
-                  label: const Text('Xác nhận chứng từ'),
+                  label: Text(l10n.invConfirmDoc),
                 ),
                 TextButton(
                   onPressed: c.editable
                       ? () => _transition(context, ref, id, false)
                       : null,
-                  child: const Text('Hủy phiếu nháp'),
+                  child: Text(l10n.invCancelDraft),
                 ),
               ],
               if (d.status == StockDocumentStatus.confirmed)
@@ -499,24 +517,22 @@ class _StockDetailBody extends ConsumerWidget {
                     ),
                   ),
                   icon: const Icon(Icons.history),
-                  label: const Text('Xem biến động'),
+                  label: Text(l10n.invViewMovements),
                 ),
             ],
           ),
           const SizedBox(height: 20),
           Text(
-            'Hàng hóa (${d.items.length})',
+            l10n.invItemsHeaderCount(d.items.length),
             style: Theme.of(
               context,
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           if (d.items.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Text(
-                'Phiếu chưa có hàng hóa. Bổ sung ít nhất một dòng trước khi xác nhận.',
-              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Text(l10n.invEmptyDocItemsHint),
             ),
           LayoutBuilder(
             builder: (context, box) {
@@ -533,17 +549,17 @@ class _StockDetailBody extends ConsumerWidget {
                         Theme.of(context).colorScheme.surfaceContainerLow,
                       ),
                       columns: [
-                        const DataColumn(label: Text('Hàng hóa')),
-                        const DataColumn(label: Text('Số lượng / Đơn vị')),
+                        DataColumn(label: Text(l10n.invItemCol)),
+                        DataColumn(label: Text(l10n.invQtyUnitCol)),
                         if (d.type == StockDocumentType.adjustment)
-                          const DataColumn(label: Text('Hướng')),
-                        const DataColumn(label: Text('Đơn giá')),
-                        const DataColumn(label: Text('Thành tiền')),
-                        const DataColumn(label: Text('Ghi chú')),
+                          DataColumn(label: Text(l10n.invDirectionCol)),
+                        DataColumn(label: Text(l10n.invUnitCostCol)),
+                        DataColumn(label: Text(l10n.invLineTotalCol)),
+                        DataColumn(label: Text(l10n.invNoteCol)),
                         if (d.stockAuditId == null &&
                             d.status == StockDocumentStatus.draft &&
                             c.can(d.type.permission))
-                          const DataColumn(label: Text('Thao tác')),
+                          DataColumn(label: Text(l10n.invActionsCol)),
                       ],
                       rows: [
                         for (final row in d.items)
@@ -566,7 +582,10 @@ class _StockDetailBody extends ConsumerWidget {
                               if (d.type == StockDocumentType.adjustment)
                                 DataCell(
                                   InventoryBadge(
-                                    row.direction!.label,
+                                    adjustmentDirectionLabel(
+                                      row.direction!,
+                                      l10n,
+                                    ),
                                     warning:
                                         row.direction ==
                                         AdjustmentDirection.decrease,
@@ -654,24 +673,25 @@ class _DocumentSummary extends StatelessWidget {
   final bool showStatus;
   final String? selfId;
 
-  String _when(DateTime at, String? by) =>
-      '${formatLocalDate(at)}${by != null && by == selfId ? ' · bởi bạn' : ''}';
+  String _when(AppLocalizations l10n, DateTime at, String? by) =>
+      '${formatLocalDate(at)}${by != null && by == selfId ? l10n.invByYouSuffix : ''}';
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final d = document;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final facts = <(String, String)>[
-      ('Kho', '${d.warehouseName} (${d.warehouseCode})'),
-      ('Tạo lúc', _when(d.createdAt, d.createdBy)),
+      (l10n.invWarehouseCol, '${d.warehouseName} (${d.warehouseCode})'),
+      (l10n.invCreatedAtLabel, _when(l10n, d.createdAt, d.createdBy)),
       if (d.confirmedAt != null)
-        ('Xác nhận lúc', _when(d.confirmedAt!, d.confirmedBy)),
+        (l10n.invConfirmedAtLabel, _when(l10n, d.confirmedAt!, d.confirmedBy)),
       if (d.cancelledAt != null)
-        ('Hủy lúc', _when(d.cancelledAt!, d.cancelledBy)),
+        (l10n.invCancelledAtLabel, _when(l10n, d.cancelledAt!, d.cancelledBy)),
       if (d.status == StockDocumentStatus.draft &&
           d.updatedAt.isAfter(d.createdAt))
-        ('Cập nhật lúc', formatLocalDate(d.updatedAt)),
+        (l10n.invUpdatedAtLabel, formatLocalDate(d.updatedAt)),
     ];
     return Container(
       padding: const EdgeInsets.all(16),
@@ -686,13 +706,13 @@ class _DocumentSummary extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              InventoryBadge(d.type.label),
+              InventoryBadge(stockDocumentTypeLabel(d.type, l10n)),
               if (showStatus) StockStatusBadge(d.status),
             ],
           ),
           const SizedBox(height: 12),
           Text(
-            'Tổng giá trị',
+            l10n.invTotalValue,
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -705,7 +725,7 @@ class _DocumentSummary extends StatelessWidget {
             ),
           ),
           Text(
-            '${d.lineCount} dòng hàng hóa',
+            l10n.invItemLinesCount(d.lineCount),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -781,6 +801,7 @@ class _LineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(
@@ -803,7 +824,10 @@ class _LineRow extends StatelessWidget {
                   ),
                 ),
                 if (row.ingredientSku != null)
-                  Text('SKU ${row.ingredientSku}', style: muted),
+                  Text(
+                    l10n.invSkuSpacePrefix(row.ingredientSku!),
+                    style: muted,
+                  ),
                 const SizedBox(height: 2),
                 Text(
                   '${inventoryAmount(row.quantity, row.unit)} × ${stockDisplay(row.unitCost)}',
@@ -813,7 +837,7 @@ class _LineRow extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: InventoryBadge(
-                      row.direction!.label,
+                      adjustmentDirectionLabel(row.direction!, l10n),
                       warning: row.direction == AdjustmentDirection.decrease,
                     ),
                   ),
@@ -840,12 +864,12 @@ class _LineRow extends StatelessWidget {
             Column(
               children: [
                 IconButton(
-                  tooltip: 'Sửa dòng',
+                  tooltip: l10n.invEditLine,
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 20),
                 ),
                 IconButton(
-                  tooltip: 'Xóa dòng',
+                  tooltip: l10n.invDeleteLine,
                   onPressed: onDelete,
                   icon: const Icon(Icons.delete_outline, size: 20),
                 ),

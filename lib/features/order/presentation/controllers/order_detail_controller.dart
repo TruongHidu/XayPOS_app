@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/order_entities.dart';
 import '../../domain/entities/order_item_action.dart';
@@ -106,7 +107,7 @@ class OrderDetailController extends OrderController {
   ) {
     final line = order?.items.where((row) => row.id == baseline.id).firstOrNull;
     if (line == null || !lineTransitionable(line, action)) {
-      return Future.value(const Error(OrderController.denied));
+      return Future.value(Error(OrderController.denied));
     }
     return _mutate(
       action.permission,
@@ -188,10 +189,10 @@ class OrderDetailController extends OrderController {
     switch (response) {
       case Success(value: final value):
         if (value.id != id) {
-          failure = const Failure(
+          failure = Failure(
             type: FailureType.internal,
             code: 'INVALID_ORDER_RESPONSE',
-            message: 'Dữ liệu đơn không đúng yêu cầu. Hãy tải lại.',
+            message: currentL10n.orderErrInvalidResponse,
           );
           break;
         }
@@ -218,17 +219,16 @@ class OrderDetailController extends OrderController {
   }) async {
     bool authorized() => current && (allowed?.call() ?? can(permission));
     if (!authorized() || order == null) {
-      return const Error(OrderController.denied);
+      return Error(OrderController.denied);
     }
     if (busy || blocked || requiresVerification) {
       return Error(failure ?? OrderController.busyFailure);
     }
     if (version != order!.version) {
-      failure = const Failure(
+      failure = Failure(
         type: FailureType.conflict,
         code: 'CONCURRENT_ORDER_UPDATE',
-        message:
-            'Đơn đã thay đổi so với bản đang sửa. Hãy kiểm tra dữ liệu mới và mở lại thao tác.',
+        message: currentL10n.orderErrConcurrentEdit,
       );
       changed();
       return Error(failure!);
@@ -238,24 +238,23 @@ class OrderDetailController extends OrderController {
       changed();
       return Error(failure!);
     }
-    if (!events.lock(id)) return const Error(OrderController.busyFailure);
+    if (!events.lock(id)) return Error(OrderController.busyFailure);
     _mutating = true;
     ++_generation;
     loading = false;
     changed();
     try {
       final response = await call();
-      if (!authorized()) return const Error(OrderController.denied);
+      if (!authorized()) return Error(OrderController.denied);
       if (response case Error(failure: final error)) await report(error);
-      if (!authorized()) return const Error(OrderController.denied);
+      if (!authorized()) return Error(OrderController.denied);
       switch (response) {
         case Success(value: final value):
           if (value.id != id || value.version < order!.version) {
-            failure = const Failure(
+            failure = Failure(
               type: FailureType.internal,
               code: 'INVALID_ORDER_RESPONSE',
-              message:
-                  'Chưa xác minh được trạng thái đơn. Hãy tải lại để kiểm tra.',
+              message: currentL10n.orderErrUnverifiedState,
             );
             requiresVerification = true;
             return Error(failure!);
@@ -280,14 +279,14 @@ class OrderDetailController extends OrderController {
   }
 
   Future<Result<OrderDetail>> update(UpdateOrderInput input) {
-    if (!editable) return Future.value(const Error(OrderController.denied));
+    if (!editable) return Future.value(Error(OrderController.denied));
     final errors = OrderValidation.fields(
       guestCount: input.guestCount,
       customerName: input.customerName,
       customerPhone: input.customerPhone,
       note: input.note,
     );
-    if (input.isEmpty) errors['request'] = 'Chưa có thay đổi.';
+    if (input.isEmpty) errors['request'] = currentL10n.orderErrNoChanges;
     return _mutate(
       'ORDER_UPDATE',
       input.expectedVersion,
@@ -306,17 +305,17 @@ class OrderDetailController extends OrderController {
           () => add(id, version, items),
           errors: OrderValidation.lines(items),
         )
-      : Future.value(const Error(OrderController.denied));
+      : Future.value(Error(OrderController.denied));
   Future<Result<OrderDetail>> editLine(
     String lineId,
     UpdateOrderLineInput input,
   ) {
     final line = order?.items.where((l) => l.id == lineId).firstOrNull;
     if (!editable || line?.status != OrderItemStatus.pending) {
-      return Future.value(const Error(OrderController.denied));
+      return Future.value(Error(OrderController.denied));
     }
     final errors = <String, String>{};
-    if (input.isEmpty) errors['request'] = 'Chưa có thay đổi.';
+    if (input.isEmpty) errors['request'] = currentL10n.orderErrNoChanges;
     final noteError = OrderValidation.text(input.note, 2000);
     if (noteError != null) errors['note'] = noteError;
     return _mutate(
@@ -329,7 +328,7 @@ class OrderDetailController extends OrderController {
 
   Future<Result<OrderDetail>> confirm(int version) => confirmable
       ? _mutate('ORDER_UPDATE', version, () => confirmOrder(id, version))
-      : Future.value(const Error(OrderController.denied));
+      : Future.value(Error(OrderController.denied));
   Future<Result<OrderDetail>> cancel(int version, String reason) => cancellable
       ? _mutate(
           'ORDER_CANCEL',
@@ -337,7 +336,7 @@ class OrderDetailController extends OrderController {
           () => cancelOrder(id, version, reason),
           errors: _reason(reason),
         )
-      : Future.value(const Error(OrderController.denied));
+      : Future.value(Error(OrderController.denied));
   Future<Result<OrderDetail>> cancelItem(
     String lineId,
     int version,
@@ -345,7 +344,7 @@ class OrderDetailController extends OrderController {
   ) {
     final line = order?.items.where((l) => l.id == lineId).firstOrNull;
     if (line == null || !lineCancellable(line)) {
-      return Future.value(const Error(OrderController.denied));
+      return Future.value(Error(OrderController.denied));
     }
     return _mutate(
       OrderAccessPolicy.lineCancelPermission(order!),

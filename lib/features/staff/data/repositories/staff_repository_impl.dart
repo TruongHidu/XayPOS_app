@@ -122,6 +122,19 @@ class StaffRepositoryImpl implements StaffRepository {
   }
 
   @override
+  Future<Result<void>> deleteStaff({
+    required String staffId,
+    String? reason,
+  }) async {
+    try {
+      await _remoteDataSource.deleteStaff(staffId: staffId, reason: reason);
+      return const Success(null);
+    } catch (e) {
+      return Error(ApiErrorMapper.fromException(e));
+    }
+  }
+
+  @override
   Future<Result<List<PermissionCatalogItem>>> getPermissionCatalog() async {
     try {
       final dtos = await _remoteDataSource.getPermissionCatalog();

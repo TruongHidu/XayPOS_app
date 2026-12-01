@@ -1,5 +1,6 @@
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/order_entities.dart';
 import '../../domain/entities/order_inputs.dart';
@@ -131,7 +132,7 @@ class OrderSettlementController extends OrderController {
     OrderPaymentMethod method, {
     String? referenceNo,
   }) async {
-    if (!canPay) return const Error(OrderController.denied);
+    if (!canPay) return Error(OrderController.denied);
     if (!_sameBaseline(baseline)) return _stale(baseline.version);
     final input = RecordOrderPaymentInput(
       expectedOrderVersion: baseline.version,
@@ -156,20 +157,20 @@ class OrderSettlementController extends OrderController {
   Future<Result<OrderDetail>> retryPayment() async {
     // A replay uses the original version and amount, even if the visible order
     // has changed. A new intent could otherwise charge the same order twice.
-    if (!canRetryPayment) return const Error(OrderController.denied);
+    if (!canRetryPayment) return Error(OrderController.denied);
     return _sendPayment();
   }
 
   Future<Result<OrderDetail>> _sendPayment() async {
     if (!authorityPayment || _blocked || !events.lock(id)) {
-      return const Error(OrderController.busyFailure);
+      return Error(OrderController.busyFailure);
     }
     final generation = _begin();
     final previouslyUnknown = _paymentUnknown;
     try {
       final response = await recordPayment(id, _pending!, _key!);
       if (!_valid(generation) || !authorityPayment) {
-        return const Error(OrderController.denied);
+        return Error(OrderController.denied);
       }
       switch (response) {
         case Success(value: final receipt):
@@ -185,14 +186,14 @@ class OrderSettlementController extends OrderController {
           return await _read(generation);
         case Error(failure: final error):
           await report(error);
-          if (!_valid(generation)) return const Error(OrderController.denied);
+          if (!_valid(generation)) return Error(OrderController.denied);
           return _unknownPayment(error, previouslyUnknown);
       }
     } catch (_) {
-      if (!_valid(generation)) return const Error(OrderController.denied);
+      if (!_valid(generation)) return Error(OrderController.denied);
       if (_awaitingPaymentReadback) {
         failure = _invalidResponse;
-        return const Error(_invalidResponse);
+        return Error(_invalidResponse);
       }
       return _unknownPayment(_invalidResponse, previouslyUnknown);
     } finally {
@@ -238,11 +239,11 @@ class OrderSettlementController extends OrderController {
     bool serveAllFirst = false,
   }) async {
     if (!(serveAllFirst ? canBeginCompletion : canComplete)) {
-      return const Error(OrderController.denied);
+      return Error(OrderController.denied);
     }
     _completionAttempt = true;
     if (!_sameBaseline(baseline)) return _stale(baseline.version);
-    if (!events.lock(id)) return const Error(OrderController.busyFailure);
+    if (!events.lock(id)) return Error(OrderController.busyFailure);
     _baselineVersion = baseline.version;
     _servedBeforeCompletion = false;
     _servingAttempt = false;
@@ -256,19 +257,19 @@ class OrderSettlementController extends OrderController {
                 line.status != OrderItemStatus.served,
           )) {
         if (!can('ORDER_MARK_SERVED') || markAllServed == null) {
-          return const Error(OrderController.denied);
+          return Error(OrderController.denied);
         }
         _servingAttempt = true;
         final served = await markAllServed!(id, latest.version);
         if (!_valid(generation) ||
             !authorityComplete ||
             !can('ORDER_MARK_SERVED')) {
-          return const Error(OrderController.denied);
+          return Error(OrderController.denied);
         }
         switch (served) {
           case Error(failure: final error):
             await report(error);
-            if (!_valid(generation)) return const Error(OrderController.denied);
+            if (!_valid(generation)) return Error(OrderController.denied);
             return _completionFailure(error);
           case Success(value: final value):
             final expectedIds = baseline.items.map((line) => line.id).toSet();
@@ -303,11 +304,11 @@ class OrderSettlementController extends OrderController {
         }
       }
       if (!_valid(generation) || !authorityComplete || _blocked) {
-        return const Error(OrderController.denied);
+        return Error(OrderController.denied);
       }
       final response = await completeOrder(id, latest.version);
       if (!_valid(generation) || !authorityComplete) {
-        return const Error(OrderController.denied);
+        return Error(OrderController.denied);
       }
       switch (response) {
         case Success(value: final order):
@@ -322,11 +323,11 @@ class OrderSettlementController extends OrderController {
           return Success(order);
         case Error(failure: final error):
           await report(error);
-          if (!_valid(generation)) return const Error(OrderController.denied);
+          if (!_valid(generation)) return Error(OrderController.denied);
           return _completionFailure(error);
       }
     } catch (_) {
-      if (!_valid(generation)) return const Error(OrderController.denied);
+      if (!_valid(generation)) return Error(OrderController.denied);
       return _completionFailure(_invalidResponse);
     } finally {
       _finish();
@@ -349,15 +350,15 @@ class OrderSettlementController extends OrderController {
   /// Reads directly while holding the order lock: the detail controller's
   /// ordinary load intentionally skips reads while an order mutation is busy.
   Future<Result<OrderDetail>> refresh() async {
-    if (!_canRead) return const Error(OrderController.denied);
-    if (!events.lock(id)) return const Error(OrderController.busyFailure);
+    if (!_canRead) return Error(OrderController.denied);
+    if (!events.lock(id)) return Error(OrderController.busyFailure);
     final generation = _begin();
     try {
       return await _read(generation);
     } catch (_) {
-      if (!_valid(generation)) return const Error(OrderController.denied);
+      if (!_valid(generation)) return Error(OrderController.denied);
       failure = _invalidResponse;
-      return const Error(_invalidResponse);
+      return Error(_invalidResponse);
     } finally {
       _finish();
     }
@@ -367,17 +368,16 @@ class OrderSettlementController extends OrderController {
 
   Future<Result<OrderDetail>> _read(int generation) async {
     if (!_canRead) {
-      failure = const Failure(
+      failure = Failure(
         type: FailureType.forbidden,
         code: 'ORDER_VIEW_REQUIRED',
-        message:
-            'Đã ghi nhận kết quả. Cần quyền xem đơn để xác minh trạng thái mới.',
+        message: currentL10n.orderErrViewRequiredVerify,
       );
       return Error(failure!);
     }
     final response = await getOrder(id);
     if (!_valid(generation) || !_canRead) {
-      return const Error(OrderController.denied);
+      return Error(OrderController.denied);
     }
     switch (response) {
       case Error(failure: final error):
@@ -385,7 +385,7 @@ class OrderSettlementController extends OrderController {
         await report(error);
         return _valid(generation)
             ? Error(error)
-            : const Error(OrderController.denied);
+            : Error(OrderController.denied);
       case Success(value: final order):
         if (order.id != id ||
             order.version < (_baselineVersion ?? 0) ||
@@ -393,18 +393,17 @@ class OrderSettlementController extends OrderController {
             (order.summary.status == OrderStatus.completed &&
                 !_completed(order))) {
           failure = _invalidResponse;
-          return const Error(_invalidResponse);
+          return Error(_invalidResponse);
         }
         if (_paymentUnknown && !_awaitingPaymentReadback) {
           // GET can show that somebody has paid, but cannot identify which
           // payment intent succeeded. Keep the exact key until POST replay
           // returns its receipt; never turn this into a new charge.
           _apply(order);
-          failure = const Failure(
+          failure = Failure(
             type: FailureType.conflict,
             code: 'PAYMENT_AWAITING_VERIFICATION',
-            message:
-                'Đã tải lại đơn. Cần kiểm tra lại đúng yêu cầu thanh toán ban đầu để xác nhận kết quả.',
+            message: currentL10n.orderErrPaymentRecheck,
           );
           return Error(failure!);
         }
@@ -413,11 +412,10 @@ class OrderSettlementController extends OrderController {
               order.summary.totalAmount != _pending?.amount ||
               order.summary.currencyCode != _currencyCode ||
               order.version <= _pending!.expectedOrderVersion) {
-            failure = const Failure(
+            failure = Failure(
               type: FailureType.conflict,
               code: 'PAYMENT_AWAITING_VERIFICATION',
-              message:
-                  'Chưa xác minh được thanh toán trên đơn. Hãy kiểm tra lại; không tạo lần thanh toán mới.',
+              message: currentL10n.orderErrPaymentUnverified,
             );
             return Error(failure!);
           }
@@ -427,7 +425,7 @@ class OrderSettlementController extends OrderController {
             if (!_completed(order) ||
                 order.version <= (_baselineVersion ?? order.version)) {
               failure = _invalidResponse;
-              return const Error(_invalidResponse);
+              return Error(_invalidResponse);
             }
             _resolve();
           } else {
@@ -497,11 +495,10 @@ class OrderSettlementController extends OrderController {
     needsReview = true;
     _reviewLoaded = false;
     _reviewNeedsNewVersion = true;
-    failure = const Failure(
+    failure = Failure(
       type: FailureType.conflict,
       code: 'CONCURRENT_ORDER_UPDATE',
-      message:
-          'Đơn đã thay đổi. Hãy tải lại, đối chiếu rồi mở lại thao tác với dữ liệu mới.',
+      message: currentL10n.orderErrConcurrentSettlement,
     );
     events.markUnresolved(id, true);
     changed();
@@ -585,11 +582,10 @@ class OrderSettlementController extends OrderController {
             FailureType.restaurantInactive,
           }.contains(error.type));
 
-  static const _invalidResponse = Failure(
+  static Failure get _invalidResponse => Failure(
     type: FailureType.internal,
     code: 'INVALID_SETTLEMENT_RESPONSE',
-    message:
-        'Chưa xác minh được kết quả thao tác. Hãy kiểm tra lại đơn trước khi tiếp tục.',
+    message: currentL10n.orderErrSettlementUnverified,
   );
 
   @override

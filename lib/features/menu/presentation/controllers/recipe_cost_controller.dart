@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/menu_item.dart';
 import '../../domain/entities/recipe_cost_estimate.dart';
@@ -9,9 +10,9 @@ import '../../domain/use_cases/menu_item_use_cases.dart';
 import '../../domain/use_cases/recipe_use_cases.dart';
 import 'menu_catalog_events.dart';
 
-const _unexpected = Failure(
+Failure get _unexpected => Failure(
   type: FailureType.internal,
-  message: 'Không thể tải dữ liệu. Vui lòng thử lại.',
+  message: currentL10n.recipeCostLoadFailed,
 );
 
 /// No persistent cache: a panel owns its estimate until it is closed.
@@ -75,7 +76,7 @@ class RecipeCostController extends ChangeNotifier {
     try {
       result = await get(menuItemId, recipeId);
     } catch (_) {
-      result = const Error(_unexpected);
+      result = Error(_unexpected);
     }
     if (!current || generation != _generation) return;
     switch (result) {
@@ -177,7 +178,7 @@ class RecipeMenuPriceController extends ChangeNotifier {
     try {
       result = await get(menuItemId);
     } catch (_) {
-      result = const Error(_unexpected);
+      result = Error(_unexpected);
     }
     if (!allowed || generation != _generation) return;
     switch (result) {

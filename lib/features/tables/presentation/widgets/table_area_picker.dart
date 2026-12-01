@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/table_entities.dart';
 import 'table_dialogs.dart';
 
@@ -25,26 +26,33 @@ class TableAreaPicker extends ConsumerWidget {
   final bool activeOnly;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(tableAreaSelectorProvider(activeOnly));
     return TableFormLayout(
-      title: 'Chọn khu vực',
+      title: l10n.tablePickAreaTitle,
       busy: false,
       onSubmit: null,
       showSubmit: false,
       children: [
-        TextField(onChanged: c.search, decoration: tableField('Tìm khu vực')),
+        TextField(
+          onChanged: c.search,
+          decoration: tableField(l10n.tableSearchAreaHint),
+        ),
         TextButton(
           onPressed: () => Navigator.pop(context, const AreaSelection(null)),
-          child: Text(activeOnly ? 'Không thuộc khu vực' : 'Tất cả khu vực'),
+          child: Text(activeOnly ? l10n.tableNoArea : l10n.tableAllAreas),
         ),
         if (c.loading) const LinearProgressIndicator(),
         TableFailurePanel(failure: c.failure, onReload: c.load),
-        if (c.hasLoaded && c.rows.isEmpty)
-          const Text('Không có khu vực phù hợp.'),
+        if (c.hasLoaded && c.rows.isEmpty) Text(l10n.tableNoMatchingArea),
         for (final area in c.rows)
           ListTile(
             title: Text(area.name),
-            subtitle: Text(area.active ? 'Đang hoạt động' : 'Ngừng hoạt động'),
+            subtitle: Text(
+              area.active
+                  ? l10n.settingsStatusActive
+                  : l10n.settingsStatusInactive,
+            ),
             onTap: () => Navigator.pop(
               context,
               AreaSelection(
@@ -78,21 +86,24 @@ class TablePagination extends StatelessWidget {
   final int page, pages, total;
   final ValueChanged<int> onPage;
   @override
-  Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.center,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      IconButton(
-        tooltip: 'Trang trước',
-        onPressed: page > 0 ? () => onPage(page - 1) : null,
-        icon: const Icon(Icons.chevron_left),
-      ),
-      Text('Trang ${pages == 0 ? 0 : page + 1}/$pages • $total kết quả'),
-      IconButton(
-        tooltip: 'Trang sau',
-        onPressed: page + 1 < pages ? () => onPage(page + 1) : null,
-        icon: const Icon(Icons.chevron_right),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        IconButton(
+          tooltip: l10n.tablePrevPage,
+          onPressed: page > 0 ? () => onPage(page - 1) : null,
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Text(l10n.tablePageSummary(pages == 0 ? 0 : page + 1, pages, total)),
+        IconButton(
+          tooltip: l10n.tableNextPage,
+          onPressed: page + 1 < pages ? () => onPage(page + 1) : null,
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
+    );
+  }
 }

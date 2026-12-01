@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
 import '../../../../core/values/vietnam_banks.dart';
@@ -85,9 +86,43 @@ class _TransferAccountDialogState extends ConsumerState<TransferAccountDialog> {
 
   String? _fieldError(String field) => _failure?.fieldErrors[field];
 
+  String? _validateBankBin(AppLocalizations l10n, String? value) =>
+      TransferAccountDraft.validateBankBin(value) == null
+      ? null
+      : l10n.settingsTransferBankRequired;
+
+  String? _validateAccountNumber(AppLocalizations l10n, String? value) {
+    final number = TransferAccountDraft.normalizeAccountNumber(value ?? '');
+    if (number.isEmpty) return l10n.settingsTransferAccountNumberRequired;
+    if (number.length > TransferAccountDraft.accountNumberMaxLength) {
+      return l10n.settingsTransferAccountNumberMaxLength(
+        TransferAccountDraft.accountNumberMaxLength,
+      );
+    }
+    if (!RegExp(r'^[A-Z0-9]+$').hasMatch(number)) {
+      return l10n.settingsTransferAccountNumberInvalid;
+    }
+    return null;
+  }
+
+  String? _validateAccountName(AppLocalizations l10n, String? value) {
+    final name = TransferAccountDraft.normalizeAccountName(value ?? '');
+    if (name.isEmpty) return l10n.settingsTransferAccountNameRequired;
+    if (name.length > TransferAccountDraft.accountNameMaxLength) {
+      return l10n.settingsTransferAccountNameMaxLength(
+        TransferAccountDraft.accountNameMaxLength,
+      );
+    }
+    if (!RegExp(r'^[A-Z0-9 ]+$').hasMatch(name)) {
+      return l10n.settingsTransferAccountNameInvalid;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final normalized = TransferAccountDraft.normalizeAccountName(_name.text);
     final bank = bankByBin(_bin);
     return ResponsiveDialog(
@@ -103,13 +138,13 @@ class _TransferAccountDialogState extends ConsumerState<TransferAccountDialog> {
             children: [
               Text(
                 widget.account == null
-                    ? 'Thêm tài khoản nhận chuyển khoản'
-                    : 'Sửa tài khoản nhận chuyển khoản',
+                    ? l10n.settingsTransferAddTitle
+                    : l10n.settingsTransferEditTitle,
                 style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
               Text(
-                'Khách quét mã VietQR sẽ chuyển tiền vào tài khoản này.',
+                l10n.settingsTransferDialogSubtitle,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -118,7 +153,7 @@ class _TransferAccountDialogState extends ConsumerState<TransferAccountDialog> {
               FormField<String>(
                 key: _bankField,
                 initialValue: _bin,
-                validator: (_) => TransferAccountDraft.validateBankBin(_bin),
+                validator: (_) => _validateBankBin(l10n, _bin),
                 builder: (field) => InkWell(
                   key: const ValueKey('transfer-account-bank'),
                   onTap: _saving ? null : _pickBank,
@@ -126,7 +161,7 @@ class _TransferAccountDialogState extends ConsumerState<TransferAccountDialog> {
                   child: InputDecorator(
                     isEmpty: _bin.isEmpty,
                     decoration: InputDecoration(
-                      labelText: 'Ngân hàng',
+                      labelText: l10n.settingsTransferBankLabel,
                       enabled: !_saving,
                       errorText: field.errorText ?? _fieldError('bankBin'),
                       suffixIcon: const Icon(Icons.arrow_drop_down),
@@ -152,10 +187,10 @@ class _TransferAccountDialogState extends ConsumerState<TransferAccountDialog> {
                 autocorrect: false,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  labelText: 'Số tài khoản',
+                  labelText: l10n.settingsTransferAccountNumberLabel,
                   errorText: _fieldError('accountNumber'),
                 ),
-                validator: TransferAccountDraft.validateAccountNumber,
+                validator: (value) => _validateAccountNumber(l10n, value),
               ),
               TextFormField(
                 controller: _name,
@@ -164,16 +199,16 @@ class _TransferAccountDialogState extends ConsumerState<TransferAccountDialog> {
                 textCapitalization: TextCapitalization.characters,
                 autocorrect: false,
                 decoration: InputDecoration(
-                  labelText: 'Tên chủ tài khoản',
+                  labelText: l10n.settingsTransferAccountHolderFieldLabel,
                   helperText: normalized.isNotEmpty && normalized != _name.text
-                      ? 'Sẽ lưu là: $normalized'
-                      : 'Viết như trên thẻ ngân hàng, ví dụ NGUYEN VAN A.',
+                      ? l10n.settingsTransferNormalizedHelper(normalized)
+                      : l10n.settingsTransferAccountHolderHint,
                   helperMaxLines: 2,
                   errorText: _fieldError('accountName'),
                   errorMaxLines: 2,
                 ),
                 onChanged: (_) => setState(() {}),
-                validator: TransferAccountDraft.validateAccountName,
+                validator: (value) => _validateAccountName(l10n, value),
                 onFieldSubmitted: (_) => _save(),
               ),
               if (_failure != null && _failure!.fieldErrors.isEmpty) ...[
@@ -193,7 +228,7 @@ class _TransferAccountDialogState extends ConsumerState<TransferAccountDialog> {
                     onPressed: _saving
                         ? null
                         : () => Navigator.of(context).pop(),
-                    child: const Text('Hủy'),
+                    child: Text(l10n.commonCancelAlt),
                   ),
                   FilledButton(
                     onPressed: _saving ? null : _save,
@@ -202,7 +237,7 @@ class _TransferAccountDialogState extends ConsumerState<TransferAccountDialog> {
                             dimension: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Lưu'),
+                        : Text(l10n.commonSave),
                   ),
                 ],
               ),
@@ -241,6 +276,7 @@ class _BankPickerDialogState extends State<BankPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final banks = [
       for (final bank in vietnamBanks)
         if (matches(bank, _query)) bank,
@@ -254,25 +290,25 @@ class _BankPickerDialogState extends State<BankPickerDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Chọn ngân hàng',
+              l10n.settingsBankPickerTitle,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
             TextField(
               key: const ValueKey('bank-search'),
               autofocus: true,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Tìm theo tên hoặc mã BIN',
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: l10n.settingsBankPickerSearchHint,
               ),
               onChanged: (value) => setState(() => _query = value),
             ),
             const SizedBox(height: 8),
             Flexible(
               child: banks.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text('Không tìm thấy ngân hàng phù hợp.'),
+                  ? Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(l10n.settingsBankPickerEmpty),
                     )
                   : ListView.builder(
                       shrinkWrap: true,
@@ -295,7 +331,7 @@ class _BankPickerDialogState extends State<BankPickerDialog> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Đóng'),
+                child: Text(l10n.commonClose),
               ),
             ),
           ],

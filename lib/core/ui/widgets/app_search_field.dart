@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_l10n.dart';
+
 /// The search box of list screens: search icon, clear button, optional
 /// debounce so typing does not reload on every key.
 class AppSearchField extends StatefulWidget {
@@ -9,7 +11,7 @@ class AppSearchField extends StatefulWidget {
     super.key,
     this.controller,
     this.focusNode,
-    this.hintText = 'Tìm kiếm',
+    this.hintText,
     this.onChanged,
     this.onSubmitted,
     this.debounce = Duration.zero,
@@ -22,7 +24,7 @@ class AppSearchField extends StatefulWidget {
 
   final TextEditingController? controller;
   final FocusNode? focusNode;
-  final String hintText;
+  final String? hintText;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
@@ -86,14 +88,14 @@ class _AppSearchFieldState extends State<AppSearchField> {
     decoration: InputDecoration(
       isDense: widget.dense,
       counterText: '',
-      hintText: widget.hintText,
+      hintText: widget.hintText ?? context.l10n.commonSearch,
       prefixIcon: const Icon(Icons.search),
       suffixIcon: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) => _controller.text.isEmpty
             ? const SizedBox.shrink()
             : IconButton(
-                tooltip: 'Xoá tìm kiếm',
+                tooltip: context.l10n.commonClearSearch,
                 onPressed: _clear,
                 icon: const Icon(Icons.close),
               ),

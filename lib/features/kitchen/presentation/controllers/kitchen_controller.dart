@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 
 class KitchenController extends ChangeNotifier {
   KitchenController({required this.session, this.onAccessDenied})
@@ -36,16 +37,15 @@ class KitchenController extends ChangeNotifier {
     }
   }
 
-  static const denied = Failure(
+  static Failure get denied => Failure(
     type: FailureType.forbidden,
     code: 'KITCHEN_ACCESS_CHANGED',
-    message: 'Phiên làm việc hoặc quyền bếp đã thay đổi.',
+    message: currentL10n.kitchenErrAccessChanged,
   );
-  static const busy = Failure(
+  static Failure get busy => Failure(
     type: FailureType.conflict,
     code: 'KITCHEN_BUSY',
-    message:
-        'Đơn đang có thao tác cần xử lý. Vui lòng hoàn tất hoặc kiểm tra lại.',
+    message: currentL10n.kitchenErrBusy,
   );
   @override
   void dispose() {

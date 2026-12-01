@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/menu_inputs.dart';
 import '../../domain/entities/menu_item.dart';
@@ -68,27 +69,34 @@ class RecipeApplicationController extends ChangeNotifier {
     if (current) notifyListeners();
   }
 
-  static const unavailable = Failure(
+  static Failure get unavailable => Failure(
     type: FailureType.forbidden,
     code: 'MENU_SCOPE_CHANGED',
-    message: 'Phiên làm việc hoặc quyền cập nhật món đã thay đổi.',
+    message: currentL10n.recipeMenuUpdateScopeChanged,
   );
-  static const pending = Failure(
+  static Failure get pending => Failure(
     type: FailureType.conflict,
     code: 'MENU_BUSY',
-    message: 'Thao tác với món đang được xử lý. Vui lòng chờ.',
+    message: currentL10n.recipeMenuBusy,
   );
-  static const unexpected = Failure(
+  static Failure get unexpected => Failure(
     type: FailureType.internal,
     code: 'INVALID_MENU_RESPONSE',
-    message: 'Chưa xác minh được cấu hình món. Hãy tải lại để kiểm tra.',
+    message: currentL10n.recipeMenuConfigVerifyFailed,
   );
-  static const directStock = Failure(
-    type: FailureType.conflict,
-    code: 'INVENTORY_TRACKING_MODE_CONFLICT',
-    message:
-        'Món đang trừ tồn trực tiếp. Hãy đổi cách theo dõi tồn kho trong “Sửa thông tin” trước khi bật công thức.',
-  );
+  static (String, Failure)? _directStockCache;
+  static Failure get directStock {
+    final l10n = currentL10n;
+    final cached = _directStockCache;
+    if (cached != null && cached.$1 == l10n.localeName) return cached.$2;
+    final value = Failure(
+      type: FailureType.conflict,
+      code: 'INVENTORY_TRACKING_MODE_CONFLICT',
+      message: l10n.recipeDirectStockConflict,
+    );
+    _directStockCache = (l10n.localeName, value);
+    return value;
+  }
 
   void _changed() {
     if (current) notifyListeners();
@@ -109,17 +117,17 @@ class RecipeApplicationController extends ChangeNotifier {
   }
 
   Future<Result<MenuItem>> _read() async {
-    if (!canRead) return const Error(unavailable);
+    if (!canRead) return Error(unavailable);
     Result<MenuItem> result;
     try {
       result = await get(menuItemId);
     } catch (_) {
-      result = const Error(unexpected);
+      result = Error(unexpected);
     }
-    if (!canRead) return const Error(unavailable);
+    if (!canRead) return Error(unavailable);
     if (result case Success(value: final value)) {
       if (value.id != menuItemId || value.version < (_item?.version ?? -1)) {
-        return const Error(unexpected);
+        return Error(unexpected);
       }
     }
     return result;
@@ -148,8 +156,8 @@ class RecipeApplicationController extends ChangeNotifier {
   }
 
   Future<Result<MenuItem>> setEnabled(bool enabled) async {
-    if (!canSet(enabled) || !canRead) return const Error(unavailable);
-    if (busy) return const Error(pending);
+    if (!canSet(enabled) || !canRead) return Error(unavailable);
+    if (busy) return Error(pending);
     if (needsVerification) return Error(failure ?? unexpected);
     _busy = true;
     ++_generation;
@@ -165,9 +173,9 @@ class RecipeApplicationController extends ChangeNotifier {
   }
 
   Future<Result<MenuItem>> _set(bool enabled) async {
-    if (!canSet(enabled)) return const Error(unavailable);
+    if (!canSet(enabled)) return Error(unavailable);
     final currentMenu = await _read();
-    if (!current || !canSet(enabled)) return const Error(unavailable);
+    if (!current || !canSet(enabled)) return Error(unavailable);
     if (currentMenu case Error(failure: final error)) {
       failure = error;
       stale = _item != null;
@@ -180,7 +188,7 @@ class RecipeApplicationController extends ChangeNotifier {
     stale = false;
     if (enabled && baseline.trackInventory) {
       failure = directStock;
-      return const Error(directStock);
+      return Error(directStock);
     }
     if (baseline.recipeEnabled == enabled) {
       if (enabled) savedDefinition = null;
@@ -196,9 +204,9 @@ class RecipeApplicationController extends ChangeNotifier {
         ),
       );
     } catch (_) {
-      result = const Error(unexpected);
+      result = Error(unexpected);
     }
-    if (!current || !canSet(enabled)) return const Error(unavailable);
+    if (!current || !canSet(enabled)) return Error(unavailable);
     switch (result) {
       case Success(value: final value):
         if (value.id != menuItemId ||
@@ -207,7 +215,7 @@ class RecipeApplicationController extends ChangeNotifier {
           failure = unexpected;
           needsVerification = true;
           stale = true;
-          return const Error(unexpected);
+          return Error(unexpected);
         }
         _item = value;
         failure = null;
@@ -231,12 +239,12 @@ class RecipeApplicationController extends ChangeNotifier {
   Future<Result<Recipe>> saveAndEnable(
     Future<Result<Recipe>> Function() saveDefinition,
   ) async {
-    if (!canSet(true) || !canRead) return const Error(unavailable);
-    if (busy) return const Error(pending);
+    if (!canSet(true) || !canRead) return Error(unavailable);
+    if (busy) return Error(pending);
     if (needsVerification) return Error(failure ?? unexpected);
     if (savedDefinition != null) return Error(failure ?? unexpected);
     // Saving first would leave a recipe the following PATCH must reject.
-    if (_item?.trackInventory == true) return const Error(directStock);
+    if (_item?.trackInventory == true) return Error(directStock);
     _busy = true;
     ++_generation;
     loading = false;
@@ -244,18 +252,18 @@ class RecipeApplicationController extends ChangeNotifier {
     _changed();
     try {
       final saved = await saveDefinition();
-      if (!current) return const Error(unavailable);
+      if (!current) return Error(unavailable);
       if (saved case Error(failure: final error)) return Error(error);
       final recipe = (saved as Success<Recipe>).value;
       savedDefinition = recipe;
       final applied = await _set(true);
-      if (!current) return const Error(unavailable);
+      if (!current) return Error(unavailable);
       if (applied case Error(failure: final error)) {
         failure = Failure(
           type: error.type,
           code: error.code,
           fieldErrors: error.fieldErrors,
-          message: 'Đã lưu công thức, chưa bật sử dụng. ${error.message}',
+          message: currentL10n.recipeSavedNotEnabled(error.message),
         );
         return Error(failure!);
       }
@@ -271,10 +279,10 @@ class RecipeApplicationController extends ChangeNotifier {
     Future<Result<void>> Function() archive,
   ) async {
     if (!current || !AccessPolicy.canRecipe(session(), 'RECIPE_DELETE')) {
-      return const Error(unavailable);
+      return Error(unavailable);
     }
-    if (busy) return const Error(pending);
-    if (baseline.menuItemId != menuItemId) return const Error(unexpected);
+    if (busy) return Error(pending);
+    if (baseline.menuItemId != menuItemId) return Error(unexpected);
     _busy = true;
     ++_generation;
     loading = false;
@@ -285,7 +293,7 @@ class RecipeApplicationController extends ChangeNotifier {
       // Inactive historical definitions do not require disabling today's application.
       if (baseline.active && canRead) {
         final latest = await _read();
-        if (!current) return const Error(unavailable);
+        if (!current) return Error(unavailable);
         if (latest case Error(failure: final error)) {
           failure = error;
           await _report(error);
@@ -299,18 +307,17 @@ class RecipeApplicationController extends ChangeNotifier {
         }
       }
       if (!current || !AccessPolicy.canRecipe(session(), 'RECIPE_DELETE')) {
-        return const Error(unavailable);
+        return Error(unavailable);
       }
       final result = await archive();
-      if (!current) return const Error(unavailable);
+      if (!current) return Error(unavailable);
       if (result case Error(failure: final error)) {
         failure = disabled
             ? Failure(
                 type: error.type,
                 code: error.code,
                 fieldErrors: error.fieldErrors,
-                message:
-                    'Đã tắt sử dụng công thức; chưa lưu trữ được phiên bản. ${error.message}',
+                message: currentL10n.recipeDisabledArchiveFailed(error.message),
               )
             : error;
         needsVerification =

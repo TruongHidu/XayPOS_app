@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../reports/domain/entities/report_money.dart';
 import '../../domain/entities/cashbook_enums.dart';
 import '../../domain/entities/cashbook_records.dart';
@@ -34,7 +35,11 @@ class _CashbookSeriesChartState extends State<CashbookSeriesChart> {
   bool _table = false;
   int? _selected;
   final _visible = [true, true, true];
-  static const _labels = ['Thu', 'Chi', 'Chênh lệch'];
+  List<String> _seriesLabels(AppLocalizations l10n) => [
+    l10n.cashbookEntryIncome,
+    l10n.cashbookEntryExpense,
+    l10n.cashbookSeriesNetLabel,
+  ];
 
   @override
   void didUpdateWidget(covariant CashbookSeriesChart oldWidget) {
@@ -50,12 +55,16 @@ class _CashbookSeriesChartState extends State<CashbookSeriesChart> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final labels = _seriesLabels(l10n);
     final theme = Theme.of(context);
     final colors = _colors(theme.colorScheme);
     final empty = widget.points.every((p) => p.isEmpty);
     return CashbookCard(
-      title: 'Dòng tiền theo ${widget.granularity.label.toLowerCase()}',
-      subtitle: 'Đơn vị: ${widget.currency}',
+      title: widget.granularity == CashbookGranularity.month
+          ? l10n.cashbookSeriesTitleByMonth
+          : l10n.cashbookSeriesTitleByDay,
+      subtitle: l10n.cashbookSeriesUnitPrefix(widget.currency),
       icon: Icons.bar_chart,
       trailing: Wrap(
         spacing: 8,
@@ -66,7 +75,10 @@ class _CashbookSeriesChartState extends State<CashbookSeriesChart> {
             showSelectedIcon: false,
             segments: [
               for (final g in CashbookGranularity.values)
-                ButtonSegment(value: g, label: Text(g.label)),
+                ButtonSegment(
+                  value: g,
+                  label: Text(cashbookGranularityLabel(g, l10n)),
+                ),
             ],
             selected: {widget.granularity},
             onSelectionChanged: widget.loading
@@ -75,16 +87,18 @@ class _CashbookSeriesChartState extends State<CashbookSeriesChart> {
           ),
           IconButton(
             key: const ValueKey('cashbook-series-mode'),
-            tooltip: _table ? 'Xem biểu đồ' : 'Xem bảng số liệu',
+            tooltip: _table
+                ? l10n.marginSeriesViewChart
+                : l10n.cashbookSeriesViewTableTooltip,
             onPressed: () => setState(() => _table = !_table),
             icon: Icon(_table ? Icons.bar_chart : Icons.table_rows_outlined),
           ),
         ],
       ),
       child: empty
-          ? const CashbookEmptyState(
+          ? CashbookEmptyState(
               icon: Icons.show_chart,
-              message: 'Chưa có giao dịch thu chi trong kỳ này.',
+              message: l10n.cashbookSeriesEmpty,
             )
           : _table
           ? _buildTable(context)
@@ -95,14 +109,14 @@ class _CashbookSeriesChartState extends State<CashbookSeriesChart> {
                   spacing: 8,
                   runSpacing: 4,
                   children: [
-                    for (var i = 0; i < _labels.length; i++)
+                    for (var i = 0; i < labels.length; i++)
                       FilterChip(
                         avatar: Icon(
                           i == 2 ? Icons.show_chart : Icons.square_rounded,
                           size: 16,
                           color: colors[i],
                         ),
-                        label: Text(_labels[i]),
+                        label: Text(labels[i]),
                         selected: _visible[i],
                         showCheckmark: false,
                         onSelected: (value) {
@@ -130,6 +144,7 @@ class _CashbookSeriesChartState extends State<CashbookSeriesChart> {
   ];
 
   Widget _buildChart(BuildContext context, List<Color> colors) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final points = widget.points;
     final values = points.map(_values).toList();
@@ -175,7 +190,7 @@ class _CashbookSeriesChartState extends State<CashbookSeriesChart> {
         }
 
         return Semantics(
-          label: 'Biểu đồ thu chi theo kỳ. Chọn Xem bảng số liệu để đọc số.',
+          label: l10n.cashbookSeriesChartSemantics,
           child: MouseRegion(
             onHover: (event) => select(event.localPosition),
             child: GestureDetector(
@@ -219,6 +234,7 @@ class _CashbookSeriesChartState extends State<CashbookSeriesChart> {
   }
 
   Widget _buildDetail(BuildContext context, List<Color> colors) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final index = _selected;
     final decoration = BoxDecoration(
@@ -233,9 +249,7 @@ class _CashbookSeriesChartState extends State<CashbookSeriesChart> {
           children: [
             Icon(Icons.touch_app_outlined, color: theme.colorScheme.outline),
             const SizedBox(width: 8),
-            const Expanded(
-              child: Text('Chạm hoặc rê chuột lên cột để xem chi tiết kỳ.'),
-            ),
+            Expanded(child: Text(l10n.cashbookSeriesTouchHint)),
           ],
         ),
       );
@@ -266,24 +280,31 @@ class _CashbookSeriesChartState extends State<CashbookSeriesChart> {
         children: [
           Text(
             widget.granularity == CashbookGranularity.month
-                ? 'Tháng ${cashbookBucketLabel(point.bucketStartDate, widget.granularity)}'
-                : 'Ngày ${point.bucketStartDate.formatDisplay()}',
+                ? l10n.marginSeriesMonthLabel(
+                    cashbookBucketLabel(
+                      point.bucketStartDate,
+                      widget.granularity,
+                    ),
+                  )
+                : l10n.marginSeriesDayLabel(
+                    point.bucketStartDate.formatDisplay(),
+                  ),
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
           value(
-            'Thu (${point.incomeEntryCount})',
+            l10n.cashbookSeriesIncomeCount(point.incomeEntryCount),
             cashbookMoney(point.totalIncomeAmount, currency),
             colors[0],
           ),
           value(
-            'Chi (${point.expenseEntryCount})',
+            l10n.cashbookSeriesExpenseCount(point.expenseEntryCount),
             cashbookMoney(point.totalExpenseAmount, currency),
             colors[1],
           ),
           value(
-            'Chênh lệch',
+            l10n.cashbookSeriesNetLabel,
             cashbookMoney(point.netCashFlowAmount, currency),
             point.netCashFlowAmount.isNegative
                 ? theme.colorScheme.error
@@ -295,6 +316,7 @@ class _CashbookSeriesChartState extends State<CashbookSeriesChart> {
   }
 
   Widget _buildTable(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final currency = widget.currency;
     DataCell money(ReportMoney value, {Color? color}) => DataCell(
@@ -311,12 +333,15 @@ class _CashbookSeriesChartState extends State<CashbookSeriesChart> {
         headingTextStyle: theme.textTheme.labelLarge?.copyWith(
           fontWeight: FontWeight.bold,
         ),
-        columns: const [
-          DataColumn(label: Text('Kỳ')),
-          DataColumn(label: Text('Thu'), numeric: true),
-          DataColumn(label: Text('Chi'), numeric: true),
-          DataColumn(label: Text('Chênh lệch'), numeric: true),
-          DataColumn(label: Text('Số giao dịch'), numeric: true),
+        columns: [
+          DataColumn(label: Text(l10n.marginSeriesColPeriod)),
+          DataColumn(label: Text(l10n.cashbookEntryIncome), numeric: true),
+          DataColumn(label: Text(l10n.cashbookEntryExpense), numeric: true),
+          DataColumn(label: Text(l10n.cashbookSeriesNetLabel), numeric: true),
+          DataColumn(
+            label: Text(l10n.cashbookSeriesColTxCount),
+            numeric: true,
+          ),
         ],
         rows: [
           for (final p in widget.points)

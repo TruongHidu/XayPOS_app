@@ -78,7 +78,7 @@ void main() {
     var saved = false;
     final result = await h.controller.saveAndEnable(() async {
       saved = true;
-      return const Error(RecipeApplicationController.unexpected);
+      return Error(RecipeApplicationController.unexpected);
     });
     expect(result, isA<Error<Recipe>>());
     expect(saved, false);

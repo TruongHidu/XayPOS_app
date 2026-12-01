@@ -4,6 +4,7 @@ import '../../../../core/auth/app_session.dart';
 import '../../../../core/auth/session_events.dart';
 import '../../../../core/config/device_info_service.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../subscription/domain/entities/entitlement.dart';
 import '../../../subscription/domain/use_cases/get_current_entitlements.dart';
@@ -136,10 +137,10 @@ class AuthController extends ChangeNotifier {
   ) async {
     final cancel = _cancelAccountDeletion;
     if (cancel == null) {
-      return const Error(
+      return Error(
         Failure(
           type: FailureType.internal,
-          message: 'Chức năng khôi phục tài khoản chưa sẵn sàng.',
+          message: currentL10n.authRestoreUnavailable,
         ),
       );
     }
@@ -156,8 +157,7 @@ class AuthController extends ChangeNotifier {
         return Error(
           Failure(
             type: FailureType.internal,
-            message:
-                _state.message ?? 'Không thể đăng nhập sau khi khôi phục.',
+            message: _state.message ?? currentL10n.authRestoreLoginFailed,
           ),
         );
     }
@@ -330,16 +330,17 @@ class AuthController extends ChangeNotifier {
   }
 
   Map<String, String> _validate(LoginCredentials credentials) {
+    final l10n = currentL10n;
     final errors = <String, String>{};
     final email = credentials.email.trim();
     if (email.isEmpty) {
-      errors['email'] = 'Vui lòng nhập email.';
+      errors['email'] = l10n.authEmailRequired;
     } else if (email.length > 254 ||
         !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-      errors['email'] = 'Email không đúng định dạng.';
+      errors['email'] = l10n.authEmailInvalid;
     }
     if (credentials.password.isEmpty) {
-      errors['password'] = 'Vui lòng nhập mật khẩu.';
+      errors['password'] = l10n.authPasswordRequired;
     }
     return errors;
   }
@@ -348,9 +349,9 @@ class AuthController extends ChangeNotifier {
     if (_sessionEvents.invalidated) {
       ++_generation;
       _emit(
-        const AuthState(
+        AuthState(
           status: AuthStatus.unauthenticated,
-          message: 'Phiên đăng nhập đã hết hạn',
+          message: currentL10n.authSessionExpired,
         ),
       );
       return;

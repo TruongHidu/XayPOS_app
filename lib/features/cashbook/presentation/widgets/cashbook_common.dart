@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../reports/domain/entities/report_page.dart';
 import '../../domain/entities/cashbook_enums.dart';
 import '../controllers/cashbook_base_controller.dart';
+import 'cashbook_format.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../../app/theme/app_status_colors.dart';
@@ -165,7 +167,7 @@ class CashbookPanelView<T> extends StatelessWidget {
               style: TextButton.styleFrom(minimumSize: const Size(48, 40)),
               onPressed: panel.loading ? null : onRetry,
               icon: const Icon(Icons.refresh),
-              label: const Text('Thử lại'),
+              label: Text(context.l10n.commonRetry),
             ),
           ),
           const SizedBox(height: 8),
@@ -229,10 +231,14 @@ class CashbookBadge extends StatelessWidget {
   final Color background, foreground;
   final IconData? icon;
 
-  factory CashbookBadge.type(ColorScheme colors, CashbookEntryType type) {
+  factory CashbookBadge.type(
+    ColorScheme colors,
+    CashbookEntryType type, [
+    AppLocalizations? l10n,
+  ]) {
     final color = CashbookColors.of(colors, type);
     return CashbookBadge(
-      label: type.label,
+      label: cashbookEntryTypeLabel(type, l10n),
       background: color.withValues(alpha: 0.12),
       foreground: color,
       icon: type == CashbookEntryType.income
@@ -243,23 +249,27 @@ class CashbookBadge extends StatelessWidget {
 
   factory CashbookBadge.status(
     ColorScheme colors,
-    CashbookExpenseStatus status,
-  ) => status == CashbookExpenseStatus.voided
+    CashbookExpenseStatus status, [
+    AppLocalizations? l10n,
+  ]) => status == CashbookExpenseStatus.voided
       ? CashbookBadge(
-          label: status.label,
+          label: cashbookExpenseStatusLabel(status, l10n),
           background: colors.surfaceContainerHighest,
           foreground: colors.onSurfaceVariant,
           icon: Icons.block,
         )
       : CashbookBadge(
-          label: status.label,
+          label: cashbookExpenseStatusLabel(status, l10n),
           background: colors.primaryContainer,
           foreground: colors.onPrimaryContainer,
           icon: Icons.check_circle_outline,
         );
 
-  factory CashbookBadge.unknownCurrency(ColorScheme colors) => CashbookBadge(
-    label: 'Chưa rõ tiền tệ',
+  factory CashbookBadge.unknownCurrency(
+    ColorScheme colors, [
+    AppLocalizations? l10n,
+  ]) => CashbookBadge(
+    label: (l10n ?? currentL10n).cashbookUnknownCurrencyBadge,
     background: colors.tertiaryContainer,
     foreground: colors.onTertiaryContainer,
     icon: Icons.help_outline,
@@ -296,6 +306,7 @@ class CashbookPager extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final first = page.totalElements == 0 ? 0 : page.page * page.size + 1;
     final last = page.page * page.size + page.content.length;
@@ -318,10 +329,13 @@ class CashbookPager extends StatelessWidget {
               value: sizes.contains(page.size) ? page.size : null,
               underline: const SizedBox.shrink(),
               isDense: true,
-              hint: const Text('Số dòng'),
+              hint: Text(l10n.cashbookPagerRowsHint),
               items: [
                 for (final size in sizes)
-                  DropdownMenuItem(value: size, child: Text('$size dòng')),
+                  DropdownMenuItem(
+                    value: size,
+                    child: Text(l10n.cashbookPagerRowsItem(size)),
+                  ),
               ],
               onChanged: busy
                   ? null
@@ -331,7 +345,7 @@ class CashbookPager extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             IconButton(
-              tooltip: 'Trang trước',
+              tooltip: l10n.cashbookPagerPrev,
               onPressed: busy || !page.hasPreviousPage
                   ? null
                   : () => onPage(page.page - 1),
@@ -341,7 +355,7 @@ class CashbookPager extends StatelessWidget {
               '${page.totalPages == 0 ? 0 : page.page + 1}/${page.totalPages}',
             ),
             IconButton(
-              tooltip: 'Trang sau',
+              tooltip: l10n.cashbookPagerNext,
               onPressed: busy || !page.hasNextPage
                   ? null
                   : () => onPage(page.page + 1),
@@ -402,7 +416,7 @@ class _CashbookSearchFieldState extends State<CashbookSearchField> {
           builder: (context, value, _) => value.text.isEmpty
               ? const SizedBox.shrink()
               : IconButton(
-                  tooltip: 'Xóa tìm kiếm',
+                  tooltip: context.l10n.cashbookClearSearch,
                   icon: const Icon(Icons.clear),
                   onPressed: () {
                     _text.clear();
@@ -486,7 +500,7 @@ class CashbookAccessDenied extends StatelessWidget {
               TextButton.icon(
                 onPressed: checking ? null : onRetry,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Kiểm tra lại quyền truy cập'),
+                label: Text(context.l10n.marginRetryAccess),
               ),
             ],
           ],

@@ -2,6 +2,7 @@ import 'dart:async';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/use_cases/get_staff_detail.dart';
 import 'package:flutter/foundation.dart';
 
@@ -11,6 +12,7 @@ import '../../domain/entities/paginated_staff_result.dart';
 import '../../domain/entities/staff_member.dart';
 import '../../domain/entities/staff_role.dart';
 import '../../domain/use_cases/create_staff.dart';
+import '../../domain/use_cases/delete_staff.dart';
 import '../../domain/use_cases/get_assignable_roles.dart';
 import '../../domain/use_cases/get_staff_list.dart';
 import '../../domain/use_cases/toggle_staff_status.dart';
@@ -102,13 +104,15 @@ class StaffListController extends ChangeNotifier {
     required CreateStaff createStaff,
     required UpdateStaff updateStaff,
     required ToggleStaffStatus toggleStaffStatus,
+    DeleteStaff? deleteStaff,
   }) : _session = session,
        _getStaffDetail = getStaffDetail,
        _getStaffList = getStaffList,
        _getAssignableRoles = getAssignableRoles,
        _createStaff = createStaff,
        _updateStaff = updateStaff,
-       _toggleStaffStatus = toggleStaffStatus;
+       _toggleStaffStatus = toggleStaffStatus,
+       _deleteStaff = deleteStaff;
 
   final AppSession? Function() _session;
   final GetStaffDetail _getStaffDetail;
@@ -170,6 +174,7 @@ class StaffListController extends ChangeNotifier {
   final CreateStaff _createStaff;
   final UpdateStaff _updateStaff;
   final ToggleStaffStatus _toggleStaffStatus;
+  final DeleteStaff? _deleteStaff;
 
   StaffListState _state = const StaffListState();
   StaffListState get state => _state;
@@ -344,11 +349,12 @@ class StaffListController extends ChangeNotifier {
     required String roleCode,
     required String initialPassword,
   }) async {
+    final l10n = currentL10n;
     lastFailure = null;
     if (!_allowed('STAFF_CREATE') ||
         !AccessPolicy.canAssignStaffRole(_session(), roleCode) ||
         !_state.roles.any((r) => r.code == roleCode)) {
-      return 'Không có quyền tạo nhân viên với vai trò này.';
+      return l10n.staffErrNoCreatePermission;
     }
     if (name.trim().isEmpty ||
         name.trim().length > 150 ||
@@ -357,7 +363,7 @@ class StaffListController extends ChangeNotifier {
         !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email) ||
         initialPassword.length < 8 ||
         initialPassword.length > 100) {
-      return 'Thông tin nhân viên không hợp lệ.';
+      return l10n.staffErrInvalidInfo;
     }
     final result = await _createStaff(
       name: name,
@@ -367,14 +373,14 @@ class StaffListController extends ChangeNotifier {
       initialPassword: initialPassword,
     );
 
-    if (_disposed) return 'Phiên làm việc đã thay đổi.';
+    if (_disposed) return l10n.staffErrSessionChanged;
     if (result is Success<StaffMember>) {
       await loadStaffList();
       return null; // Success, return no error
     } else if (result is Error<StaffMember>) {
       return _failure(result.failure);
     }
-    return 'Lỗi không xác định';
+    return l10n.staffErrUnknown;
   }
 
   Future<String?> editStaff({
@@ -384,24 +390,25 @@ class StaffListController extends ChangeNotifier {
     String? phone,
     String? roleCode,
   }) async {
+    final l10n = currentL10n;
     lastFailure = null;
     if (!await _target('STAFF_UPDATE', staffId)) {
-      return lastFailure?.message ?? 'Không có quyền sửa nhân viên này.';
+      return lastFailure?.message ?? l10n.staffErrNoUpdatePermission;
     }
     if (roleCode != null &&
         (!AccessPolicy.canAssignStaffRole(_session(), roleCode) ||
             !_state.roles.any((r) => r.code == roleCode))) {
-      return 'Vai trò không hợp lệ.';
+      return l10n.staffErrInvalidRole;
     }
     if (name == null && email == null && phone == null && roleCode == null) {
-      return 'Chưa có thay đổi để lưu.';
+      return l10n.staffErrNoChanges;
     }
     if ((name != null && (name.trim().isEmpty || name.trim().length > 150)) ||
         (email != null &&
             (email.length > 254 ||
                 !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email))) ||
         (phone?.length ?? 0) > 30) {
-      return 'Thông tin nhân viên không hợp lệ.';
+      return l10n.staffErrInvalidInfo;
     }
     final result = await _updateStaff(
       staffId: staffId,
@@ -411,14 +418,14 @@ class StaffListController extends ChangeNotifier {
       roleCode: roleCode,
     );
 
-    if (_disposed) return 'Phiên làm việc đã thay đổi.';
+    if (_disposed) return l10n.staffErrSessionChanged;
     if (result is Success<StaffMember>) {
       await loadStaffList();
       return null;
     } else if (result is Error<StaffMember>) {
       return _failure(result.failure);
     }
-    return 'Lỗi không xác định';
+    return l10n.staffErrUnknown;
   }
 
   Future<String?> toggleStatus({
@@ -426,14 +433,14 @@ class StaffListController extends ChangeNotifier {
     required bool active,
     String? reason,
   }) async {
+    final l10n = currentL10n;
     lastFailure = null;
     if (!await _target('STAFF_DISABLE', staffId)) {
-      return lastFailure?.message ??
-          'Không có quyền đổi trạng thái nhân viên này.';
+      return lastFailure?.message ?? l10n.staffErrNoStatusPermission;
     }
     if (!active &&
         (reason == null || reason.trim().isEmpty || reason.length > 500)) {
-      return 'Lý do bắt buộc, tối đa 500 ký tự.';
+      return l10n.staffErrReasonRequired;
     }
     final result = await _toggleStaffStatus(
       staffId: staffId,
@@ -441,13 +448,48 @@ class StaffListController extends ChangeNotifier {
       reason: reason,
     );
 
-    if (_disposed) return 'Phiên làm việc đã thay đổi.';
+    if (_disposed) return l10n.staffErrSessionChanged;
     if (result is Success<StaffMember>) {
       await loadStaffList();
       return null;
     } else if (result is Error<StaffMember>) {
       return _failure(result.failure);
     }
-    return 'Lỗi không xác định';
+    return l10n.staffErrUnknown;
+  }
+
+  Future<String?> removeStaff({
+    required String staffId,
+    String? reason,
+  }) async {
+    final l10n = currentL10n;
+    lastFailure = null;
+    final deleteStaff = _deleteStaff;
+    if (deleteStaff == null) return l10n.staffErrDeleteNotReady;
+    if (!await _target('STAFF_DELETE', staffId)) {
+      return lastFailure?.message ?? l10n.staffErrNoDeletePermission;
+    }
+    final trimmedReason = reason?.trim();
+    if (trimmedReason != null && trimmedReason.length > 500) {
+      return l10n.staffErrReasonMax;
+    }
+    final result = await deleteStaff(
+      staffId: staffId,
+      reason: trimmedReason != null && trimmedReason.isNotEmpty
+          ? trimmedReason
+          : null,
+    );
+
+    if (_disposed) return l10n.staffErrSessionChanged;
+    if (result is Success<void>) {
+      await loadStaffList();
+      return null;
+    } else if (result is Error<void>) {
+      if (result.failure.code == 'USER_NOT_FOUND') {
+        await loadStaffList();
+      }
+      return _failure(result.failure);
+    }
+    return l10n.staffErrUnknown;
   }
 }

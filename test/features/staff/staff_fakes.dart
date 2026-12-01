@@ -8,6 +8,7 @@ import 'package:pos_saas_app/features/staff/domain/entities/staff_permission_con
 import 'package:pos_saas_app/features/staff/domain/entities/staff_role.dart';
 import 'package:pos_saas_app/features/staff/domain/repositories/staff_repository.dart';
 import 'package:pos_saas_app/features/staff/domain/use_cases/create_staff.dart';
+import 'package:pos_saas_app/features/staff/domain/use_cases/delete_staff.dart';
 import 'package:pos_saas_app/features/staff/domain/use_cases/get_assignable_roles.dart';
 import 'package:pos_saas_app/features/staff/domain/use_cases/get_staff_detail.dart';
 import 'package:pos_saas_app/features/staff/domain/use_cases/get_staff_list.dart';
@@ -25,6 +26,7 @@ const staffPermissions = {
   'STAFF_CREATE',
   'STAFF_UPDATE',
   'STAFF_DISABLE',
+  'STAFF_DELETE',
   'STAFF_PERMISSION_MANAGE',
   'ORDER_CANCEL',
 };
@@ -86,8 +88,11 @@ class FakeStaffRepository implements StaffRepository {
 
   /// Rows every list request returns; null keeps one row of 40 in two pages.
   List<StaffMember>? content;
-  int creates = 0, updates = 0, statuses = 0;
+  int creates = 0, updates = 0, statuses = 0, deletes = 0;
   Map<String, Object?>? patch;
+  String? deletedId;
+  String? deletedReason;
+  Result<void>? deleteResult;
   @override
   Future<Result<PaginatedStaffResult>> getStaffList({
     String? query,
@@ -173,6 +178,17 @@ class FakeStaffRepository implements StaffRepository {
   }
 
   @override
+  Future<Result<void>> deleteStaff({
+    required String staffId,
+    String? reason,
+  }) async {
+    deletes++;
+    deletedId = staffId;
+    deletedReason = reason;
+    return deleteResult ?? const Success(null);
+  }
+
+  @override
   Future<Result<List<PermissionCatalogItem>>> getPermissionCatalog() async =>
       catalog;
   @override
@@ -206,6 +222,7 @@ StaffListController listController(
   createStaff: CreateStaff(r),
   updateStaff: UpdateStaff(r),
   toggleStaffStatus: ToggleStaffStatus(r),
+  deleteStaff: DeleteStaff(r),
 );
 StaffPermissionController permissionController(
   FakeStaffRepository r, {

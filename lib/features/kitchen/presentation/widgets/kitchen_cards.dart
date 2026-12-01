@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/formatters/elapsed.dart';
 import '../../../../core/ui/widgets/elapsed_text.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
@@ -29,13 +30,25 @@ abstract final class KitchenStyle {
     _ => Icons.check_circle_outline,
   };
 
-  static String label(OrderItemStatus status) => switch (status) {
-    OrderItemStatus.pending => 'Chờ nấu',
-    OrderItemStatus.cooking => 'Đang nấu',
-    _ => 'Sẵn sàng',
-  };
+  static String label(OrderItemStatus status, [AppLocalizations? l10n]) {
+    final t = l10n ?? currentL10n;
+    return switch (status) {
+      OrderItemStatus.pending => t.kitchenStatusPending,
+      OrderItemStatus.cooking => t.kitchenStatusCooking,
+      _ => t.orderLabelStatusReady,
+    };
+  }
 
   static const warningAfter = Duration(minutes: 20);
+}
+
+/// Localized seating text for a kitchen queue item ("Mang đi" / "Takeaway",
+/// or table name/code, or "Tại bàn" / "Dine-in").
+String kitchenSeatingLabel(AppLocalizations l10n, KitchenQueueItem item) {
+  if (item.serviceType == ServiceType.takeaway) {
+    return l10n.orderLabelServiceTakeaway;
+  }
+  return item.seating.isEmpty ? l10n.orderLabelServiceDineIn : item.seating;
 }
 
 /// Larger type and buttons on a landscape tablet read from 1–2 m away.
@@ -55,7 +68,8 @@ double _buttonHeight(BuildContext context) =>
     KitchenDensity.of(context) ? 56 : 48;
 
 /// How long a dish has waited, in the largest units that read naturally.
-String kitchenWaited(Duration elapsed) => formatElapsed(elapsed);
+String kitchenWaited(Duration elapsed, [AppLocalizations? l10n]) =>
+    formatElapsed(elapsed, l10n);
 
 class KitchenStatusBadge extends StatelessWidget {
   const KitchenStatusBadge({super.key, required this.status});
@@ -63,7 +77,7 @@ class KitchenStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StatusBadge(
-    label: KitchenStyle.label(status),
+    label: KitchenStyle.label(status, context.l10n),
     tone: KitchenStyle.tone(status),
     icon: KitchenStyle.icon(status),
   );
@@ -123,9 +137,9 @@ class KitchenQueueContext extends StatelessWidget {
               size: large ? 20 : 18,
               color: delayed ? danger : colors.onSurfaceVariant,
             ),
-            Text(kitchenWaited(elapsed), style: timeStyle),
+            Text(kitchenWaited(elapsed, context.l10n), style: timeStyle),
             Text(
-              '· đặt $time',
+              context.l10n.kitchenOrderedAt(time),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurfaceVariant,
                 fontFeatures: const [FontFeature.tabularFigures()],
@@ -174,9 +188,7 @@ class KitchenSeating extends StatelessWidget {
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
-            item.seating.isEmpty
-                ? (takeaway ? 'Mang đi' : 'Tại bàn')
-                : item.seating,
+            kitchenSeatingLabel(context.l10n, item),
             style: style?.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
@@ -244,7 +256,7 @@ class _Note extends StatelessWidget {
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: Text(
-                'Ghi chú: $note',
+                context.l10n.tableNotePrefix(note),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: warning.foreground,
                   fontWeight: FontWeight.w600,
@@ -379,7 +391,7 @@ class KitchenItemCard extends StatelessWidget {
                 Icon(Icons.check_circle_outline, color: status.foreground),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
-                  'Sẵn sàng phục vụ',
+                  context.l10n.kitchenReadyToServe,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: status.foreground,
                   ),
@@ -406,7 +418,11 @@ class KitchenItemCard extends StatelessWidget {
                           : Icons.done,
                     ),
               label: Text(
-                busy ? 'Đang gửi…' : (pending ? 'Bắt đầu nấu' : 'Đã xong'),
+                busy
+                    ? context.l10n.kitchenSending
+                    : (pending
+                          ? context.l10n.kitchenStartCooking
+                          : context.l10n.kitchenMarkDone),
               ),
             ),
         ],
@@ -489,7 +505,7 @@ class KitchenOrderCard extends StatelessWidget {
               Flexible(
                 flex: 2,
                 child: Text(
-                  '$ready/${items.length} món đã xong${complete ? '' : ' · Chưa đủ dữ liệu'}',
+                  '${context.l10n.kitchenProgressItems(ready, items.length)}${complete ? '' : context.l10n.kitchenIncompleteSuffix}',
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -528,7 +544,7 @@ class KitchenOrderCard extends StatelessWidget {
           Divider(height: AppSpacing.xl, color: colors.outlineVariant),
           if (orderStatus == OrderStatus.served)
             Text(
-              'Đơn đã được phục vụ',
+              context.l10n.kitchenOrderServed,
               style: theme.textTheme.titleSmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -546,7 +562,7 @@ class KitchenOrderCard extends StatelessWidget {
                 Icon(Icons.check_circle_outline, color: success.foreground),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
-                  'Chờ phục vụ',
+                  context.l10n.kitchenWaitingToServe,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: success.foreground,
                   ),
@@ -568,7 +584,11 @@ class KitchenOrderCard extends StatelessWidget {
               icon: busy
                   ? _spinner(colors.onSurfaceVariant)
                   : const Icon(Icons.done_all),
-              label: Text(busy ? 'Đang gửi…' : 'Sẵn sàng cả đơn'),
+              label: Text(
+                busy
+                    ? context.l10n.kitchenSending
+                    : context.l10n.kitchenReadyWholeOrder,
+              ),
             ),
         ],
       ),
@@ -577,6 +597,7 @@ class KitchenOrderCard extends StatelessWidget {
 
   /// Outlined in the status colour, with its icon.
   Widget _lineButton(BuildContext context, KitchenQueueItem item) {
+    final l10n = context.l10n;
     final pending = item.itemStatus == OrderItemStatus.pending;
     final color = KitchenStyle.color(item.itemStatus);
     final onPressed = busy ? null : actionFor(item);
@@ -594,7 +615,7 @@ class KitchenOrderCard extends StatelessWidget {
       ),
       onPressed: onPressed,
       icon: Icon(pending ? Icons.local_fire_department_outlined : Icons.done),
-      label: Text(pending ? 'Bắt đầu nấu' : 'Đã xong'),
+      label: Text(pending ? l10n.kitchenStartCooking : l10n.kitchenMarkDone),
     );
   }
 }
@@ -610,18 +631,24 @@ class KitchenServeButton extends StatelessWidget {
   final bool busy, compact;
   final VoidCallback? onPressed;
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
-    style: FilledButton.styleFrom(
-      backgroundColor: AppColors.success,
-      foregroundColor: Theme.of(context).colorScheme.onPrimary,
-      minimumSize: Size(compact ? 64 : double.infinity, _buttonHeight(context)),
-    ),
-    onPressed: busy ? null : onPressed,
-    icon: busy
-        ? _spinner(Theme.of(context).colorScheme.onSurfaceVariant)
-        : const Icon(Icons.room_service_outlined),
-    label: Text(busy ? 'Đang gửi…' : 'Đã giao'),
-  );
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.success,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        minimumSize: Size(
+          compact ? 64 : double.infinity,
+          _buttonHeight(context),
+        ),
+      ),
+      onPressed: busy ? null : onPressed,
+      icon: busy
+          ? _spinner(Theme.of(context).colorScheme.onSurfaceVariant)
+          : const Icon(Icons.room_service_outlined),
+      label: Text(busy ? l10n.kitchenSending : l10n.kitchenDelivered),
+    );
+  }
 }
 
 /// Ready dishes waiting to be taken out, one compact row per order, so the
@@ -682,7 +709,10 @@ class KitchenServingList extends StatelessWidget {
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
-                          'Chờ phục vụ · $dishes món, ${orders.length} đơn',
+                          context.l10n.kitchenServingHeader(
+                            dishes,
+                            orders.length,
+                          ),
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(color: success.foreground),
                         ),
@@ -748,7 +778,11 @@ class _ServingRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  first.seating.isEmpty ? first.orderCode : first.seating,
+                  first.serviceType == ServiceType.takeaway
+                      ? context.l10n.orderLabelServiceTakeaway
+                      : (first.seating.isEmpty
+                            ? first.orderCode
+                            : first.seating),
                   style: theme.textTheme.titleSmall,
                 ),
                 const SizedBox(height: 2),
@@ -764,9 +798,10 @@ class _ServingRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 MinuteTickerBuilder(
                   builder: (context, _) {
+                    final l10n = context.l10n;
                     final elapsed = clock().difference(since);
                     return Text(
-                      'Chờ ${kitchenWaited(elapsed)}',
+                      l10n.kitchenWaitedPrefix(kitchenWaited(elapsed, l10n)),
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: elapsed >= KitchenStyle.warningAfter
                             ? context.tone(AppTone.danger).foreground
@@ -817,7 +852,7 @@ class KitchenSummaryBar extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Tổng hợp món cần nấu${complete ? '' : ' · Chưa đủ dữ liệu'}',
+              '${context.l10n.kitchenSummaryTitle}${complete ? '' : context.l10n.kitchenIncompleteSuffix}',
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -825,7 +860,7 @@ class KitchenSummaryBar extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             if (summaries.isEmpty)
               Text(
-                'Không có món chờ nấu hoặc đang nấu.',
+                context.l10n.kitchenSummaryEmpty,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/paging/endless_pages.dart';
 import '../../../../core/result/result.dart';
 import '../../../order/domain/entities/order_entities.dart' show ServiceType;
@@ -119,10 +120,10 @@ class ReferenceMarginReportsController extends ChangeNotifier {
   bool get checkingAccess => _checkingAccess;
   Failure? get accessFailure => _accessFailure;
 
-  static const _invalid = Failure(
+  static Failure get _invalid => Failure(
     type: FailureType.internal,
     code: 'INVALID_REFERENCE_MARGIN_RESPONSE',
-    message: 'Chưa tải được báo cáo. Vui lòng thử lại.',
+    message: currentL10n.marginErrLoadReport,
   );
   static const _accessTypes = {
     FailureType.unauthorized,
@@ -375,7 +376,7 @@ class ReferenceMarginReportsController extends ChangeNotifier {
       try {
         result = await fetch();
       } catch (_) {
-        result = const Error(_invalid);
+        result = Error(_invalid);
       }
       // These endpoints share one capability. A denial from an earlier query in
       // this same authority scope still revokes all private panels and dialogs.

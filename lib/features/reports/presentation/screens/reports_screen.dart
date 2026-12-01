@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_status_colors.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../../core/ui/widgets/stat_tile.dart';
+import '../../../order/domain/entities/order_entities.dart' show ServiceType;
+import '../../domain/entities/report_enums.dart';
 import '../widgets/report_filter_panel.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
@@ -77,6 +80,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     final canViewOrder =
         session != null && AccessPolicy.canOrders(session, 'ORDER_VIEW');
 
+    final l10n = context.l10n;
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -97,15 +101,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                 // Three equal tabs show every label; very large text scrolls.
                 isScrollable:
                     MediaQuery.textScalerOf(context).scale(14) >= 14 * 1.5,
-                tabs: const [
-                  Tab(icon: Icon(Icons.dashboard_outlined), text: 'Tổng quan'),
+                tabs: [
                   Tab(
-                    icon: Icon(Icons.emoji_events_outlined),
-                    text: 'Món bán chạy',
+                    icon: const Icon(Icons.dashboard_outlined),
+                    text: l10n.marginTabOverview,
                   ),
                   Tab(
-                    icon: Icon(Icons.fact_check_outlined),
-                    text: 'Đơn đối chiếu',
+                    icon: const Icon(Icons.emoji_events_outlined),
+                    text: l10n.reportTabTopItems,
+                  ),
+                  Tab(
+                    icon: const Icon(Icons.fact_check_outlined),
+                    text: l10n.marginTabOrders,
                   ),
                 ],
               ),
@@ -184,6 +191,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     ReportSummaryController summaryCtrl,
     dynamic meta,
   ) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final filter = summaryCtrl.appliedFilter;
@@ -192,6 +200,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
       color: colors.onSurfaceVariant,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    final serviceLabel = switch (filter.serviceType) {
+      ServiceType.dineIn => l10n.orderLabelServiceDineIn,
+      ServiceType.takeaway => l10n.orderLabelServiceTakeaway,
+      null => l10n.reportAllServiceTypes,
+    };
+    final channelLabel = switch (filter.sourceChannel) {
+      ReportSourceChannel.cashier => l10n.reportSourceCashier,
+      ReportSourceChannel.waiter => l10n.reportSourceWaiter,
+      ReportSourceChannel.qrStatic => l10n.reportSourceQrStatic,
+      ReportSourceChannel.qrTable => l10n.reportSourceQrTable,
+      null => l10n.reportAllChannels,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -236,7 +256,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                       '${range.fromDate.formatDisplay()} - ${range.toDate.formatDisplay()}',
                                 ),
                                 TextSpan(
-                                  text: ' · ${range.daysCount} ngày',
+                                  text: l10n.reportDaysCountDot(range.daysCount),
                                   style: TextStyle(
                                     fontWeight: FontWeight.w500,
                                     color: colors.onSurfaceVariant,
@@ -250,11 +270,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                               ],
                             ),
                           ),
-                          Text(
-                            '${filter.serviceType?.label ?? 'Tất cả loại phục vụ'}'
-                            ' · ${filter.sourceChannel?.label ?? 'Tất cả kênh'}',
-                            style: muted,
-                          ),
+                          Text('$serviceLabel · $channelLabel', style: muted),
                         ],
                       ),
                     ),
@@ -262,7 +278,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                     Icon(Icons.tune, size: 20, color: colors.primary),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
-                      'Lọc',
+                      l10n.reportFilterBtn,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: colors.primary,
                       ),
@@ -281,7 +297,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                 meta.timezone as String,
                 meta.currencyCode as String,
                 if (meta.generatedAt != null)
-                  'Tạo lúc ${_formatTime(meta.generatedAt! as DateTime)}',
+                  l10n.reportGeneratedAt(
+                    _formatTime(meta.generatedAt! as DateTime),
+                  ),
               ].join(' · '),
               style: muted,
             ),
@@ -295,6 +313,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     ReportSummaryController summaryCtrl,
     String currencyCode,
   ) {
+    final l10n = context.l10n;
     final width = MediaQuery.sizeOf(context).width;
 
     return Column(
@@ -304,7 +323,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
         if (summaryCtrl.summaryFailure != null &&
             summaryCtrl.summaryData == null)
           _buildPanelError(
-            title: 'Lỗi tải tổng quan doanh thu',
+            title: l10n.reportErrLoadSummary,
             message: summaryCtrl.summaryFailure!.message,
             onRetry: summaryCtrl.retrySummary,
           )
@@ -352,50 +371,54 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
   }
 
   Widget _buildKpis(dynamic data) {
+    final l10n = context.l10n;
     final phone = MediaQuery.sizeOf(context).width < 600;
     final size = phone ? StatTileSize.compact : StatTileSize.regular;
     final kpis = [
       ReportKpiCard.money(
-        title: 'Tiền đã thu',
+        title: l10n.overviewCollectedAmount,
         money: data.collections.collectedAmount,
         icon: Icons.account_balance_wallet_outlined,
         color: AppColors.info,
-        tooltip:
-            'Tổng tiền các giao dịch thanh toán SUCCESS theo thời điểm thu (paidAt) trong khoảng.',
-        secondaryText:
-            '${data.collections.successfulPaymentCount} giao dịch thành công',
+        tooltip: l10n.reportCollectedTooltipRange,
+        secondaryText: l10n.overviewSuccessfulPayments(
+          data.collections.successfulPaymentCount as int,
+        ),
         size: size,
       ),
       ReportKpiCard.money(
-        title: 'Doanh số đơn hoàn tất',
+        title: l10n.reportCompletedSalesTitle,
         money: data.orders.completedOrderSalesAmount,
         icon: Icons.point_of_sale_outlined,
         color: AppColors.accentOrange,
-        tooltip:
-            'Tổng giá trị các đơn COMPLETED theo thời điểm hoàn tất (completedAt) trong khoảng.',
-        secondaryText: '${data.orders.completedOrderCount} đơn hoàn tất',
+        tooltip: l10n.reportCompletedSalesTooltipRange,
+        secondaryText: l10n.reportCompletedCountText(
+          data.orders.completedOrderCount as int,
+        ),
         size: size,
       ),
       ReportKpiCard.count(
-        title: 'Đơn hoàn tất',
+        title: l10n.overviewCompletedOrders,
         count: data.orders.completedOrderCount,
         icon: Icons.check_circle_outline,
         color: AppColors.success,
-        unit: 'đơn',
-        tooltip: 'Số lượng đơn COMPLETED theo completedAt.',
-        secondaryText:
-            'Khởi tạo: ${data.orders.createdOrderCount} · Đã hủy: ${data.orders.cancelledOrderCount}',
+        unit: l10n.overviewOrderUnit,
+        tooltip: l10n.reportCompletedOrdersTooltip,
+        secondaryText: l10n.reportCreatedCancelledRange(
+          data.orders.createdOrderCount as int,
+          data.orders.cancelledOrderCount as int,
+        ),
         size: size,
       ),
       ReportKpiCard.money(
-        title: 'Giá trị TB / đơn hoàn tất',
+        title: l10n.reportAvgCompletedOrderTitle,
         money: data.orders.averageCompletedOrderValue,
         icon: Icons.trending_up,
         color: AppColors.accentViolet,
-        tooltip:
-            'Giá trị trung bình của mỗi đơn hoàn tất do backend tính toán.',
-        secondaryText:
-            '${data.collections.paidOrderCount} đơn có phát sinh thu tiền',
+        tooltip: l10n.reportAvgCompletedOrderTooltip,
+        secondaryText: l10n.reportPaidOrdersCount(
+          data.collections.paidOrderCount as int,
+        ),
         size: size,
       ),
     ];
@@ -417,9 +440,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     ReportSummaryController summaryCtrl,
     String currencyCode,
   ) {
+    final l10n = context.l10n;
     if (summaryCtrl.seriesFailure != null && summaryCtrl.seriesData == null) {
       return _buildPanelError(
-        title: 'Lỗi tải biểu đồ xu hướng',
+        title: l10n.reportErrLoadSeries,
         message: summaryCtrl.seriesFailure!.message,
         onRetry: summaryCtrl.retrySeries,
       );
@@ -448,10 +472,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     ReportSummaryController summaryCtrl,
     String currencyCode,
   ) {
+    final l10n = context.l10n;
     if (summaryCtrl.paymentsFailure != null &&
         summaryCtrl.paymentsData == null) {
       return _buildPanelError(
-        title: 'Lỗi tải phương thức thanh toán',
+        title: l10n.reportErrLoadPayments,
         message: summaryCtrl.paymentsFailure!.message,
         onRetry: summaryCtrl.retryPayments,
       );
@@ -472,9 +497,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     TopItemsReportController topItemsCtrl,
     String currencyCode,
   ) {
+    final l10n = context.l10n;
     if (topItemsCtrl.failure != null && topItemsCtrl.data == null) {
       return _buildPanelError(
-        title: 'Lỗi tải danh sách món bán chạy',
+        title: l10n.reportErrLoadTopItems,
         message: topItemsCtrl.failure!.message,
         onRetry: topItemsCtrl.retry,
       );
@@ -504,9 +530,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     String currencyCode,
     bool canViewOrder,
   ) {
+    final l10n = context.l10n;
     if (ordersCtrl.failure != null && ordersCtrl.data == null) {
       return _buildPanelError(
-        title: 'Lỗi tải danh sách đơn đối chiếu',
+        title: l10n.reportErrLoadOrders,
         message: ordersCtrl.failure!.message,
         onRetry: ordersCtrl.retry,
       );
@@ -542,6 +569,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     required String message,
     required VoidCallback onRetry,
   }) {
+    final l10n = context.l10n;
     final danger = context.tone(AppTone.danger);
     final theme = Theme.of(context);
     return DecoratedBox(
@@ -574,7 +602,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
             const SizedBox(height: AppSpacing.md),
             FilledButton.icon(
               icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('Thử lại'),
+              label: Text(l10n.commonRetry),
               onPressed: onRetry,
             ),
           ],

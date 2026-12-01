@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../domain/entities/menu_group.dart';
@@ -108,14 +109,17 @@ class _MenuGroupFormState extends ConsumerState<MenuGroupForm> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final controller = ref.watch(menuGroupControllerProvider);
     final creating = _baseline == null;
     return Form(
       key: _form,
       child: MenuFormLayout(
-        title: creating ? 'Thêm nhóm món' : 'Sửa nhóm món',
+        title: creating ? l10n.menuAddGroupTitle : l10n.menuEditGroupTitle,
         busy: _busy,
-        submitLabel: creating ? 'Tạo nhóm' : 'Lưu thay đổi',
+        submitLabel: creating
+            ? l10n.menuCreateGroupSubmit
+            : l10n.menuSaveChanges,
         onSubmit:
             menuNeedsReload(_failure) ||
                 !controller.can(creating ? 'MENU_CREATE' : 'MENU_UPDATE')
@@ -132,7 +136,7 @@ class _MenuGroupFormState extends ConsumerState<MenuGroupForm> {
               TextFormField(
                 controller: _name,
                 forceErrorText: _errors['name'],
-                decoration: menuField('Tên nhóm *'),
+                decoration: menuField(l10n.menuGroupNameField),
                 onChanged: (_) => _edited('name'),
                 validator: (v) =>
                     MenuValidation.text(v ?? '', max: 100, required: true),
@@ -141,8 +145,8 @@ class _MenuGroupFormState extends ConsumerState<MenuGroupForm> {
                 controller: _order,
                 forceErrorText: _errors['displayOrder'],
                 decoration: menuField(
-                  'Thứ tự hiển thị *',
-                  helper: 'Số nguyên từ 0 trở lên.',
+                  l10n.menuDisplayOrderField,
+                  helper: l10n.menuDisplayOrderHelper,
                 ),
                 keyboardType: TextInputType.number,
                 onChanged: (_) => _edited('displayOrder'),
@@ -153,7 +157,7 @@ class _MenuGroupFormState extends ConsumerState<MenuGroupForm> {
           if (creating)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Nhóm đang hoạt động'),
+              title: Text(l10n.menuGroupActiveSwitch),
               value: _active,
               onChanged: (value) => setState(() => _active = value),
             ),

@@ -1,4 +1,5 @@
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/stock_document.dart';
 import '../../domain/entities/stock_inputs.dart';
@@ -115,10 +116,10 @@ class StockDocumentDetailController extends InventoryController {
 
   Failure? _baseline(StockDocumentDetail baseline) {
     if (baseline.stockAuditId != null || document?.stockAuditId != null) {
-      return const Failure(
+      return Failure(
         type: FailureType.conflict,
         code: 'STOCK_DOCUMENT_MANAGED_BY_AUDIT',
-        message: 'Chứng từ do kiểm kê quản lý, chỉ có thể xem.',
+        message: currentL10n.invErrDocManagedByAudit,
       );
     }
     if (!editable) return InventoryController.denied;
@@ -127,7 +128,7 @@ class StockDocumentDetailController extends InventoryController {
         baseline.type != document!.type ||
         baseline.warehouseId != document!.warehouseId) {
       return InventoryController.invalid({
-        'expectedVersion': 'Phiếu đã thay đổi. Hãy tải lại để đối chiếu.',
+        'expectedVersion': currentL10n.invErrDocChanged,
       });
     }
     return null;
@@ -174,9 +175,7 @@ class StockDocumentDetailController extends InventoryController {
   ) {
     if ((note?.length ?? 0) > 2000) {
       return Future.value(
-        Error(
-          InventoryController.invalid({'note': 'Ghi chú tối đa 2000 ký tự.'}),
-        ),
+        Error(InventoryController.invalid({'note': currentL10n.invErrNoteMax})),
       );
     }
     return _mutate(
@@ -198,13 +197,13 @@ class StockDocumentDetailController extends InventoryController {
     }
     if (itemId == null &&
         baseline.items.any((r) => r.stockItemId == line.stockItemId)) {
-      errors['ingredientId'] = 'Hàng hóa đã có trong phiếu.';
+      errors['ingredientId'] = currentL10n.invErrItemAlreadyInDoc;
     }
     if (itemId != null &&
         !baseline.items.any(
           (r) => r.id == itemId && r.stockItemId == line.stockItemId,
         )) {
-      errors['ingredientId'] = 'Không thể đổi hàng hóa của dòng đã lưu.';
+      errors['ingredientId'] = currentL10n.invErrCannotChangeLineItem;
     }
     if (errors.isNotEmpty) {
       return Future.value(Error(InventoryController.invalid(errors)));
@@ -224,7 +223,7 @@ class StockDocumentDetailController extends InventoryController {
     if (error != null) return Error(error);
     if (!baseline.items.any((r) => r.id == itemId)) {
       return Error(
-        InventoryController.invalid({'item': 'Dòng không còn tồn tại.'}),
+        InventoryController.invalid({'item': currentL10n.invErrLineNotFound}),
       );
     }
     final response = await mutate<void>(
@@ -242,7 +241,7 @@ class StockDocumentDetailController extends InventoryController {
         );
       },
     );
-    if (!current) return const Error(InventoryController.denied);
+    if (!current) return Error(InventoryController.denied);
     if (response is Success<void>) {
       await load();
     } else if (response case Error(failure: final f)) {
@@ -264,7 +263,7 @@ class StockDocumentDetailController extends InventoryController {
     if (posting && baseline.items.isEmpty) {
       return Error(
         InventoryController.invalid({
-          'items': 'Phiếu cần ít nhất một dòng để xác nhận.',
+          'items': currentL10n.invErrDocNeedsLineToConfirm,
         }),
       );
     }
@@ -273,7 +272,7 @@ class StockDocumentDetailController extends InventoryController {
         'posting-warehouse',
         () => getWarehouse(baseline.warehouseId),
       );
-      if (!current) return const Error(InventoryController.denied);
+      if (!current) return Error(InventoryController.denied);
       if (warehouse case Error(failure: final f)) {
         failure = f;
         changed();
@@ -281,8 +280,7 @@ class StockDocumentDetailController extends InventoryController {
       }
       if (!(warehouse as Success).value.active) {
         failure = InventoryController.invalid({
-          'warehouseId':
-              'Kho đã ngừng hoạt động, chưa thể xác nhận. Bạn vẫn có thể sửa/hủy nháp.',
+          'warehouseId': currentL10n.invErrWarehouseInactiveConfirm,
         });
         changed();
         return Error(failure!);

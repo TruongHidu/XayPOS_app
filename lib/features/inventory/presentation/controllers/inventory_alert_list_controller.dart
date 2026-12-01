@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/paging/endless_pages.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/inventory_alert.dart';
@@ -93,8 +94,7 @@ class InventoryAlertListController extends InventoryController {
     if (!q.valid) {
       loading = false;
       failure = InventoryController.invalid({
-        'q':
-            'Bộ lọc chưa hợp lệ. Từ khóa tối đa 100 ký tự; thời gian bắt đầu phải trước kết thúc.',
+        'q': currentL10n.invErrAlertFilterInvalid,
       });
       changed();
       return;

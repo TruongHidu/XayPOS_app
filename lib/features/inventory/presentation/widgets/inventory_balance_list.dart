@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
@@ -38,29 +39,29 @@ class InventoryBalanceList extends ConsumerWidget {
       ),
     );
     if (context.mounted && result == true) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Đã cập nhật ngưỡng tồn.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.invThresholdUpdated)),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(inventoryBalancesProvider(target)), q = c.query;
     Widget badges(InventoryBalance row, {bool table = false}) => Wrap(
       spacing: 6,
       runSpacing: 6,
       children: [
         if (table && row.itemType == ItemType.menuItem)
-          InventoryBadge(row.itemType.label),
-        if (row.lowStock) const InventoryBadge('Tồn thấp', warning: true),
+          InventoryBadge(inventoryItemTypeLabel(row.itemType, l10n)),
+        if (row.lowStock) InventoryBadge(l10n.invBadgeLowStock, warning: true),
         if (row.minQuantity == InventoryQuantity.zero)
-          const InventoryBadge('Đã tắt cảnh báo'),
+          InventoryBadge(l10n.invBadgeAlertDisabled),
         if (!row.lowStock && row.minQuantity != InventoryQuantity.zero)
-          const InventoryBadge('Trong ngưỡng', positive: true),
-        if (!row.configured) const InventoryBadge('Chưa cấu hình'),
-        if (!row.ingredientActive)
-          const InventoryBadge('Hàng hóa ngừng hoạt động'),
+          InventoryBadge(l10n.invBadgeInThreshold, positive: true),
+        if (!row.configured) InventoryBadge(l10n.invBadgeNotConfigured),
+        if (!row.ingredientActive) InventoryBadge(l10n.invBadgeItemInactive),
       ],
     );
     Widget actions(InventoryBalance row) => Wrap(
@@ -69,14 +70,14 @@ class InventoryBalanceList extends ConsumerWidget {
       children: [
         TextButton(
           onPressed: () => _open(context, ref, row, false),
-          child: const Text('Chi tiết'),
+          child: Text(l10n.invDetail),
         ),
         if (c.can('INVENTORY_THRESHOLD_UPDATE'))
           OutlinedButton(
             onPressed: warehouseActive == false
                 ? null
                 : () => _open(context, ref, row, true),
-            child: const Text('Sửa ngưỡng'),
+            child: Text(l10n.invEditThreshold),
           ),
       ],
     );
@@ -84,11 +85,9 @@ class InventoryBalanceList extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (warehouseActive == false)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 12),
-            child: Text(
-              'Kho đã ngừng hoạt động. Bạn vẫn có thể xem số dư tồn.',
-            ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(l10n.invWarehouseInactiveReadOnly),
           ),
         InventoryFilters(
           identity: c,
@@ -99,12 +98,12 @@ class InventoryBalanceList extends ConsumerWidget {
           onActive: (v) => c.filter(active: v),
           sortBy: () => c.query.sortBy,
           direction: () => c.query.direction,
-          sorts: const {
-            'ingredientName': 'Tên hàng hóa',
-            'sku': 'SKU',
-            'quantity': 'Số lượng',
-            'minQuantity': 'Ngưỡng',
-            'updatedAt': 'Cập nhật',
+          sorts: {
+            'ingredientName': l10n.invSortItemName,
+            'sku': l10n.invSku,
+            'quantity': l10n.invQuantity,
+            'minQuantity': l10n.invThreshold,
+            'updatedAt': l10n.invSortUpdatedAt,
           },
           onSort: (v) => c.filter(active: c.query.ingredientActive, sortBy: v),
           onDirection: (v) =>
@@ -117,16 +116,14 @@ class InventoryBalanceList extends ConsumerWidget {
           retry: c.loading ? null : c.load,
         ),
         if (c.failure != null && c.hasLoaded)
-          const Text(
-            'Đang giữ dữ liệu lần tải trước. Tải lại để kiểm tra số dư mới nhất.',
-          ),
+          Text(l10n.invKeepingPreviousBalance),
         if (c.loading && !c.hasLoaded) const ListSkeleton(height: 180),
         if (c.hasLoaded && c.rows.isEmpty && c.failure == null)
           EmptyState(
             icon: Icons.inventory_2_outlined,
             message: target.lowStock
-                ? 'Không có dòng tồn thấp phù hợp.'
-                : 'Chưa có hàng hóa phù hợp đang theo dõi tồn trong kho này.',
+                ? l10n.invEmptyLowStock
+                : l10n.invEmptyBalances,
           ),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -144,17 +141,21 @@ class InventoryBalanceList extends ConsumerWidget {
                       Theme.of(context).colorScheme.surfaceContainerLow,
                     ),
                     columns: [
-                      const DataColumn(label: Text('Hàng hóa')),
-                      if (target.lowStock) const DataColumn(label: Text('Kho')),
-                      const DataColumn(label: Text('Trong kho'), numeric: true),
-                      const DataColumn(label: Text('Đang giữ'), numeric: true),
-                      const DataColumn(
-                        label: Text('Có thể dùng'),
+                      DataColumn(label: Text(l10n.invItemCol)),
+                      if (target.lowStock)
+                        DataColumn(label: Text(l10n.invWarehouseCol)),
+                      DataColumn(label: Text(l10n.invInStockCol), numeric: true),
+                      DataColumn(
+                        label: Text(l10n.invReservedCol),
                         numeric: true,
                       ),
-                      const DataColumn(label: Text('Ngưỡng'), numeric: true),
-                      const DataColumn(label: Text('Trạng thái')),
-                      const DataColumn(label: Text('Thao tác')),
+                      DataColumn(
+                        label: Text(l10n.invAvailableCol),
+                        numeric: true,
+                      ),
+                      DataColumn(label: Text(l10n.invThreshold), numeric: true),
+                      DataColumn(label: Text(l10n.invStatus)),
+                      DataColumn(label: Text(l10n.invActionsCol)),
                     ],
                     rows: [
                       for (final row in c.rows)
@@ -262,7 +263,7 @@ class InventoryBalanceList extends ConsumerWidget {
           EndlessListFooter(
             hasMore: c.hasMore,
             failureMessage: c.endless.failure?.message,
-            endLabel: 'Đã hiển thị tất cả ${c.totalElements} hàng hóa',
+            endLabel: l10n.invEndItems(c.totalElements),
             onLoadMore: c.loadMore,
           ),
       ],
@@ -295,6 +296,7 @@ class _BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(
@@ -304,8 +306,8 @@ class _BalanceCard extends StatelessWidget {
     final tone = context.tone(row.lowStock ? AppTone.warning : AppTone.success);
     final unit = row.baseUnit;
     final subtitle = [
-      row.itemType.label,
-      if (showWarehouse) 'Kho: ${row.warehouseCode}',
+      inventoryItemTypeLabel(row.itemType, l10n),
+      if (showWarehouse) l10n.invWarehousePrefix(row.warehouseCode),
     ].join(' · ');
     return Card(
       margin: EdgeInsets.zero,
@@ -352,7 +354,7 @@ class _BalanceCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text('Có thể dùng', style: muted),
+                        Text(l10n.invAvailableCol, style: muted),
                         Text(
                           inventoryAmount(row.availableQuantity, unit),
                           textAlign: TextAlign.end,
@@ -387,9 +389,16 @@ class _BalanceCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               // One line for the rest of the numbers.
               Text(
-                'Trong kho ${inventoryAmount(row.quantity, unit)} · '
-                'Đang giữ ${inventoryAmount(row.reservedQuantity, unit)} · '
-                '${tracked ? 'Cảnh báo khi dưới ${inventoryAmount(row.minQuantity, unit)}' : 'Chưa đặt ngưỡng cảnh báo'}',
+                tracked
+                    ? l10n.invBalanceSummaryWithThreshold(
+                        inventoryAmount(row.quantity, unit),
+                        inventoryAmount(row.reservedQuantity, unit),
+                        inventoryAmount(row.minQuantity, unit),
+                      )
+                    : l10n.invBalanceSummaryNoThreshold(
+                        inventoryAmount(row.quantity, unit),
+                        inventoryAmount(row.reservedQuantity, unit),
+                      ),
                 style: muted,
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -408,7 +417,7 @@ class _BalanceCard extends StatelessWidget {
                       OutlinedButton.icon(
                         onPressed: onEdit,
                         icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text('Sửa ngưỡng'),
+                        label: Text(l10n.invEditThreshold),
                       ),
                   ],
                 ),

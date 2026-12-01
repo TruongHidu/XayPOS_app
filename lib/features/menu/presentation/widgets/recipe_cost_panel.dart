@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart' show currentSessionProvider;
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../domain/entities/recipe_cost_estimate.dart';
 import '../../domain/policies/recipe_cost_comparison.dart';
@@ -19,8 +20,20 @@ class RecipeCostPanel extends ConsumerWidget {
   });
   final String menuItemId, recipeId;
 
+  String _comparisonReason(AppLocalizations l10n, String reason) =>
+      switch (reason) {
+        'Chưa có giá bán hiện tại để đối chiếu.' =>
+          l10n.recipeCostCompareNoSalePrice,
+        'Chưa xác định được hai giá cùng loại tiền.' =>
+          l10n.recipeCostCompareCurrencyMismatch,
+        'Đơn vị bán khác đơn vị sản lượng; không quy đổi tự động.' =>
+          l10n.recipeCostCompareUnitMismatch,
+        _ => reason,
+      };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final cost = ref.watch(
       recipeCostProvider((menuItemId: menuItemId, recipeId: recipeId)),
     );
@@ -58,7 +71,7 @@ class RecipeCostPanel extends ConsumerWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'Giá bán & giá vốn',
+                  l10n.recipeCostPanelTitle,
                   style: Theme.of(
                     context,
                   ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
@@ -74,7 +87,7 @@ class RecipeCostPanel extends ConsumerWidget {
                           await Future.wait([cost.load(), sale.load()]);
                         },
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Cập nhật ước tính'),
+                  label: Text(l10n.recipeCostRefreshAction),
                 ),
               ],
             ),
@@ -97,70 +110,69 @@ class RecipeCostPanel extends ConsumerWidget {
                     ? TextButton(
                         onPressed: () =>
                             context.go('/app/menu?tab=ingredients'),
-                        child: const Text('Cấu hình giá nguyên liệu'),
+                        child: Text(l10n.recipeCostConfigureIngredient),
                       )
                     : TextButton(
                         onPressed: cost.loading ? null : cost.load,
-                        child: const Text('Thử lại giá vốn'),
+                        child: Text(l10n.recipeCostRetryCost),
                       ),
               ),
             if (sale.failure != null)
               RecipeNotice(
-                message: 'Chưa tải được giá bán: ${sale.failure!.message}',
+                message: l10n.recipeCostSaleLoadFailed(sale.failure!.message),
                 action: TextButton(
                   onPressed: sale.loading ? null : sale.load,
-                  child: const Text('Thử lại giá bán'),
+                  child: Text(l10n.recipeCostRetrySale),
                 ),
               ),
             if (value != null && (cost.stale || cost.loading))
-              const RecipeNotice(
-                message:
-                    'Kết quả lần tải trước. Cần cập nhật để đối chiếu giá mới nhất.',
-              ),
+              RecipeNotice(message: l10n.recipeCostStaleNotice),
             if (sale.stale)
-              const RecipeNotice(
-                message:
-                    'Thông tin món hoặc giá tham chiếu đã thay đổi. Hãy cập nhật trước khi so sánh.',
-              ),
+              RecipeNotice(message: l10n.recipeCostSaleStaleNotice),
             // One label–value table instead of five large cards.
             Builder(
               builder: (context) {
                 final rows = <Widget>[
                   _Metric(
-                    label:
-                        'Giá bán hiện tại${item == null ? '' : ' / ${item.baseUnit}'}',
+                    label: item == null
+                        ? l10n.recipeCostCurrentSaleLabel
+                        : l10n.recipeCostCurrentSaleUnitLabel(item.baseUnit),
                     value: item == null
-                        ? (sale.loading ? 'Đang tải…' : 'Chưa có dữ liệu')
+                        ? (sale.loading
+                              ? l10n.recipeCostLoading
+                              : l10n.recipeCostNoData)
                         : recipeCostCents(
                             BigInt.from(item.salePrice.minorUnits),
                             value?.currencyCode ?? '',
                           ),
                     note: !sale.allowed
-                        ? 'Bạn chưa có quyền xem thực đơn.'
+                        ? l10n.recipeCostNoMenuPermission
                         : value == null && item != null
-                        ? 'Chưa xác định tiền tệ; chờ kết quả ước tính.'
+                        ? l10n.recipeCostCurrencyPending
                         : null,
                     icon: Icons.sell_outlined,
                   ),
                   _Metric(
-                    label: 'Giá vốn tham chiếu thủ công / dự phòng',
+                    label: l10n.menuManualRefCostLabel,
                     value: item == null
-                        ? 'Chưa có dữ liệu'
+                        ? l10n.recipeCostNoData
                         : !item.costConfigured || item.costPrice == null
-                        ? 'Chưa cấu hình giá vốn'
+                        ? l10n.menuCostNotConfigured
                         : recipeCostCents(
                             BigInt.from(item.costPrice!.minorUnits),
                             value?.currencyCode ?? '',
                           ),
-                    note:
-                        'Lưu riêng trên món; không thay thế ước tính công thức.',
+                    note: l10n.recipeCostManualNote,
                     icon: Icons.edit_note_outlined,
                   ),
                   _Metric(
-                    label:
-                        'Giá vốn ước tính${value == null ? '' : ' / ${value.yieldUnit}'}',
+                    label: value == null
+                        ? l10n.recipeCostEstimatedLabel
+                        : l10n.recipeCostEstimatedUnitLabel(value.yieldUnit),
                     value: value == null
-                        ? (cost.loading ? 'Đang tải…' : 'Chưa có dữ liệu')
+                        ? (cost.loading
+                              ? l10n.recipeCostLoading
+                              : l10n.recipeCostNoData)
                         : recipeCostMoney(
                             value.costPerYieldUnit,
                             value.currencyCode,
@@ -168,22 +180,22 @@ class RecipeCostPanel extends ConsumerWidget {
                     icon: Icons.calculate_outlined,
                   ),
                   _Metric(
-                    label: 'Chênh lệch trước chi phí khác',
+                    label: l10n.recipeCostMarginLabel,
                     value: difference == null
-                        ? 'Chưa thể so sánh'
+                        ? l10n.recipeCostNotComparable
                         : recipeCostCents(difference, value!.currencyCode),
                     note: value == null ? null : '/ ${value.yieldUnit}',
                     warning: warning,
                     icon: Icons.compare_arrows,
                   ),
                   _Metric(
-                    label: 'Tỷ lệ giá vốn / giá bán',
+                    label: l10n.recipeCostRatioLabel,
                     value: comparison?.comparable != true
-                        ? 'Chưa thể tính'
+                        ? l10n.recipeCostCannotCompute
                         : comparison!.costPercentTenths == null
-                        ? 'Không áp dụng'
+                        ? l10n.recipeCostNotApplicable
                         : recipeCostPercent(comparison.costPercentTenths!),
-                    note: 'Giá vốn ÷ giá bán × 100%',
+                    note: l10n.recipeCostRatioFormula,
                     icon: Icons.pie_chart_outline,
                   ),
                 ];
@@ -201,17 +213,15 @@ class RecipeCostPanel extends ConsumerWidget {
             if (comparison?.reason != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Text(comparison!.reason!),
+                child: Text(_comparisonReason(l10n, comparison!.reason!)),
               ),
             if (warning)
-              const RecipeNotice(
-                message: 'Giá vốn ước tính cao hơn giá bán.',
+              RecipeNotice(
+                message: l10n.recipeCostHigherThanSaleWarning,
                 error: true,
               ),
             const SizedBox(height: 12),
-            const Text(
-              'Chưa bao gồm nhân công, vận hành, thuế, phí và các chi phí khác.',
-            ),
+            Text(l10n.recipeCostExcludesOtherCosts),
             if (value != null) ...[
               const Divider(height: 32),
               Wrap(
@@ -219,35 +229,49 @@ class RecipeCostPanel extends ConsumerWidget {
                 runSpacing: 12,
                 children: [
                   Text(
-                    'Tổng giá vốn cả mẻ: ${recipeCostMoney(value.totalBatchCost, value.currencyCode)}',
+                    l10n.recipeCostTotalBatch(
+                      recipeCostMoney(value.totalBatchCost, value.currencyCode),
+                    ),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
-                    'Sản lượng: ${recipeCostNumber(value.yieldQuantity)} ${value.yieldUnit}',
+                    l10n.recipeYieldLine(
+                      recipeCostNumber(value.yieldQuantity),
+                      value.yieldUnit,
+                    ),
                   ),
                   Text(
-                    'Phiên bản ${value.recipeVersion} · ${value.recipeActive ? 'Phiên bản hiện hành' : 'Đã lưu trữ'}',
+                    l10n.recipeCostVersionStatus(
+                      value.recipeVersion,
+                      value.recipeActive
+                          ? l10n.recipeActiveStatus
+                          : l10n.recipeArchivedStatus,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Ước tính theo giá vốn tham chiếu hiện tại của nguyên liệu.',
-              ),
+              Text(l10n.recipeCostBasisNote),
               if (!value.recipeActive)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Định lượng thuộc phiên bản đã chọn; giá nguyên liệu là giá hiện tại, không phải giá vốn lịch sử.',
-                  ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(l10n.recipeCostHistoricalNote),
                 ),
-              Text('Thời điểm ước tính: ${formatLocalDate(value.estimatedAt)}'),
+              Text(
+                l10n.recipeCostEstimatedAt(formatLocalDate(value.estimatedAt)),
+              ),
               if (value.warnings.isNotEmpty)
                 RecipeNotice(
-                  message:
-                      'Cảnh báo giá tham chiếu:\n${value.warnings.map((w) => '${value.ingredients.firstWhere((i) => i.ingredientId == w.ingredientId).name}: ${w.message}').join('\n')}',
+                  message: l10n.recipeCostWarningsHeader(
+                    value.warnings
+                        .map(
+                          (w) =>
+                              '${value.ingredients.firstWhere((i) => i.ingredientId == w.ingredientId).name}: ${w.message}',
+                        )
+                        .join('\n'),
+                  ),
                 ),
               const SizedBox(height: 16),
               ExpansionTile(
@@ -258,7 +282,7 @@ class RecipeCostPanel extends ConsumerWidget {
                 )),
                 tilePadding: EdgeInsets.zero,
                 title: Text(
-                  'Chi phí theo nguyên liệu (${value.ingredients.length})',
+                  l10n.recipeCostBreakdownTitle(value.ingredients.length),
                 ),
                 children: [_IngredientCosts(estimate: value)],
               ),
@@ -336,109 +360,125 @@ class _IngredientCosts extends StatelessWidget {
   final RecipeCostEstimate estimate;
   bool warned(String id) => estimate.warnings.any((e) => e.ingredientId == id);
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-      if (box.maxWidth >= 1100 && scale <= 1.3) {
-        return SingleChildScrollView(
-          key: PageStorageKey((
-            'recipe-cost-lines-scroll',
-            estimate.menuItemId,
-            estimate.recipeId,
-          )),
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            columns: const [
-              DataColumn(label: Text('Nguyên liệu / SKU')),
-              DataColumn(label: Text('Đơn vị')),
-              DataColumn(label: Text('Lượng dùng')),
-              DataColumn(label: Text('Hao hụt')),
-              DataColumn(label: Text('Lượng tính giá')),
-              DataColumn(label: Text('Giá tham chiếu / đơn vị')),
-              DataColumn(label: Text('Thành tiền')),
-            ],
-            dataRowMinHeight: 72,
-            dataRowMaxHeight: 128,
-            rows: [
-              for (final row in estimate.ingredients)
-                DataRow(
-                  cells: [
-                    DataCell(
-                      SizedBox(
-                        width: 220,
-                        child: Text(
-                          '${row.name}${row.sku == null ? '' : '\n${row.sku}'}${warned(row.ingredientId) ? '\n⚠ Giá tham chiếu cần kiểm tra' : ''}',
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        if (box.maxWidth >= 1100 && scale <= 1.3) {
+          return SingleChildScrollView(
+            key: PageStorageKey((
+              'recipe-cost-lines-scroll',
+              estimate.menuItemId,
+              estimate.recipeId,
+            )),
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columns: [
+                DataColumn(label: Text(l10n.recipeCostColIngredientSku)),
+                DataColumn(label: Text(l10n.recipeCostColUnit)),
+                DataColumn(label: Text(l10n.recipeCostColQuantity)),
+                DataColumn(label: Text(l10n.recipeCostColWaste)),
+                DataColumn(label: Text(l10n.recipeCostColGrossQuantity)),
+                DataColumn(label: Text(l10n.recipeCostColUnitCost)),
+                DataColumn(label: Text(l10n.recipeCostColLineCost)),
+              ],
+              dataRowMinHeight: 72,
+              dataRowMaxHeight: 128,
+              rows: [
+                for (final row in estimate.ingredients)
+                  DataRow(
+                    cells: [
+                      DataCell(
+                        SizedBox(
+                          width: 220,
+                          child: Text(
+                            '${row.name}${row.sku == null ? '' : '\n${row.sku}'}${warned(row.ingredientId) ? '\n${l10n.recipeCostCheckRefPrice}' : ''}',
+                            maxLines: 4,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
-                    ),
-                    DataCell(Text(row.unit)),
-                    DataCell(Text(recipeCostNumber(row.quantity))),
-                    DataCell(Text('${recipeCostNumber(row.wastePercent)}%')),
-                    DataCell(Text(recipeCostNumber(row.grossQuantity))),
-                    DataCell(
-                      Text(
-                        '${recipeCostMoney(row.unitCost, estimate.currencyCode)}/${row.unit}',
+                      DataCell(Text(row.unit)),
+                      DataCell(Text(recipeCostNumber(row.quantity))),
+                      DataCell(Text('${recipeCostNumber(row.wastePercent)}%')),
+                      DataCell(Text(recipeCostNumber(row.grossQuantity))),
+                      DataCell(
+                        Text(
+                          '${recipeCostMoney(row.unitCost, estimate.currencyCode)}/${row.unit}',
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          recipeCostMoney(row.lineCost, estimate.currencyCode),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final row in estimate.ingredients)
+              Container(
+                key: ValueKey(('recipe-cost-line', row.ingredientId)),
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  borderRadius: AppRadius.mdAll,
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      row.name,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    DataCell(
-                      Text(
+                    if (row.sku != null) Text(l10n.menuSkuLine(row.sku!)),
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.recipeQuantityLine(
+                        recipeCostNumber(row.quantity),
+                        row.unit,
+                      ),
+                    ),
+                    Text(
+                      l10n.recipeWasteLine(recipeCostNumber(row.wastePercent)),
+                    ),
+                    Text(
+                      l10n.recipeCostGrossQuantityLine(
+                        recipeCostNumber(row.grossQuantity),
+                        row.unit,
+                      ),
+                    ),
+                    Text(
+                      l10n.recipeCostUnitPriceLine(
+                        recipeCostMoney(row.unitCost, estimate.currencyCode),
+                        row.unit,
+                      ),
+                    ),
+                    Text(
+                      l10n.recipeCostLineTotal(
                         recipeCostMoney(row.lineCost, estimate.currencyCode),
                       ),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
+                    if (warned(row.ingredientId))
+                      Text(l10n.recipeCostCheckRefPrice),
                   ],
                 ),
-            ],
-          ),
+              ),
+          ],
         );
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final row in estimate.ingredients)
-            Container(
-              key: ValueKey(('recipe-cost-line', row.ingredientId)),
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                borderRadius: AppRadius.mdAll,
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    row.name,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (row.sku != null) Text('SKU: ${row.sku}'),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Lượng dùng: ${recipeCostNumber(row.quantity)} ${row.unit}',
-                  ),
-                  Text('Hao hụt: ${recipeCostNumber(row.wastePercent)}%'),
-                  Text(
-                    'Lượng tính giá: ${recipeCostNumber(row.grossQuantity)} ${row.unit}',
-                  ),
-                  Text(
-                    'Giá tham chiếu: ${recipeCostMoney(row.unitCost, estimate.currencyCode)}/${row.unit}',
-                  ),
-                  Text(
-                    'Thành tiền: ${recipeCostMoney(row.lineCost, estimate.currencyCode)}',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  if (warned(row.ingredientId))
-                    const Text('⚠ Giá tham chiếu cần kiểm tra'),
-                ],
-              ),
-            ),
-        ],
-      );
-    },
-  );
+      },
+    );
+  }
 }

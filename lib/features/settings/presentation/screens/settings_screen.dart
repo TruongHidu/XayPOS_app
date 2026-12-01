@@ -5,16 +5,19 @@ import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/confirm_dialog.dart';
 import '../../../../core/ui/widgets/qr_preview.dart';
 import '../../../auth/presentation/screens/account_deletion_screen.dart';
+import '../../../auth/presentation/widgets/user_role_label.dart';
 import '../../../subscription/domain/entities/entitlement.dart';
 import '../../../../core/values/vietnam_banks.dart';
 import '../../domain/entities/qr_ordering_settings.dart';
 import '../../domain/entities/restaurant_profile.dart';
 import '../../domain/entities/transfer_account.dart';
 import '../providers/settings_providers.dart';
+import '../widgets/language_picker_dialog.dart';
 import '../widgets/package_feature_labels.dart';
 import '../widgets/restaurant_profile_dialog.dart';
 import '../widgets/transfer_account_dialog.dart';
@@ -52,6 +55,7 @@ class SettingsScreen extends ConsumerWidget {
       'SUBSCRIPTION_VIEW',
     );
     final showTransfer = canViewRestaurant || canManageTransferAccount;
+    final l10n = context.l10n;
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -66,7 +70,7 @@ class SettingsScreen extends ConsumerWidget {
             children: [
               if (canViewRestaurant || showTransfer || canViewPackage) ...[
                 _Section(
-                  title: 'Nhà hàng',
+                  title: l10n.settingsRestaurantSection,
                   icon: Icons.storefront_outlined,
                   children: [
                     if (canViewRestaurant)
@@ -80,7 +84,7 @@ class SettingsScreen extends ConsumerWidget {
               ],
               if (canViewRestaurant || canManageMenuLink) ...[
                 _Section(
-                  title: 'Gọi món qua QR',
+                  title: l10n.settingsQrOrderingSection,
                   icon: Icons.qr_code_scanner,
                   children: [
                     if (canViewRestaurant)
@@ -101,17 +105,17 @@ class SettingsScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
               ],
               _Section(
-                title: 'Tài khoản',
+                title: l10n.settingsAccountSection,
                 icon: Icons.person_outline,
                 children: [
                   _NavTile(
                     icon: Icons.account_circle_outlined,
                     title: session.authenticatedUser.name,
                     subtitle:
-                        '${session.authenticatedUser.email} · ${session.authenticatedUser.role.label}',
+                        '${session.authenticatedUser.email} · ${userRoleLabel(l10n, session.authenticatedUser.role)}',
                     onTap: () => _openPage(
                       context,
-                      title: 'Tài khoản của tôi',
+                      title: l10n.settingsMyAccountTitle,
                       allowed: (_) => true,
                       child: (s) => _AccountSection(session: s),
                     ),
@@ -123,7 +127,7 @@ class SettingsScreen extends ConsumerWidget {
                       color: Theme.of(context).colorScheme.error,
                     ),
                     title: Text(
-                      'Đăng xuất',
+                      l10n.commonLogout,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -216,9 +220,9 @@ class _NavTile extends StatelessWidget {
 }
 
 /// The subtitle while a summary loads or fails to.
-String? _state(AsyncValue<Object?> value, String failed) =>
+String? _state(AppLocalizations l10n, AsyncValue<Object?> value, String failed) =>
     value.isLoading && !value.hasValue
-    ? 'Đang tải…'
+    ? l10n.settingsLoading
     : value.hasError && !value.hasValue
     ? failed
     : null;
@@ -229,6 +233,7 @@ class _RestaurantTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final profile = ref.watch(restaurantProfileProvider);
     final value = profile.value;
     final summary = value == null
@@ -239,16 +244,13 @@ class _RestaurantTile extends ConsumerWidget {
           ].where((v) => v != null && v.trim().isNotEmpty).join(' · ');
     return _NavTile(
       icon: Icons.storefront_outlined,
-      title: value?.name ?? 'Thông tin nhà hàng',
+      title: value?.name ?? l10n.settingsRestaurantInfoTitle,
       subtitle:
-          _state(
-            profile,
-            'Không tải được thông tin nhà hàng. Chạm để thử lại.',
-          ) ??
+          _state(l10n, profile, l10n.settingsRestaurantLoadFailed) ??
           (summary == null || summary.isEmpty ? value?.code : summary),
       onTap: () => _openPage(
         context,
-        title: 'Nhà hàng',
+        title: l10n.settingsRestaurantSection,
         allowed: (s) =>
             AccessPolicy.hasPermission(s, 'RESTAURANT_PROFILE_VIEW'),
         child: (s) => _RestaurantSection(
@@ -265,6 +267,7 @@ class _TransferTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final account = ref.watch(transferAccountProvider);
     final value = account.value;
     final bank = value == null ? null : bankByBin(value.bankBin);
@@ -274,15 +277,15 @@ class _TransferTile extends ConsumerWidget {
         : number;
     return _NavTile(
       icon: Icons.account_balance_outlined,
-      title: 'Tài khoản nhận chuyển khoản',
+      title: l10n.settingsTransferAccountTitle,
       subtitle:
-          _state(account, 'Không tải được tài khoản. Chạm để thử lại.') ??
+          _state(l10n, account, l10n.settingsTransferAccountLoadFailed) ??
           (value == null
-              ? 'Chưa cài tài khoản'
+              ? l10n.settingsTransferAccountNotConfigured
               : '${bank?.shortName ?? bankLabel(value.bankBin)} · $tail'),
       onTap: () => _openPage(
         context,
-        title: 'Tài khoản nhận chuyển khoản',
+        title: l10n.settingsTransferAccountTitle,
         allowed: (s) =>
             AccessPolicy.hasPermission(s, 'RESTAURANT_PROFILE_VIEW') ||
             AccessPolicy.canManageTransferAccount(s),
@@ -299,25 +302,29 @@ class _PackageTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final entitlement = ref.watch(currentEntitlementProvider);
     final value = entitlement.value;
     final days = value == null ? null : _PackageSection._daysLeft(value);
     final name = value?.packageName ?? value?.packageCode;
     return _NavTile(
       icon: Icons.workspace_premium_outlined,
-      title: 'Gói dịch vụ',
+      title: l10n.settingsPackageTitle,
       subtitle:
-          _state(entitlement, 'Không tải được gói dịch vụ. Chạm để thử lại.') ??
+          _state(l10n, entitlement, l10n.settingsPackageLoadFailed) ??
           [
                 if (name != null) name,
-                if (days != null) days == 0 ? 'đã hết hạn' : 'còn $days ngày',
+                if (days != null)
+                  days == 0
+                      ? l10n.settingsPackageExpiredLower
+                      : l10n.settingsPackageDaysLeftLower(days),
               ].join(' · ') +
               (value?.endAt == null
                   ? ''
-                  : ' (hết hạn ${_date(value!.endAt!)})'),
+                  : l10n.settingsPackageExpiresOn(_date(value!.endAt!))),
       onTap: () => _openPage(
         context,
-        title: 'Gói dịch vụ',
+        title: l10n.settingsPackageTitle,
         allowed: (s) => AccessPolicy.hasPermission(s, 'SUBSCRIPTION_VIEW'),
         child: (_) => const _PackageSection(),
       ),
@@ -330,18 +337,19 @@ class _MenuLinkTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final link = ref.watch(menuLinkProvider);
     return _NavTile(
       icon: Icons.qr_code_2,
-      title: 'QR menu mang đi',
+      title: l10n.settingsMenuLinkTitle,
       subtitle:
-          _state(link, 'Không tải được link menu. Chạm để thử lại.') ??
+          _state(l10n, link, l10n.settingsMenuLinkLoadFailed) ??
           (link.value == null
-              ? 'Chưa tạo link menu'
-              : 'Thẻ in, mã QR, chia sẻ'),
+              ? l10n.settingsMenuLinkNotCreated
+              : l10n.settingsMenuLinkSummary),
       onTap: () => _openPage(
         context,
-        title: 'QR menu mang đi',
+        title: l10n.settingsMenuLinkTitle,
         allowed: (s) =>
             AccessPolicy.hasPermission(s, 'RESTAURANT_PROFILE_UPDATE'),
         child: (_) => const _MenuLinkSection(),
@@ -356,8 +364,8 @@ String _date(DateTime value) {
   return '${two(date.day)}/${two(date.month)}/${date.year}';
 }
 
-String _message(Object error) =>
-    error is Failure ? error.message : 'Đã xảy ra lỗi. Vui lòng thử lại.';
+String _message(AppLocalizations l10n, Object error) =>
+    error is Failure ? error.message : l10n.errGeneric;
 
 class _Section extends StatelessWidget {
   const _Section({
@@ -445,12 +453,15 @@ class _Failed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: ErrorBanner(
-        message: _message(error),
+        message: _message(l10n, error),
         actionsAlignment: CrossAxisAlignment.end,
-        actions: [TextButton(onPressed: onRetry, child: const Text('Thử lại'))],
+        actions: [
+          TextButton(onPressed: onRetry, child: Text(l10n.commonRetry)),
+        ],
       ),
     );
   }
@@ -477,25 +488,26 @@ class _RestaurantSection extends ConsumerWidget {
     );
     if (saved == null || !context.mounted) return;
     ref.invalidate(restaurantProfileProvider);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Đã lưu thông tin nhà hàng.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.settingsRestaurantSaved)),
+    );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final profile = ref.watch(restaurantProfileProvider);
     final value = profile.value;
     return _Section(
-      title: 'Nhà hàng',
+      title: l10n.settingsRestaurantSection,
       icon: Icons.storefront_outlined,
       action: canEdit && value != null
           ? Tooltip(
-              message: 'Sửa thông tin nhà hàng',
+              message: l10n.settingsRestaurantEditTooltip,
               child: TextButton.icon(
                 onPressed: () => _edit(context, ref, value),
                 icon: const Icon(Icons.edit_outlined),
-                label: const Text('Sửa'),
+                label: Text(l10n.commonEdit),
               ),
             )
           : null,
@@ -508,17 +520,17 @@ class _RestaurantSection extends ConsumerWidget {
             onRetry: () => ref.invalidate(restaurantProfileProvider),
           )
         else if (value != null) ...[
-          _Field('Tên nhà hàng', value.name),
-          _Field('Mã nhà hàng', value.code),
-          _Field('Tên pháp lý', value.legalName),
-          _Field('Số điện thoại', value.phone),
-          _Field('Địa chỉ', value.address),
-          _Field('Múi giờ', value.timezone),
-          _Field('Tiền tệ', value.currencyCode),
-          _Field('Trạng thái', switch (value.status) {
-            'ACTIVE' => 'Đang hoạt động',
-            'SUSPENDED' => 'Tạm ngừng',
-            'INACTIVE' => 'Ngừng hoạt động',
+          _Field(l10n.settingsRestaurantName, value.name),
+          _Field(l10n.settingsRestaurantCode, value.code),
+          _Field(l10n.settingsRestaurantLegalName, value.legalName),
+          _Field(l10n.settingsRestaurantPhone, value.phone),
+          _Field(l10n.settingsRestaurantAddress, value.address),
+          _Field(l10n.settingsRestaurantTimezone, value.timezone),
+          _Field(l10n.settingsRestaurantCurrency, value.currencyCode),
+          _Field(l10n.settingsRestaurantStatus, switch (value.status) {
+            'ACTIVE' => l10n.settingsStatusActive,
+            'SUSPENDED' => l10n.settingsStatusSuspended,
+            'INACTIVE' => l10n.settingsStatusInactive,
             final other => other,
           }),
         ],
@@ -539,10 +551,11 @@ class _QrOrderingSection extends ConsumerWidget {
 
   final bool canEdit, hasTableFeature, hasTakeawayFeature;
 
-  static String _name(QrOrderingChannel channel) => switch (channel) {
-    QrOrderingChannel.table => 'gọi món tại bàn',
-    QrOrderingChannel.takeaway => 'gọi món mang đi',
-  };
+  static String _name(AppLocalizations l10n, QrOrderingChannel channel) =>
+      switch (channel) {
+        QrOrderingChannel.table => l10n.settingsQrTableChannelLower,
+        QrOrderingChannel.takeaway => l10n.settingsQrTakeawayChannelLower,
+      };
 
   static String _featureCode(QrOrderingChannel channel) => switch (channel) {
     QrOrderingChannel.table => 'QR_TABLE_ORDER',
@@ -555,13 +568,15 @@ class _QrOrderingSection extends ConsumerWidget {
     QrOrderingChannel channel,
     bool enabled,
   ) async {
+    final l10n = context.l10n;
+    final channelName = _name(l10n, channel);
     final messenger = ScaffoldMessenger.of(context);
     if (!enabled) {
       final confirmed = await showAppConfirmDialog(
         context,
-        title: 'Tắt ${_name(channel)}?',
-        message: 'Các yêu cầu QR đang chờ của kênh này sẽ bị huỷ.',
-        confirmLabel: 'Tắt',
+        title: l10n.settingsQrDisableTitle(channelName),
+        message: l10n.settingsQrDisableMessage,
+        confirmLabel: l10n.settingsQrDisableAction,
         destructive: true,
       );
       if (!confirmed || !context.mounted) return;
@@ -577,7 +592,9 @@ class _QrOrderingSection extends ConsumerWidget {
         SnackBar(
           content: Text(
             failure?.message ??
-                '${enabled ? 'Đã bật' : 'Đã tắt'} ${_name(channel)} qua QR.',
+                (enabled
+                    ? l10n.settingsQrEnabledToast(channelName)
+                    : l10n.settingsQrDisabledToast(channelName)),
           ),
         ),
       );
@@ -585,6 +602,7 @@ class _QrOrderingSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final controller = ref.watch(qrOrderingSettingsProvider);
     final settings = controller.settings;
     final theme = Theme.of(context);
@@ -598,15 +616,17 @@ class _QrOrderingSection extends ConsumerWidget {
             : null,
         secondary: Icon(icon),
         title: Text(switch (channel) {
-          QrOrderingChannel.table => 'Gọi món tại bàn',
-          QrOrderingChannel.takeaway => 'Gọi món mang đi',
+          QrOrderingChannel.table => l10n.settingsQrTableTitle,
+          QrOrderingChannel.takeaway => l10n.settingsQrTakeawayTitle,
         }),
         subtitle: Text(
           !hasFeature
-              ? 'Gói dịch vụ hiện tại chưa có tính năng ${packageFeatureLabel(_featureCode(channel))}.'
+              ? l10n.settingsQrFeatureMissing(
+                  packageFeatureLabel(_featureCode(channel), l10n),
+                )
               : on
-              ? 'Khách quét QR để gửi yêu cầu gọi món.'
-              : 'Đang tắt: khách vẫn xem được menu nhưng không gọi món được.',
+              ? l10n.settingsQrEnabledSubtitle
+              : l10n.settingsQrDisabledSubtitle,
         ),
       );
     }
@@ -634,7 +654,7 @@ class _QrOrderingSection extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(
-                'Bạn chỉ có quyền xem cài đặt này.',
+                l10n.settingsViewOnlyHint,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -659,25 +679,24 @@ class _MenuLinkSectionState extends ConsumerState<_MenuLinkSection> {
 
   Future<void> _create() => _run(
     () => ref.read(settingsRepositoryProvider).createMenuLink(),
-    'Đã tạo link menu.',
+    context.l10n.settingsMenuLinkCreated,
   );
 
   Future<void> _rotate() async {
+    final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Đổi link menu?'),
-        content: const Text(
-          'Link và mã QR cũ sẽ ngừng hoạt động. Các thẻ đã in theo mã cũ sẽ không quét được nữa và cần in lại.',
-        ),
+        title: Text(l10n.settingsMenuLinkRotateTitle),
+        content: Text(l10n.settingsMenuLinkRotateMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Huỷ'),
+            child: Text(l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Đổi link'),
+            child: Text(l10n.settingsMenuLinkRotateAction),
           ),
         ],
       ),
@@ -685,7 +704,7 @@ class _MenuLinkSectionState extends ConsumerState<_MenuLinkSection> {
     if (confirmed != true || !mounted) return;
     await _run(
       () => ref.read(settingsRepositoryProvider).rotateMenuLink(),
-      'Đã đổi link menu. Hãy in lại thẻ QR.',
+      l10n.settingsMenuLinkRotated,
     );
   }
 
@@ -710,16 +729,17 @@ class _MenuLinkSectionState extends ConsumerState<_MenuLinkSection> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final link = ref.watch(menuLinkProvider);
     final value = link.value;
     MenuLinkFileKey key(QrPicture picture) =>
         (token: value!.menuToken, picture: picture);
     return _Section(
-      title: 'QR menu mang đi',
+      title: l10n.settingsMenuLinkTitle,
       icon: Icons.qr_code_2,
       action: value != null
           ? IconButton(
-              tooltip: 'Đổi link menu',
+              tooltip: l10n.settingsMenuLinkRotateTooltip,
               onPressed: _busy ? null : _rotate,
               icon: const Icon(Icons.autorenew),
             )
@@ -739,14 +759,12 @@ class _MenuLinkSectionState extends ConsumerState<_MenuLinkSection> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Chưa tạo link menu cho khách mang đi. Tạo link để in thẻ QR đặt ở quầy, khách quét mã để xem menu và đặt món mang đi.',
-                ),
+                Text(l10n.settingsMenuLinkEmptyBody),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: _busy ? null : _create,
                   icon: const Icon(Icons.add_link),
-                  label: const Text('Tạo link menu'),
+                  label: Text(l10n.settingsMenuLinkCreateAction),
                 ),
               ],
             ),
@@ -792,22 +810,21 @@ class _TransferAccountSectionState
     if (saved == null || !mounted) return;
     ref.invalidate(transferAccountProvider);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Đã lưu tài khoản nhận chuyển khoản.')),
+      SnackBar(content: Text(context.l10n.settingsTransferSaved)),
     );
   }
 
   Future<void> _remove() async {
+    final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Gỡ tài khoản nhận chuyển khoản?'),
-        content: const Text(
-          'Khi khách chọn chuyển khoản sẽ không còn hiện mã QR cho đến khi bạn thêm tài khoản mới. Các khoản đã thu không bị ảnh hưởng.',
-        ),
+        title: Text(l10n.settingsTransferRemoveTitle),
+        content: Text(l10n.settingsTransferRemoveMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Huỷ'),
+            child: Text(l10n.commonCancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -815,7 +832,7 @@ class _TransferAccountSectionState
               foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Gỡ tài khoản'),
+            child: Text(l10n.settingsTransferRemoveAction),
           ),
         ],
       ),
@@ -829,7 +846,7 @@ class _TransferAccountSectionState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(switch (result) {
-          Success() => 'Đã gỡ tài khoản nhận chuyển khoản.',
+          Success() => l10n.settingsTransferRemoved,
           Error(:final failure) => failure.message,
         }),
       ),
@@ -838,19 +855,20 @@ class _TransferAccountSectionState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final account = ref.watch(transferAccountProvider);
     final value = account.value;
     final bank = value == null ? null : bankByBin(value.bankBin);
     return _Section(
-      title: 'Tài khoản nhận chuyển khoản',
+      title: l10n.settingsTransferAccountTitle,
       icon: Icons.account_balance_outlined,
       action: widget.canEdit && value != null
           ? Tooltip(
-              message: 'Sửa tài khoản nhận chuyển khoản',
+              message: l10n.settingsTransferEditTooltip,
               child: TextButton.icon(
                 onPressed: _busy ? null : () => _edit(value),
                 icon: const Icon(Icons.edit_outlined),
-                label: const Text('Sửa'),
+                label: Text(l10n.commonEdit),
               ),
             )
           : null,
@@ -871,15 +889,15 @@ class _TransferAccountSectionState
               children: [
                 Text(
                   widget.canEdit
-                      ? 'Chưa có tài khoản nhận chuyển khoản. Thêm tài khoản để hiện mã VietQR có sẵn số tiền khi khách chọn chuyển khoản.'
-                      : 'Nhà hàng chưa cài tài khoản nhận chuyển khoản.',
+                      ? l10n.settingsTransferEmptyEditable
+                      : l10n.settingsTransferEmptyReadOnly,
                 ),
                 if (widget.canEdit) ...[
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _busy ? null : () => _edit(null),
                     icon: const Icon(Icons.add),
-                    label: const Text('Thêm tài khoản'),
+                    label: Text(l10n.settingsTransferAddAction),
                   ),
                 ],
               ],
@@ -887,15 +905,15 @@ class _TransferAccountSectionState
           )
         else ...[
           _Field(
-            'Ngân hàng',
+            l10n.settingsTransferBankLabel,
             bank == null
                 ? bankLabel(value.bankBin)
                 : '${bank.shortName} · ${bank.name}',
           ),
-          _Field('Số tài khoản', value.accountNumber),
-          _Field('Chủ tài khoản', value.accountName),
+          _Field(l10n.settingsTransferAccountNumberLabel, value.accountNumber),
+          _Field(l10n.settingsTransferAccountHolderLabel, value.accountName),
           if (value.updatedAt != null)
-            _Field('Cập nhật', _date(value.updatedAt!)),
+            _Field(l10n.settingsTransferUpdatedLabel, _date(value.updatedAt!)),
           if (widget.canEdit)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 16, 4),
@@ -910,7 +928,7 @@ class _TransferAccountSectionState
                   ),
                   onPressed: _busy ? null : _remove,
                   icon: const Icon(Icons.link_off),
-                  label: const Text('Gỡ tài khoản'),
+                  label: Text(l10n.settingsTransferRemoveAction),
                 ),
               ),
             ),
@@ -933,12 +951,13 @@ class _PackageSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final entitlement = ref.watch(currentEntitlementProvider);
     final value = entitlement.value;
     final theme = Theme.of(context);
     final days = value == null ? null : _daysLeft(value);
     return _Section(
-      title: 'Gói dịch vụ',
+      title: l10n.settingsPackageTitle,
       icon: Icons.workspace_premium_outlined,
       children: [
         if (entitlement.isLoading && value == null)
@@ -954,19 +973,24 @@ class _PackageSection extends ConsumerWidget {
             child: _PackageSummary(entitlement: value, days: days),
           ),
           _Field(
-            'Bắt đầu',
+            l10n.settingsPackageStartLabel,
             value.startAt == null ? null : _date(value.startAt!),
           ),
-          _Field('Hết hạn', value.endAt == null ? null : _date(value.endAt!)),
           _Field(
-            'Số nhân viên tối đa',
-            value.maxStaff == null ? 'Không giới hạn' : '${value.maxStaff}',
+            l10n.settingsPackageEndLabel,
+            value.endAt == null ? null : _date(value.endAt!),
+          ),
+          _Field(
+            l10n.settingsPackageMaxStaffLabel,
+            value.maxStaff == null
+                ? l10n.settingsPackageUnlimited
+                : '${value.maxStaff}',
           ),
           if (value.features.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(
-                'Tính năng trong gói (${value.features.length})',
+                l10n.settingsPackageFeaturesTitle(value.features.length),
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -991,7 +1015,7 @@ class _PackageSection extends ConsumerWidget {
                         ),
                         const SizedBox(width: 6),
                         Expanded(
-                          child: Text(packageFeatureLabel(feature.code)),
+                          child: Text(packageFeatureLabel(feature.code, l10n)),
                         ),
                       ],
                     ),
@@ -1003,7 +1027,7 @@ class _PackageSection extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
-              'Liên hệ quản trị viên Xây POS để thay đổi hoặc gia hạn gói.',
+              l10n.settingsPackageContactHint,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -1022,15 +1046,16 @@ class _AccountSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final user = session.authenticatedUser;
     return _Section(
-      title: 'Tài khoản của tôi',
+      title: l10n.settingsMyAccountTitle,
       icon: Icons.person_outline,
       children: [
-        _Field('Họ tên', user.name),
-        _Field('Email', user.email),
-        _Field('Số điện thoại', user.phone),
-        _Field('Vai trò', user.role.label),
+        _Field(l10n.settingsAccountFullName, user.name),
+        _Field(l10n.settingsAccountEmail, user.email),
+        _Field(l10n.settingsRestaurantPhone, user.phone),
+        _Field(l10n.settingsAccountRole, userRoleLabel(l10n, user.role)),
         const Divider(height: 24),
         if (AccessPolicy.canRequestAccountDeletion(session)) ...[
           ListTile(
@@ -1040,10 +1065,10 @@ class _AccountSection extends ConsumerWidget {
               color: Theme.of(context).colorScheme.error,
             ),
             title: Text(
-              'Xóa tài khoản',
+              l10n.authDeletionTitle,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-            subtitle: const Text('Yêu cầu xóa vĩnh viễn sau 30 ngày chờ'),
+            subtitle: Text(l10n.settingsAccountDeleteSubtitle),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -1059,7 +1084,7 @@ class _AccountSection extends ConsumerWidget {
             color: Theme.of(context).colorScheme.error,
           ),
           title: Text(
-            'Đăng xuất',
+            l10n.commonLogout,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
           onTap: ref.read(authControllerProvider).logout,
@@ -1079,17 +1104,19 @@ class _AppSection extends ConsumerWidget {
     if (!opened && context.mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Không mở được liên kết.')));
+      ).showSnackBar(SnackBar(content: Text(context.l10n.qrOpenLinkFailed)));
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final realtime = ref.watch(realtimeSettingsProvider);
+    final localeController = ref.watch(localeControllerProvider);
     final links = ref.watch(legalLinksProvider);
     final version = ref.watch(appVersionProvider).value;
+    final l10n = context.l10n;
     return _Section(
-      title: 'Ứng dụng',
+      title: l10n.settingsAppSection,
       icon: Icons.phone_android_outlined,
       children: [
         SwitchListTile.adaptive(
@@ -1098,29 +1125,44 @@ class _AppSection extends ConsumerWidget {
               ? realtime.setEnabled
               : null,
           secondary: const Icon(Icons.sync),
-          title: const Text('Cập nhật tự động'),
+          title: Text(l10n.settingsAutoUpdateTitle),
+          subtitle: Text(realtime.error ?? l10n.settingsAutoUpdateSubtitle),
+        ),
+        ListTile(
+          key: const ValueKey('settings-language-tile'),
+          leading: const Icon(Icons.language_outlined),
+          title: Text(l10n.settingsLanguage),
           subtitle: Text(
-            realtime.error ??
-                'Tự nhận đơn, món và cảnh báo mới mà không cần tải lại.',
+            localeController.error ?? localeNativeName(localeController.locale),
           ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: localeController.saving
+              ? null
+              : () => showDialog<void>(
+                  context: context,
+                  builder: (_) => LanguagePickerDialog(
+                    currentLocale: localeController.locale,
+                    onSelected: localeController.setLocale,
+                  ),
+                ),
         ),
         if (links.privacy.isNotEmpty)
           ListTile(
             leading: const Icon(Icons.privacy_tip_outlined),
-            title: const Text('Chính sách quyền riêng tư'),
+            title: Text(l10n.settingsPrivacyPolicy),
             trailing: const Icon(Icons.open_in_new, size: 18),
             onTap: () => _open(context, ref, links.privacy),
           ),
         if (links.terms.isNotEmpty)
           ListTile(
             leading: const Icon(Icons.description_outlined),
-            title: const Text('Điều khoản sử dụng'),
+            title: Text(l10n.settingsTermsOfUse),
             trailing: const Icon(Icons.open_in_new, size: 18),
             onTap: () => _open(context, ref, links.terms),
           ),
         ListTile(
           leading: const Icon(Icons.info_outline),
-          title: const Text('Phiên bản'),
+          title: Text(l10n.settingsVersion),
           trailing: Text(version ?? '—'),
         ),
       ],
@@ -1138,6 +1180,7 @@ class _PackageSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final l10n = context.l10n;
     final active = entitlement.status == SubscriptionStatus.active;
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1164,7 +1207,9 @@ class _PackageSummary extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               StatusBadge(
-                label: active ? 'Đang hoạt động' : 'Chưa hoạt động',
+                label: active
+                    ? l10n.settingsStatusActive
+                    : l10n.settingsStatusNotActive,
                 tone: active ? AppTone.success : AppTone.neutral,
                 icon: active
                     ? Icons.check_circle_outline
@@ -1177,7 +1222,9 @@ class _PackageSummary extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  days == 0 ? 'Đã hết hạn' : '$days ngày',
+                  days == 0
+                      ? l10n.settingsPackageExpired
+                      : l10n.settingsPackageDaysCount(days!),
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: colors.onPrimaryContainer,
@@ -1185,7 +1232,7 @@ class _PackageSummary extends StatelessWidget {
                 ),
                 if (days != 0)
                   Text(
-                    'còn lại',
+                    l10n.settingsPackageRemaining,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onPrimaryContainer,
                     ),

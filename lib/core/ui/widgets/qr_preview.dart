@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../../errors/failure.dart';
+import '../../l10n/app_l10n.dart';
 import '../../network/binary_download.dart';
 import '../../platform/external_link_opener.dart';
 import '../../platform/file_exporter.dart';
@@ -48,10 +49,10 @@ class _QrPreviewState extends ConsumerState<QrPreview> {
     try {
       final done = await exporter.export(file, origin: origin);
       if (done && exporter.mode == FileExportMode.download && mounted) {
-        _notice('Đã lưu ${file.fileName}.');
+        _notice(context.l10n.qrSavedFile(file.fileName));
       }
     } on Object {
-      if (mounted) _notice('Không lưu được tệp. Vui lòng thử lại.');
+      if (mounted) _notice(context.l10n.qrSaveFailed);
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -59,7 +60,7 @@ class _QrPreviewState extends ConsumerState<QrPreview> {
 
   Future<void> _copy(String url) async {
     await Clipboard.setData(ClipboardData(text: url));
-    if (mounted) _notice('Đã sao chép đường dẫn.');
+    if (mounted) _notice(context.l10n.qrLinkCopied);
   }
 
   Future<void> _open(String url) async {
@@ -72,7 +73,7 @@ class _QrPreviewState extends ConsumerState<QrPreview> {
         opened = false;
       }
     }
-    if (!opened && mounted) _notice('Không mở được liên kết.');
+    if (!opened && mounted) _notice(context.l10n.qrOpenLinkFailed);
   }
 
   void _notice(String message) => ScaffoldMessenger.maybeOf(
@@ -82,6 +83,7 @@ class _QrPreviewState extends ConsumerState<QrPreview> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final file = ref.watch(widget.source(_picture));
     final card = _picture == QrPicture.card;
     final share = ref.watch(fileExporterProvider).mode == FileExportMode.share;
@@ -92,16 +94,16 @@ class _QrPreviewState extends ConsumerState<QrPreview> {
       children: [
         Center(
           child: SegmentedButton<QrPicture>(
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: QrPicture.card,
-                icon: Icon(Icons.badge_outlined),
-                label: Text('Thẻ in'),
+                icon: const Icon(Icons.badge_outlined),
+                label: Text(l10n.qrPrintCard),
               ),
               ButtonSegment(
                 value: QrPicture.image,
-                icon: Icon(Icons.qr_code_2),
-                label: Text('Mã QR'),
+                icon: const Icon(Icons.qr_code_2),
+                label: Text(l10n.qrCodeLabel),
               ),
             ],
             selected: {_picture},
@@ -133,16 +135,18 @@ class _QrPreviewState extends ConsumerState<QrPreview> {
                       key: ValueKey(value.fileName),
                       fit: BoxFit.contain,
                       gaplessPlayback: true,
-                      semanticLabel: card ? 'Thẻ QR' : 'Mã QR',
+                      semanticLabel: card
+                          ? l10n.qrCardSemantic
+                          : l10n.qrCodeLabel,
                       errorBuilder: (_, _, _) => _Problem(
-                        message: 'Không hiển thị được ảnh QR.',
+                        message: l10n.qrRenderFailed,
                         onRetry: () => widget.onRetry(_picture),
                       ),
                     ),
                     AsyncError(:final error) => _Problem(
                       message: error is Failure
                           ? error.message
-                          : 'Không tải được ảnh QR.',
+                          : l10n.qrLoadFailed,
                       onRetry: () => widget.onRetry(_picture),
                     ),
                     _ => const Center(child: CircularProgressIndicator()),
@@ -154,17 +158,17 @@ class _QrPreviewState extends ConsumerState<QrPreview> {
         ),
         if (url != null && url.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text('Đường dẫn khách quét', style: theme.textTheme.labelMedium),
+          Text(l10n.qrCustomerScanLink, style: theme.textTheme.labelMedium),
           Row(
             children: [
               Expanded(child: SelectableText(url)),
               IconButton(
-                tooltip: 'Sao chép',
+                tooltip: l10n.commonCopy,
                 icon: const Icon(Icons.copy),
                 onPressed: () => _copy(url),
               ),
               IconButton(
-                tooltip: 'Mở',
+                tooltip: l10n.commonOpen,
                 icon: const Icon(Icons.open_in_new),
                 onPressed: () => _open(url),
               ),
@@ -184,8 +188,8 @@ class _QrPreviewState extends ConsumerState<QrPreview> {
               : Icon(share ? Icons.share : Icons.download),
           label: Text(
             share
-                ? (card ? 'Chia sẻ / lưu thẻ in' : 'Chia sẻ / lưu mã QR')
-                : (card ? 'Tải thẻ in' : 'Tải mã QR'),
+                ? (card ? l10n.qrSharePrintCard : l10n.qrShareQrCode)
+                : (card ? l10n.qrDownloadPrintCard : l10n.qrDownloadQrCode),
           ),
         ),
       ],
@@ -212,7 +216,7 @@ class _Problem extends StatelessWidget {
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
           const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('Thử lại')),
+          TextButton(onPressed: onRetry, child: Text(context.l10n.commonRetry)),
         ],
       ),
     ),

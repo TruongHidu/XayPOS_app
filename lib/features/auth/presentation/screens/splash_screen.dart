@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/providers.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../controllers/auth_state.dart';
 import '../widgets/brand_logo.dart';
 
@@ -15,9 +16,10 @@ class SplashScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(authControllerProvider).state;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final message = state.status == AuthStatus.bootstrapping
-        ? 'Đang tải quyền truy cập...'
-        : 'Đang khôi phục phiên đăng nhập...';
+        ? l10n.authSplashLoadingAccess
+        : l10n.authSplashRestoringSession;
     return Scaffold(
       body: SafeArea(
         child: Center(

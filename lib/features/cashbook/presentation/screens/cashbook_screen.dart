@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart' show currentSessionProvider;
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../reports/domain/entities/report_date.dart';
 import '../../domain/entities/cashbook_meta.dart';
 import '../providers/cashbook_providers.dart';
@@ -20,10 +21,7 @@ class CashbookScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canCashbook(session, 'CASHBOOK_VIEW')) {
-      return const CashbookAccessDenied(
-        message:
-            'Chưa có quyền xem sổ thu chi. Tài khoản cần quyền xem sổ thu chi và gói đang hiệu lực có báo cáo chi tiết.',
-      );
+      return CashbookAccessDenied(message: context.l10n.cashbookNoAccess);
     }
     return _CashbookWorkspace(
       key: ValueKey(AccessPolicy.cashbookScope(session)),
@@ -49,6 +47,7 @@ class _CashbookWorkspaceState extends ConsumerState<_CashbookWorkspace> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     final flow = ref.watch(cashbookFlowProvider);
     final meta = ref.watch(cashbookRangeProvider.select((c) => c.meta));
@@ -58,7 +57,7 @@ class _CashbookWorkspaceState extends ConsumerState<_CashbookWorkspace> {
           // Icon-only "+" like the other screens; the tooltip names it.
           ? FloatingActionButton(
               key: const ValueKey('cashbook-create-action'),
-              tooltip: 'Ghi nhận khoản chi',
+              tooltip: l10n.cashbookRecordExpenseTitle,
               onPressed: () => showExpenseFormDialog(context),
               child: const Icon(Icons.add),
             )
@@ -129,6 +128,7 @@ class _ScopeHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final meta = this.meta;
@@ -181,7 +181,9 @@ class _ScopeHeader extends ConsumerWidget {
                                     children: [
                                       TextSpan(text: cashbookRangeLabel(range)),
                                       TextSpan(
-                                        text: ' · ${range.daysCount} ngày',
+                                        text: l10n.reportDaysCountDot(
+                                          range.daysCount,
+                                        ),
                                         style: TextStyle(
                                           fontWeight: FontWeight.w500,
                                           color: colors.onSurfaceVariant,
@@ -204,7 +206,7 @@ class _ScopeHeader extends ConsumerWidget {
                           Icon(Icons.tune, size: 20, color: colors.primary),
                           const SizedBox(width: AppSpacing.xs),
                           Text(
-                            'Lọc',
+                            l10n.reportFilterBtn,
                             style: theme.textTheme.labelLarge?.copyWith(
                               color: colors.primary,
                             ),
@@ -217,7 +219,7 @@ class _ScopeHeader extends ConsumerWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Tải lại',
+              tooltip: l10n.reportReloadTooltip,
               onPressed: loading ? null : onRefresh,
               icon: const Icon(Icons.refresh),
             ),
@@ -226,7 +228,10 @@ class _ScopeHeader extends ConsumerWidget {
         if (meta != null)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.sm),
-            child: Text('Giờ ${meta.timezone}', style: muted),
+            child: Text(
+              l10n.cashbookTimezonePrefix(meta.timezone),
+              style: muted,
+            ),
           ),
       ],
     );

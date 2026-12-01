@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../../order/presentation/widgets/order_widgets.dart';
 import '../../domain/entities/qr_request.dart';
@@ -42,14 +43,15 @@ class QrRequestInbox extends ConsumerWidget {
   bool get _takeaway => entryType == QrEntryType.restaurant;
 
   /// Who a request is for: its table, or the guest picking it up.
-  String _title(QrRequest row) => _takeaway
+  String _title(AppLocalizations l10n, QrRequest row) => _takeaway
       ? (row.customerName?.trim().isNotEmpty == true
             ? row.customerName!.trim()
-            : 'Khách · ${shortQrId(row.id)}')
-      : tableNames[row.tableId] ?? 'Bàn ${shortQrId(row.tableId)}';
+            : l10n.qrGuestPrefix(shortQrId(row.id)))
+      : tableNames[row.tableId] ?? l10n.qrTablePrefix(shortQrId(row.tableId));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final inbox = ref.watch(qrInboxFor(entryType));
     final rows = inbox.pending
         .where((r) => tableId == null || r.tableId == tableId)
@@ -73,15 +75,15 @@ class QrRequestInbox extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         _takeaway
-                            ? 'Yêu cầu QR mang đi'
+                            ? l10n.qrInboxTakeawayTitle
                             : selectedName == null
-                            ? 'Yêu cầu QR tại bàn'
-                            : 'Yêu cầu QR · $selectedName',
+                            ? l10n.qrInboxTableTitle
+                            : l10n.qrInboxTableNamedTitle(selectedName),
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Đóng yêu cầu QR',
+                      tooltip: l10n.qrInboxCloseTooltip,
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.close),
                     ),
@@ -97,39 +99,37 @@ class QrRequestInbox extends ConsumerWidget {
                     children: [
                       Text(
                         _takeaway
-                            ? 'Khách đang chờ nhà hàng duyệt. Món chưa gửi bếp.'
-                            : 'Khách đang chờ nhà hàng duyệt. Món chưa được tính vào hóa đơn hoặc gửi bếp.',
+                            ? l10n.qrInboxTakeawayDesc
+                            : l10n.qrInboxTableDesc,
                       ),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text('${rows.length} yêu cầu chờ duyệt'),
+                          Text(l10n.qrInboxPendingCount(rows.length)),
                           OutlinedButton.icon(
                             onPressed: inbox.loading || inbox.coolingDown
                                 ? null
                                 : inbox.refresh,
                             icon: const Icon(Icons.refresh),
-                            label: const Text('Tải lại yêu cầu'),
+                            label: Text(l10n.qrInboxReload),
                           ),
                         ],
                       ),
                       if (inbox.loading) const LinearProgressIndicator(),
                       OrderFailurePanel(failure: inbox.failure),
                       if (inbox.failure != null && inbox.lastUpdated != null)
-                        const Text(
-                          'Danh sách đang giữ dữ liệu lần tải trước. Hãy tải lại trước khi đối chiếu.',
-                        ),
+                        Text(l10n.qrInboxStaleNotice),
                       if (!inbox.loading && rows.isEmpty)
-                        const EmptyState(
+                        EmptyState(
                           icon: Icons.qr_code_2,
-                          message: 'Không có yêu cầu QR chờ duyệt.',
+                          message: l10n.qrInboxEmpty,
                         ),
                       for (final row in rows)
                         _RequestCard(
                           request: row,
-                          tableName: _title(row),
+                          tableName: _title(l10n, row),
                           onTap: () async {
                             await showOrderDialog<void>(
                               context,
@@ -137,7 +137,9 @@ class QrRequestInbox extends ConsumerWidget {
                               permission: 'ORDER_VIEW',
                               child: QrRequestReviewDialog(
                                 id: row.id,
-                                tableName: _takeaway ? 'Mang đi' : _title(row),
+                                tableName: _takeaway
+                                    ? l10n.orderLabelServiceTakeaway
+                                    : _title(l10n, row),
                               ),
                             );
                             if (context.mounted && inbox.current) {
@@ -176,59 +178,73 @@ class _RequestCard extends StatelessWidget {
   final String tableName;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.only(top: 12),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      key: ValueKey('qr-request-${request.id}'),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(tableName, style: Theme.of(context).textTheme.titleMedium),
-                const Chip(
-                  avatar: Icon(Icons.qr_code_2, size: 18),
-                  label: Text('Chờ duyệt'),
-                ),
-                Text('Gửi lúc ${qrRequestTime(request.createdAt)}'),
-              ],
-            ),
-            if (request.entryType == QrEntryType.restaurant)
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: ValueKey('qr-request-${request.id}'),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    tableName,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Chip(
+                    avatar: const Icon(Icons.qr_code_2, size: 18),
+                    label: Text(l10n.qrStatusPending),
+                  ),
+                  Text(l10n.qrSentAt(qrRequestTime(request.createdAt))),
+                ],
+              ),
+              if (request.entryType == QrEntryType.restaurant)
+                Text(
+                  request.customerPhone?.isNotEmpty == true
+                      ? l10n.qrTakeawayPhone(request.customerPhone!)
+                      : l10n.orderLabelServiceTakeaway,
+                )
+              else if (request.customerName?.isNotEmpty == true)
+                Text(l10n.orderCustomerPrefix(request.customerName!)),
               Text(
-                request.customerPhone?.isNotEmpty == true
-                    ? 'Mang đi · SĐT ${request.customerPhone}'
-                    : 'Mang đi',
-              )
-            else if (request.customerName?.isNotEmpty == true)
-              Text('Khách: ${request.customerName}'),
-            Text(
-              request.items
-                  .map((line) => '${line.quantity} ${line.unit} ${line.name}')
-                  .join(' · '),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (request.note?.isNotEmpty == true)
-              Text('Ghi chú: ${request.note}'),
-            const SizedBox(height: 8),
-            Text(
-              'Tạm tính yêu cầu: ${orderMoney(BigInt.from(request.estimatedAmount.minorUnits), currency: request.currency)}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const Text(
-              'Xem và duyệt',
-              style: TextStyle(fontSize: 13, color: AppColors.infoStrong),
-            ),
-          ],
+                request.items
+                    .map((line) => '${line.quantity} ${line.unit} ${line.name}')
+                    .join(' · '),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (request.note?.isNotEmpty == true)
+                Text(l10n.orderNotePrefix(request.note!)),
+              const SizedBox(height: 8),
+              Text(
+                l10n.qrEstimatedSubtotal(
+                  orderMoney(
+                    BigInt.from(request.estimatedAmount.minorUnits),
+                    currency: request.currency,
+                  ),
+                ),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Text(
+                l10n.qrViewAndApprove,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.infoStrong,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

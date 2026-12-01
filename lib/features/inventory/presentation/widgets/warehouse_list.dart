@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
@@ -44,39 +45,42 @@ class WarehouseList extends ConsumerWidget {
             ),
     );
     if (context.mounted && result != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Đã cập nhật kho.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.invWarehouseUpdated)),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(warehouseListProvider), q = c.query;
     Widget actions(Warehouse row) => PopupMenuButton<String>(
-      tooltip: 'Thao tác kho ${row.name}',
+      tooltip: l10n.invWarehouseActionsTooltip(row.name),
       enabled: !c.events.pending(InventoryEvents.warehouseKey(row.id)),
       onSelected: (action) => _open(context, ref, row, action),
       itemBuilder: (_) => [
-        const PopupMenuItem(value: 'view', child: Text('Xem chi tiết')),
+        PopupMenuItem(value: 'view', child: Text(l10n.invViewDetails)),
         if (c.can('WAREHOUSE_UPDATE')) ...[
-          const PopupMenuItem(value: 'edit', child: Text('Sửa thông tin')),
+          PopupMenuItem(value: 'edit', child: Text(l10n.invEditInfo)),
           PopupMenuItem(
             value: row.active ? 'disable' : 'enable',
             enabled: !row.isDefault,
-            child: Text(row.active ? 'Tắt kho' : 'Bật kho'),
+            child: Text(
+              row.active ? l10n.invWarehouseDisable : l10n.invWarehouseEnable,
+            ),
           ),
           PopupMenuItem(
             value: 'default',
             enabled: row.active && !row.isDefault,
-            child: const Text('Đặt mặc định'),
+            child: Text(l10n.invWarehouseMakeDefault),
           ),
         ],
         if (c.can('WAREHOUSE_DELETE'))
           PopupMenuItem(
             value: 'delete',
             enabled: !row.isDefault,
-            child: const Text('Xóa kho'),
+            child: Text(l10n.invWarehouseDelete),
           ),
       ],
     );
@@ -85,10 +89,11 @@ class WarehouseList extends ConsumerWidget {
       runSpacing: 6,
       children: [
         InventoryBadge(
-          row.active ? 'Đang hoạt động' : 'Ngừng hoạt động',
+          row.active ? l10n.invActiveBadge : l10n.invInactiveBadge,
           positive: row.active,
         ),
-        if (row.isDefault) const InventoryBadge('Mặc định', positive: true),
+        if (row.isDefault)
+          InventoryBadge(l10n.invDefaultBadge, positive: true),
       ],
     );
     return Column(
@@ -104,11 +109,11 @@ class WarehouseList extends ConsumerWidget {
           onActive: (v) => c.filter(active: v),
           sortBy: () => c.query.sortBy,
           direction: () => c.query.direction,
-          sorts: const {
-            'createdAt': 'Ngày tạo',
-            'name': 'Tên kho',
-            'code': 'Mã kho',
-            'updatedAt': 'Cập nhật',
+          sorts: {
+            'createdAt': l10n.invSortCreatedAt,
+            'name': l10n.invWarehouseNameField,
+            'code': l10n.invWarehouseCodeField,
+            'updatedAt': l10n.invSortUpdatedAt,
           },
           onSort: (v) => c.filter(active: c.query.active, sortBy: v),
           onDirection: (v) => c.filter(active: c.query.active, direction: v),
@@ -120,12 +125,11 @@ class WarehouseList extends ConsumerWidget {
           retry: c.loading ? null : c.load,
         ),
         if (c.failure != null && c.hasLoaded)
-          const Text('Đang giữ dữ liệu lần tải trước. Tải lại để đối chiếu.'),
+          Text(l10n.invKeepingPreviousDataReconcile),
         if (c.hasLoaded && c.rows.isEmpty && c.failure == null)
-          const EmptyState(
+          EmptyState(
             icon: Icons.warehouse_outlined,
-            message:
-                'Chưa có kho phù hợp. Bạn có thể đổi bộ lọc hoặc thêm kho mới nếu được cấp quyền.',
+            message: l10n.invNoMatchingWarehouses,
           ),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -139,11 +143,11 @@ class WarehouseList extends ConsumerWidget {
                     headingRowColor: WidgetStatePropertyAll(
                       Theme.of(context).colorScheme.surfaceContainerLow,
                     ),
-                    columns: const [
-                      DataColumn(label: Text('Mã kho')),
-                      DataColumn(label: Text('Tên kho')),
-                      DataColumn(label: Text('Trạng thái')),
-                      DataColumn(label: Text('Thao tác')),
+                    columns: [
+                      DataColumn(label: Text(l10n.invWarehouseCodeField)),
+                      DataColumn(label: Text(l10n.invWarehouseNameField)),
+                      DataColumn(label: Text(l10n.invStatus)),
+                      DataColumn(label: Text(l10n.invActionsCol)),
                     ],
                     dataRowMinHeight: 76,
                     dataRowMaxHeight: 110,
@@ -215,7 +219,7 @@ class WarehouseList extends ConsumerWidget {
                           TextButton.icon(
                             onPressed: () => _open(context, ref, row, 'view'),
                             icon: const Icon(Icons.info_outline),
-                            label: const Text('Xem chi tiết'),
+                            label: Text(l10n.invViewDetails),
                           ),
                         ],
                       ),
@@ -229,7 +233,7 @@ class WarehouseList extends ConsumerWidget {
           EndlessListFooter(
             hasMore: c.hasMore,
             failureMessage: c.endless.failure?.message,
-            endLabel: 'Đã hiển thị tất cả ${c.totalElements} kho',
+            endLabel: l10n.invEndWarehouses(c.totalElements),
             onLoadMore: c.loadMore,
           ),
       ],

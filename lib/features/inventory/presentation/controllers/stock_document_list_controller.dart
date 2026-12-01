@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/paging/endless_pages.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/stock_document.dart';
@@ -71,7 +72,7 @@ class StockDocumentListController extends InventoryController {
     final generation = ++_generation, q = query;
     if (!q.valid) {
       failure = InventoryController.invalid({
-        'query': 'Bộ lọc hoặc khoảng thời gian không hợp lệ.',
+        'query': currentL10n.invErrFilterDateRangeInvalid,
       });
       loading = false;
       changed();

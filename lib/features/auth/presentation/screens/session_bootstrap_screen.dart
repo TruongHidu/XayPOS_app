@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/providers.dart';
 import '../../../../app/theme/app_status_colors.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../access/presentation/widgets/block_message.dart';
 import '../widgets/support_footer.dart';
 
@@ -15,11 +16,12 @@ class SessionBootstrapScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.watch(authControllerProvider);
     final state = controller.state;
+    final l10n = context.l10n;
     return BlockMessage(
       icon: Icons.cloud_off_outlined,
       tone: AppTone.warning,
-      title: 'Chưa vào được ứng dụng',
-      message: state.message ?? 'Không thể tải phiên đăng nhập.',
+      title: l10n.authBootstrapErrorTitle,
+      message: state.message ?? l10n.authBootstrapErrorMessage,
       actions: [
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
@@ -30,14 +32,14 @@ class SessionBootstrapScreen extends ConsumerWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.refresh),
-          label: const Text('Thử lại'),
+          label: Text(l10n.commonRetry),
         ),
         if (state.session != null)
           Center(
             child: TextButton.icon(
               onPressed: state.isBusy ? null : controller.logout,
               icon: const Icon(Icons.logout),
-              label: const Text('Đăng xuất'),
+              label: Text(l10n.commonLogout),
             ),
           ),
       ],

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/anchored_overlay.dart';
 import '../../domain/entities/ingredient_query.dart';
 import '../../domain/entities/menu_item.dart';
@@ -58,11 +59,12 @@ class MenuFilterAction extends ConsumerWidget {
       ),
     };
 
+    final l10n = context.l10n;
     return IconButton(
-      tooltip: 'Bộ lọc',
+      tooltip: l10n.commonFilter,
       onPressed: () => showAnchoredPanel<void>(
         anchorContext: context,
-        barrierLabel: 'Đóng bộ lọc',
+        barrierLabel: l10n.commonCloseFilter,
         child: const MenuFilterPanel(),
       ),
       icon: Badge(
@@ -105,6 +107,7 @@ class MenuFilterPanel extends ConsumerWidget {
     WidgetRef ref, {
     required bool groups,
   }) {
+    final l10n = context.l10n;
     final MenuListController controller = groups
         ? ref.watch(menuGroupControllerProvider)
         : ref.watch(menuItemControllerProvider);
@@ -112,18 +115,18 @@ class MenuFilterPanel extends ConsumerWidget {
     final count = menuFilterCount(query, groups: groups);
 
     return OverlayPanel(
-      title: groups ? 'Bộ lọc nhóm món' : 'Bộ lọc món bán',
+      title: groups ? l10n.menuFilterGroupsTitle : l10n.menuFilterItemsTitle,
       onRefresh: controller.state.loading ? null : controller.load,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _select(
-            'Trạng thái',
+            l10n.menuStatusLabel,
             query.active?.toString() ?? 'all',
-            const {
-              'all': 'Tất cả trạng thái',
-              'true': 'Đang hoạt động',
-              'false': 'Ngừng hoạt động',
+            {
+              'all': l10n.menuFilterAllStatus,
+              'true': l10n.menuGroupActive,
+              'false': l10n.menuGroupInactive,
             },
             (v) => controller.setQuery(query.copyWith(active: () => _bool(v))),
           ),
@@ -142,12 +145,12 @@ class MenuFilterPanel extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             _select(
-              'Có hàng',
+              l10n.menuFilterAvailability,
               query.availabilityStatus?.code ?? 'all',
-              const {
-                'all': 'Tất cả tình trạng',
-                'AVAILABLE': 'Còn hàng',
-                'OUT_OF_STOCK': 'Hết hàng',
+              {
+                'all': l10n.menuFilterAllAvailability,
+                'AVAILABLE': l10n.menuAvailabilityAvailable,
+                'OUT_OF_STOCK': l10n.menuAvailabilityOutOfStock,
               },
               (v) => controller.setQuery(
                 query.copyWith(
@@ -158,39 +161,39 @@ class MenuFilterPanel extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             _select(
-              'Khả năng bán',
+              l10n.menuFilterSellable,
               query.sellable?.toString() ?? 'all',
-              const {
-                'all': 'Tất cả',
-                'true': 'Có thể bán',
-                'false': 'Chưa thể bán',
+              {
+                'all': l10n.commonAll,
+                'true': l10n.menuSellableYes,
+                'false': l10n.menuSellableNo,
               },
               (v) =>
                   controller.setQuery(query.copyWith(sellable: () => _bool(v))),
             ),
           ],
           const SizedBox(height: 20),
-          const _SectionLabel('Sắp xếp'),
+          _SectionLabel(l10n.menuSortSection),
           const SizedBox(height: 8),
           _select(
-            'Sắp xếp theo',
+            l10n.commonSortBy,
             query.sortBy,
             {
-              'createdAt': 'Ngày tạo',
-              'updatedAt': 'Ngày cập nhật',
-              'name': 'Tên',
+              'createdAt': l10n.menuSortCreatedAt,
+              'updatedAt': l10n.menuSortUpdatedAt,
+              'name': l10n.menuSortName,
               if (groups)
-                'displayOrder': 'Thứ tự hiển thị'
+                'displayOrder': l10n.menuDisplayOrder
               else
-                'salePrice': 'Giá bán',
+                'salePrice': l10n.menuSalePriceLabel,
             },
             (v) => controller.setQuery(query.copyWith(sortBy: v)),
           ),
           const SizedBox(height: 12),
           _select(
-            'Chiều sắp xếp',
+            l10n.menuSortDirection,
             query.direction,
-            const {'asc': 'Tăng dần', 'desc': 'Giảm dần'},
+            {'asc': l10n.commonAscending, 'desc': l10n.commonDescending},
             (v) => controller.setQuery(query.copyWith(direction: v)),
           ),
           const SizedBox(height: 24),
@@ -216,51 +219,52 @@ class MenuFilterPanel extends ConsumerWidget {
   }
 
   Widget _ingredientFilters(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final controller = ref.watch(ingredientControllerProvider);
     final query = controller.state.query;
 
     return OverlayPanel(
-      title: 'Bộ lọc nguyên liệu',
+      title: l10n.menuFilterIngredientsTitle,
       onRefresh: controller.state.loading ? null : controller.load,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _select(
-            'Trạng thái',
+            l10n.menuStatusLabel,
             query.active?.toString() ?? 'all',
-            const {
-              'all': 'Tất cả trạng thái',
-              'true': 'Đang sử dụng',
-              'false': 'Ngừng sử dụng',
+            {
+              'all': l10n.menuFilterAllStatus,
+              'true': l10n.menuIngredientActive,
+              'false': l10n.menuIngredientInactive,
             },
             (v) => controller.setActiveFilter(_bool(v)),
           ),
           const SizedBox(height: 12),
           _select(
-            'Theo dõi tồn kho',
+            l10n.menuTrackInventory,
             query.trackInventory?.toString() ?? 'all',
-            const {
-              'all': 'Tất cả',
-              'true': 'Có theo dõi',
-              'false': 'Không theo dõi',
+            {
+              'all': l10n.commonAll,
+              'true': l10n.menuFilterTrackYes,
+              'false': l10n.menuInventoryModeNone,
             },
             (v) => controller.setTrackInventoryFilter(_bool(v)),
           ),
           const SizedBox(height: 20),
-          const _SectionLabel('Sắp xếp'),
+          _SectionLabel(l10n.menuSortSection),
           const SizedBox(height: 8),
-          _select('Sắp xếp theo', query.sortBy, const {
-            'createdAt': 'Ngày tạo',
-            'updatedAt': 'Ngày cập nhật',
-            'name': 'Tên nguyên liệu',
-            'sku': 'SKU',
-            'costPrice': 'Giá vốn',
+          _select(l10n.commonSortBy, query.sortBy, {
+            'createdAt': l10n.menuSortCreatedAt,
+            'updatedAt': l10n.menuSortUpdatedAt,
+            'name': l10n.menuColIngredientName,
+            'sku': l10n.menuSkuLabel,
+            'costPrice': l10n.menuCostPriceLabel,
           }, controller.setSort),
           const SizedBox(height: 12),
           _select(
-            'Chiều sắp xếp',
+            l10n.menuSortDirection,
             query.direction,
-            const {'asc': 'Tăng dần', 'desc': 'Giảm dần'},
+            {'asc': l10n.commonAscending, 'desc': l10n.commonDescending},
             (v) => controller.setSort(query.sortBy, direction: v),
           ),
           const SizedBox(height: 24),
@@ -283,20 +287,21 @@ class MenuFilterPanel extends ConsumerWidget {
   }
 
   Widget _footer(BuildContext context, {required VoidCallback? onClear}) {
+    final l10n = context.l10n;
     return Row(
       children: [
         Expanded(
           child: OutlinedButton.icon(
             onPressed: onClear,
             icon: const Icon(Icons.filter_alt_off, size: 18),
-            label: const Text('Xóa bộ lọc'),
+            label: Text(l10n.commonClearFilter),
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: FilledButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Xong'),
+            child: Text(l10n.menuFilterDone),
           ),
         ),
       ],

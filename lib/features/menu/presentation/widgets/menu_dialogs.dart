@@ -5,6 +5,7 @@ import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/formatters/money_format.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
 import '../../domain/entities/menu_price.dart';
 import '../../../../core/ui/widgets/list_states.dart';
@@ -62,8 +63,8 @@ class MenuFormLayout extends StatelessWidget {
     required this.children,
     required this.busy,
     required this.onSubmit,
-    this.submitLabel = 'Lưu thay đổi',
-    this.busyLabel = 'Đang lưu…',
+    this.submitLabel,
+    this.busyLabel,
     this.header,
   });
   final String title;
@@ -71,70 +72,79 @@ class MenuFormLayout extends StatelessWidget {
   final List<Widget> children;
   final bool busy;
   final VoidCallback? onSubmit;
-  final String submitLabel;
-  final String busyLabel;
+  final String? submitLabel;
+  final String? busyLabel;
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        _dialog(context),
-        if (busy) Positioned.fill(child: MenuBusyOverlay(label: busyLabel)),
-      ],
-    ),
-  );
-
-  Widget _dialog(BuildContext context) => ResponsiveDialog(
-    child: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return PopScope(
+      canPop: !busy,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-              IconButton(
-                onPressed: busy ? null : () => Navigator.of(context).pop(),
-                tooltip: 'Đóng',
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-          if (header != null) ...[const SizedBox(height: 12), header!],
-          const SizedBox(height: 16),
-          AbsorbPointer(
-            absorbing: busy,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+          _dialog(context),
+          if (busy)
+            Positioned.fill(
+              child: MenuBusyOverlay(label: busyLabel ?? l10n.menuSaving),
             ),
-          ),
-          const SizedBox(height: 24),
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              TextButton(
-                onPressed: busy ? null : () => Navigator.of(context).pop(),
-                child: const Text('Đóng'),
-              ),
-              FilledButton(
-                onPressed: busy ? null : onSubmit,
-                child: Text(submitLabel),
-              ),
-            ],
-          ),
         ],
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _dialog(BuildContext context) {
+    final l10n = context.l10n;
+    return ResponsiveDialog(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                IconButton(
+                  onPressed: busy ? null : () => Navigator.of(context).pop(),
+                  tooltip: l10n.commonClose,
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            if (header != null) ...[const SizedBox(height: 12), header!],
+            const SizedBox(height: 16),
+            AbsorbPointer(
+              absorbing: busy,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                TextButton(
+                  onPressed: busy ? null : () => Navigator.of(context).pop(),
+                  child: Text(l10n.commonClose),
+                ),
+                FilledButton(
+                  onPressed: busy ? null : onSubmit,
+                  child: Text(submitLabel ?? l10n.menuSaveChanges),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Covers the whole screen so nothing can be tapped while a save runs.
@@ -185,11 +195,11 @@ class MenuFailurePanel extends StatelessWidget {
     super.key,
     required this.failure,
     this.onReload,
-    this.reloadLabel = 'Tải lại dữ liệu',
+    this.reloadLabel,
   });
   final Failure? failure;
   final VoidCallback? onReload;
-  final String reloadLabel;
+  final String? reloadLabel;
   @override
   Widget build(BuildContext context) {
     if (failure == null) return const SizedBox.shrink();
@@ -200,7 +210,10 @@ class MenuFailurePanel extends StatelessWidget {
         actionsAlignment: CrossAxisAlignment.end,
         actions: [
           if (onReload != null)
-            TextButton(onPressed: onReload, child: Text(reloadLabel)),
+            TextButton(
+              onPressed: onReload,
+              child: Text(reloadLabel ?? context.l10n.menuReloadData),
+            ),
         ],
       ),
     );
@@ -211,20 +224,21 @@ Future<bool> confirmMenuDraftReload(
   BuildContext context,
   WidgetRef ref,
   String permission,
-) async =>
-    await showMenuDialog<bool>(
-      context,
-      ref,
-      permission: permission,
-      child: const AppConfirmDialog(
-        title: 'Thay thế bản đang sửa?',
-        message:
-            'Tải lại sẽ thay nội dung bạn đang sửa bằng dữ liệu mới nhất từ máy chủ.',
-        cancelLabel: 'Giữ bản nháp',
-        confirmLabel: 'Thay thế bản nháp',
-      ),
-    ) ??
-    false;
+) async {
+  final l10n = context.l10n;
+  return await showMenuDialog<bool>(
+        context,
+        ref,
+        permission: permission,
+        child: AppConfirmDialog(
+          title: l10n.menuReplaceDraftTitle,
+          message: l10n.menuReplaceDraftMessage,
+          cancelLabel: l10n.menuKeepDraft,
+          confirmLabel: l10n.menuReplaceDraftConfirm,
+        ),
+      ) ??
+      false;
+}
 
 InputDecoration menuField(String label, {String? helper, String? error}) =>
     InputDecoration(

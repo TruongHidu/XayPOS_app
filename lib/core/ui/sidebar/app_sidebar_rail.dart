@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_status_colors.dart';
 import '../../../app/theme/app_tokens.dart';
+import '../../l10n/app_l10n.dart';
+import 'app_sidebar_registry.dart';
 import 'sidebar_menu_item.dart';
 
 /// The always-visible strip on tablets and POS screens (width >= 1024): the
@@ -96,7 +98,7 @@ class _MenuButton extends StatelessWidget {
         key: const ValueKey('rail-menu'),
         selected: active,
         child: IconButton(
-          tooltip: 'Menu',
+          tooltip: context.l10n.commonMenu,
           onPressed: onTap,
           style: IconButton.styleFrom(
             minimumSize: const Size.square(48),
@@ -132,14 +134,17 @@ class _RailItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final l10n = context.l10n;
+    final fullLabel = AppSidebarRegistry.itemLabel(l10n, item);
+    final compactLabel = AppSidebarRegistry.itemCompactLabel(l10n, item);
     final color = selected ? colors.primary : colors.onSurfaceVariant;
     return Semantics(
       selected: selected,
       button: true,
-      label: item.label,
+      label: fullLabel,
       child: ExcludeSemantics(
         child: Tooltip(
-          message: item.label,
+          message: fullLabel,
           waitDuration: const Duration(milliseconds: 600),
           child: InkWell(
             onTap: onTap,
@@ -171,7 +176,7 @@ class _RailItem extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      item.compactLabel,
+                      compactLabel,
                       maxLines: 2,
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,

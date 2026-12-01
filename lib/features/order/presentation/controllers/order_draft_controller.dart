@@ -1,6 +1,7 @@
 import '../../../menu/domain/entities/menu_item.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/order_entities.dart';
 import '../../domain/entities/order_inputs.dart';
@@ -134,7 +135,7 @@ class OrderDraftController extends OrderController implements OrderCartEditor {
       return false;
     }
     if (OrderValidation.text(note, OrderLinePolicy.maxNoteLength) != null) {
-      failure = OrderController.invalid({'note': 'Tối đa 2000 ký tự.'});
+      failure = OrderController.invalid({'note': currentL10n.orderErrMaxNote});
       changed();
       return false;
     }
@@ -147,7 +148,7 @@ class OrderDraftController extends OrderController implements OrderCartEditor {
       newId: keys.next,
     );
     if (result == CartAddResult.full) {
-      failure = OrderController.invalid({'items': 'Tối đa 100 dòng món.'});
+      failure = OrderController.invalid({'items': currentL10n.orderErrMaxLines});
       changed();
       return false;
     }
@@ -162,7 +163,7 @@ class OrderDraftController extends OrderController implements OrderCartEditor {
     final i = _lines.indexWhere((l) => l.id == id);
     if (i < 0) return;
     if (OrderValidation.text(note, 2000) != null) {
-      failure = OrderController.invalid({'note': 'Tối đa 2000 ký tự.'});
+      failure = OrderController.invalid({'note': currentL10n.orderErrMaxNote});
       changed();
       return;
     }
@@ -215,28 +216,28 @@ class OrderDraftController extends OrderController implements OrderCartEditor {
     if (mode != null &&
         _submitted != null &&
         mode != _submitted!.submissionMode) {
-      return const Error(OrderController.busyFailure);
+      return Error(OrderController.busyFailure);
     }
     if (uncertain && keyConflict) {
-      return const Error(OrderController.busyFailure);
+      return Error(OrderController.busyFailure);
     }
     if (!canCreate ||
         (effectiveMode == OrderSubmissionMode.submit && !can('ORDER_UPDATE')) ||
         (_submitted == null &&
             effectiveMode == OrderSubmissionMode.submit &&
             !canSubmit)) {
-      return const Error(OrderController.denied);
+      return Error(OrderController.denied);
     }
     if (context.fromTable && effectiveMode != OrderSubmissionMode.submit) {
       failure = OrderController.invalid({
-        'submissionMode': 'Gửi từ bàn phải dùng SUBMIT.',
+        'submissionMode': currentL10n.orderErrTableSubmitRequired,
       });
       changed();
       return Error(failure!);
     }
-    if (busy || result != null) return const Error(OrderController.busyFailure);
+    if (busy || result != null) return Error(OrderController.busyFailure);
     if (_submitted == null) {
-      if (!canPick) return const Error(OrderController.denied);
+      if (!canPick) return Error(OrderController.denied);
       final input = CreateOrderInput(
         context: context,
         items: _lines
@@ -258,7 +259,7 @@ class OrderDraftController extends OrderController implements OrderCartEditor {
       );
       final errors = OrderValidation.create(input);
       if (previewMinor > BigInt.from(99999999999999)) {
-        errors['items'] = 'Tổng dự kiến vượt giới hạn tiền.';
+        errors['items'] = currentL10n.orderErrTotalLimit;
       }
       if (errors.isNotEmpty) {
         failure = OrderController.invalid(errors);
@@ -277,7 +278,7 @@ class OrderDraftController extends OrderController implements OrderCartEditor {
         'ORDER_CREATE',
         () => createOrder(_submitted!, _key!),
       );
-      if (!current) return const Error(OrderController.denied);
+      if (!current) return Error(OrderController.denied);
       switch (response) {
         case Success(value: final value):
           result = value.order;
@@ -317,7 +318,7 @@ class OrderDraftController extends OrderController implements OrderCartEditor {
   }
 
   Future<Result<OrderDetail>> retry() =>
-      canRetry ? submit() : Future.value(const Error(OrderController.denied));
+      canRetry ? submit() : Future.value(Error(OrderController.denied));
 
   @override
   void dispose() {

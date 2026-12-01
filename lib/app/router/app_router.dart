@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/shell/app_shell.dart';
+import '../../core/l10n/app_l10n.dart';
 import '../../features/kitchen/presentation/providers/kitchen_providers.dart';
 import '../../features/kitchen/presentation/screens/kitchen_display_screen.dart';
 import '../../features/menu/presentation/screens/recipe_management_screen.dart';
@@ -84,7 +85,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             onExit: (context, state) =>
                 ref.read(orderExitGuardProvider).allow(context),
             builder: (context, state) => AppShell.inner(
-              title: 'Chi tiết đơn hàng',
+              title: context.l10n.routeOrderDetail,
               backFallback: AppRoutes.orders,
               child: OrderDetailScreen(
                 id: state.pathParameters['orderId']!,
@@ -127,7 +128,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             onExit: (context, state) =>
                 ref.read(orderExitGuardProvider).allow(context),
             builder: (context, state) => AppShell.inner(
-              title: 'Chi tiết đơn hàng',
+              title: context.l10n.routeOrderDetail,
               backFallback: AppRoutes.takeaway,
               child: OrderDetailScreen(
                 id: state.pathParameters['orderId']!,
@@ -231,7 +232,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.recipe,
         builder: (context, state) => AppShell.inner(
-          title: 'Công thức',
+          title: context.l10n.routeRecipe,
           backFallback: AppRoutes.menu,
           child: RecipeManagementScreen(
             menuItemId: state.pathParameters['menuItemId']!,
@@ -307,10 +308,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.inventoryWarehouses,
-        builder: (context, state) => const AppShell.inner(
-          title: 'Quản lý kho',
+        builder: (context, state) => AppShell.inner(
+          title: context.l10n.routeWarehouses,
           backFallback: AppRoutes.inventoryBalances,
-          child: InventoryWarehousesScreen(),
+          child: const InventoryWarehousesScreen(),
         ),
       ),
       GoRoute(
@@ -344,7 +345,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.inventoryAlert,
         builder: (context, state) => AppShell.inner(
-          title: 'Chi tiết cảnh báo',
+          title: context.l10n.routeAlertDetail,
           backFallback: AppRoutes.inventoryAlerts,
           child: InventoryAlertDetailScreen(
             id: state.pathParameters['alertId']!,
@@ -354,10 +355,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.stockAuditCreate,
         onExit: (context, state) => confirmStockAuditExit(context, ref, null),
-        builder: (context, state) => const AppShell.inner(
-          title: 'Tạo kiểm kê',
+        builder: (context, state) => AppShell.inner(
+          title: context.l10n.routeStockAuditCreate,
           backFallback: AppRoutes.inventoryAudits,
-          child: StockAuditCreateScreen(),
+          child: const StockAuditCreateScreen(),
         ),
       ),
       GoRoute(
@@ -368,23 +369,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           state.pathParameters['auditId']!,
         ),
         builder: (context, state) => AppShell.inner(
-          title: 'Chi tiết kiểm kê',
+          title: context.l10n.routeStockAuditDetail,
           backFallback: AppRoutes.inventoryAudits,
           child: StockAuditDetailScreen(id: state.pathParameters['auditId']!),
         ),
       ),
       GoRoute(
         path: AppRoutes.stockCreate,
-        builder: (context, state) => const AppShell.inner(
-          title: 'Tạo chứng từ',
+        builder: (context, state) => AppShell.inner(
+          title: context.l10n.routeStockDocumentCreate,
           backFallback: AppRoutes.inventoryDocuments,
-          child: StockDocumentCreateScreen(),
+          child: const StockDocumentCreateScreen(),
         ),
       ),
       GoRoute(
         path: AppRoutes.stockDocument,
         builder: (context, state) => AppShell.inner(
-          title: 'Chi tiết chứng từ',
+          title: context.l10n.routeStockDocumentDetail,
           backFallback: AppRoutes.inventoryDocuments,
           child: StockDocumentDetailScreen(
             id: state.pathParameters['documentId']!,
@@ -394,13 +395,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.inventoryTransactions,
         builder: (context, state) => state.uri.queryParameters.isEmpty
-            ? const AppShell.inner(
-                title: 'Biến động kho',
+            ? AppShell.inner(
+                title: context.l10n.routeInventoryTransactions,
                 backFallback: AppRoutes.inventoryBalances,
-                child: InventoryTransactionsScreen(),
+                child: const InventoryTransactionsScreen(),
               )
             : AppShell.inner(
-                title: 'Lịch sử biến động kho',
+                title: context.l10n.routeInventoryTransactionHistory,
                 backFallback: AppRoutes.inventoryTransactions,
                 child: InventoryTransactionRoute(
                   query: state.uri.queryParameters,
@@ -434,57 +435,75 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // ── Access message screens ─────────────────────────────
       GoRoute(
         path: AppRoutes.subscriptionRequired,
-        builder: (context, state) => const AccessMessageScreen(
-          title: 'Nhà hàng chưa có gói hoạt động',
-          ownerMessage: 'Vui lòng chọn hoặc mua gói để tiếp tục.',
-          staffMessage:
-              'Nhà hàng chưa có gói hoạt động. Vui lòng liên hệ chủ nhà hàng.',
-          offerSubscription: true,
-        ),
+        builder: (context, state) {
+          final l10n = context.l10n;
+          return AccessMessageScreen(
+            title: l10n.accessSubRequiredTitle,
+            ownerMessage: l10n.accessSubRequiredOwnerMessage,
+            staffMessage: l10n.accessSubRequiredStaffMessage,
+            offerSubscription: true,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.subscriptionUnavailable,
-        builder: (context, state) => const AccessMessageScreen(
-          title: 'Gói dịch vụ chưa hoạt động',
-          ownerMessage: 'Vui lòng liên hệ chủ nhà hàng hoặc quản lý.',
-        ),
+        builder: (context, state) {
+          final l10n = context.l10n;
+          return AccessMessageScreen(
+            title: l10n.accessSubUnavailableTitle,
+            ownerMessage: l10n.accessSubUnavailableMessage,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.featureUnavailable,
-        builder: (context, state) => const AccessMessageScreen(
-          title: 'Tính năng chưa khả dụng',
-          ownerMessage: 'Gói hiện tại không hỗ trợ chức năng này.',
-        ),
+        builder: (context, state) {
+          final l10n = context.l10n;
+          return AccessMessageScreen(
+            title: l10n.accessFeatureUnavailableTitle,
+            ownerMessage: l10n.accessFeatureUnavailableMessage,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.noAccessibleFeature,
-        builder: (context, state) => const AccessMessageScreen(
-          title: 'Không có chức năng khả dụng',
-          ownerMessage: 'Tài khoản chưa được cấp quyền truy cập chức năng.',
-        ),
+        builder: (context, state) {
+          final l10n = context.l10n;
+          return AccessMessageScreen(
+            title: l10n.accessNoFeatureTitle,
+            ownerMessage: l10n.accessNoFeatureMessage,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.cashierWebOnly,
-        builder: (context, state) => const AccessMessageScreen(
-          title: 'Dùng trên bản web',
-          ownerMessage:
-              'Tài khoản thu ngân hiện dùng trên hệ thống web dành cho thu ngân.',
-        ),
+        builder: (context, state) {
+          final l10n = context.l10n;
+          return AccessMessageScreen(
+            title: l10n.accessCashierWebOnlyTitle,
+            ownerMessage: l10n.accessCashierWebOnlyMessage,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.adminWebOnly,
-        builder: (context, state) => const AccessMessageScreen(
-          title: 'Quản trị hệ thống',
-          ownerMessage:
-              'Tài khoản quản trị hệ thống dùng trên trang quản trị web.',
-        ),
+        builder: (context, state) {
+          final l10n = context.l10n;
+          return AccessMessageScreen(
+            title: l10n.accessAdminWebOnlyTitle,
+            ownerMessage: l10n.accessAdminWebOnlyMessage,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.unsupportedRole,
-        builder: (context, state) => const AccessMessageScreen(
-          title: 'Vai trò chưa được hỗ trợ',
-          ownerMessage: 'Ứng dụng chưa hỗ trợ vai trò của tài khoản này.',
-        ),
+        builder: (context, state) {
+          final l10n = context.l10n;
+          return AccessMessageScreen(
+            title: l10n.accessUnsupportedRoleTitle,
+            ownerMessage: l10n.accessUnsupportedRoleMessage,
+          );
+        },
       ),
     ],
   );

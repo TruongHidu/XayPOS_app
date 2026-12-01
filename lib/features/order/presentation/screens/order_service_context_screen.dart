@@ -7,6 +7,7 @@ import '../../../../app/theme/app_tokens.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/formatters/elapsed.dart';
 import '../../../../core/ui/widgets/elapsed_text.dart';
@@ -48,6 +49,7 @@ class OrderServiceContextScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(orderServiceContextProvider);
     final qr = ref.watch(qrInboxProvider);
     final session = ref.watch(currentSessionProvider);
@@ -66,9 +68,9 @@ class OrderServiceContextScreen extends ConsumerWidget {
             Row(
               children: [
                 for (final filter in [
-                  (null, 'Tất cả'),
-                  (true, 'Sử dụng'),
-                  (false, 'Còn trống'),
+                  (null, l10n.orderOccupancyAll),
+                  (true, l10n.orderOccupancyInUse),
+                  (false, l10n.orderOccupancyAvailable),
                 ])
                   Expanded(
                     child: _OccupancyTab(
@@ -114,17 +116,19 @@ class OrderServiceContextScreen extends ConsumerWidget {
                             ? Icons.qr_code_2
                             : Icons.sync_problem,
                       ),
-                      label: Text('Yêu cầu QR (${qr.pending.length})'),
+                      label: Text(
+                        l10n.orderQrRequestsCount(qr.pending.length),
+                      ),
                     ),
                     if (qr.failure != null)
-                      const StatusBadge(
-                        label: 'QR chưa đồng bộ',
+                      StatusBadge(
+                        label: l10n.orderQrNotSynced,
                         tone: AppTone.warning,
                         icon: Icons.sync_problem,
                       ),
                     if (qr.arrivals > 0 && qr.failure == null)
                       StatusBadge(
-                        label: 'Có ${qr.arrivals} yêu cầu QR mới',
+                        label: l10n.orderQrNewArrivals(qr.arrivals),
                         tone: AppTone.info,
                         dot: true,
                       ),
@@ -143,7 +147,7 @@ class OrderServiceContextScreen extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: const Text('Tất cả khu vực'),
+                      label: Text(l10n.orderAllAreas),
                       selected: c.query.areaId == null,
                       onSelected: c.selecting
                           ? null
@@ -169,18 +173,16 @@ class OrderServiceContextScreen extends ConsumerWidget {
             ),
           // Cards stay visible but locked without the menu; say why once.
           if (!menuAllowed && (c.takeawayAllowed || c.dineInAllowed))
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: Text(
-                'Bạn chưa có quyền xem thực đơn nên chưa chọn được món. Liên hệ người quản lý để được cấp quyền.',
-              ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(l10n.orderMenuNoPermission),
             ),
           OrderFailurePanel(failure: c.areasFailure, retry: c.loadAreas),
           OrderFailurePanel(failure: c.failure, retry: c.refresh),
           OrderFailurePanel(
             failure: c.billsFailure,
             retry: c.load,
-            label: 'Tải lại tiền đơn',
+            label: l10n.orderReloadBills,
           ),
         ],
       ),
@@ -257,22 +259,27 @@ class OrderServiceContextScreen extends ConsumerWidget {
                           final hasUnconfirmedOrder =
                               tile.order?.status == OrderStatus.open;
                           final subtitle = switch (tile.billState) {
-                            TableBillState.noSession => 'Còn trống',
+                            TableBillState.noSession =>
+                              l10n.orderOccupancyAvailable,
                             TableBillState.noOrder =>
-                              'Đang sử dụng · Chưa có đơn',
+                              l10n.orderTableInUseNoOrder,
                             TableBillState.inconsistent =>
-                              'Cần đồng bộ phiên/đơn',
+                              l10n.orderTableInconsistent,
                             TableBillState.ready when hasUnconfirmedOrder =>
-                              'Chưa xác nhận',
-                            _ => 'Đang sử dụng',
+                              l10n.orderTableUnconfirmed,
+                            _ => l10n.orderTableInUse,
                           };
                           final amount = switch (tile.billState) {
-                            TableBillState.ready =>
-                              'Tổng: ${orderMoney(BigInt.from(tile.order!.totalAmount.minorUnits), currency: tile.order!.currencyCode)}',
-                            TableBillState.loading => 'Đang tải tiền đơn…',
-                            TableBillState.unknown => 'Chưa tải được tiền đơn',
+                            TableBillState.ready => l10n.orderTotalPrefix(
+                              orderMoney(
+                                BigInt.from(tile.order!.totalAmount.minorUnits),
+                                currency: tile.order!.currencyCode,
+                              ),
+                            ),
+                            TableBillState.loading => l10n.orderLoadingBill,
+                            TableBillState.unknown => l10n.orderBillUnavailable,
                             TableBillState.forbidden =>
-                              'Không có quyền xem đơn',
+                              l10n.orderNoPermissionViewOrder,
                             TableBillState.inconsistent => '—',
                             _ => null,
                           };
@@ -294,7 +301,7 @@ class OrderServiceContextScreen extends ConsumerWidget {
                                     tableNames: {table.id: table.name},
                                   ),
                             subtitle: table.area?.active == false
-                                ? '$subtitle\nKhu vực ngừng hoạt động'
+                                ? l10n.orderAreaInactiveSuffix(subtitle)
                                 : subtitle,
                             amount: amount,
                             onTap: c.canSelect(table)
@@ -314,9 +321,9 @@ class OrderServiceContextScreen extends ConsumerWidget {
             !c.loading &&
             c.failure == null &&
             c.tables.isEmpty)
-          const EmptyState(
+          EmptyState(
             icon: Icons.table_restaurant_outlined,
-            message: 'Không có bàn phù hợp.',
+            message: l10n.orderNoMatchingTables,
           ),
       ],
     );
@@ -333,6 +340,7 @@ class _TakeawayCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     final canView = AccessPolicy.canTakeawayOrders(session);
     final counts = canView
@@ -349,15 +357,15 @@ class _TakeawayCard extends ConsumerWidget {
         : null;
     void create() => context.push('/app/order-create?serviceType=TAKEAWAY');
     return OrderContextCard(
-      name: 'Mang đi',
+      name: l10n.orderLabelServiceTakeaway,
       icon: Icons.shopping_bag_outlined,
       hasOrder: (counts?.$1 ?? 0) > 0,
       hasUnconfirmedOrder: (counts?.$2 ?? 0) > 0,
       subtitle: counts == null
           ? null
           : counts.$1 == 0
-          ? 'Chưa có đơn đang chờ'
-          : '${counts.$1} đơn đang chờ',
+          ? l10n.orderTakeawayNoneWaiting
+          : l10n.orderTakeawayWaitingCount(counts.$1),
       onTap: canView
           ? () => context.push('/app/takeaway')
           : menuAllowed
@@ -366,7 +374,7 @@ class _TakeawayCard extends ConsumerWidget {
       action: canView && menuAllowed
           ? IconButton(
               key: const ValueKey('takeaway-create'),
-              tooltip: 'Tạo đơn mang đi',
+              tooltip: l10n.orderCreateTakeawayTooltip,
               visualDensity: VisualDensity.compact,
               onPressed: create,
               icon: const Icon(Icons.add_circle_outline),
@@ -418,6 +426,7 @@ class OrderContextCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final tone = context.tone(_tone);
@@ -430,9 +439,11 @@ class OrderContextCard extends StatelessWidget {
           ? [
               name,
               subtitle,
-              if (guests != null) '$guests khách',
+              if (guests != null) l10n.orderGuestsCount(guests!),
               if (seatedSince != null)
-                'ngồi ${formatElapsed(DateTime.now().difference(seatedSince!))}',
+                l10n.orderSeatedDuration(
+                  formatElapsed(DateTime.now().difference(seatedSince!)),
+                ),
               amount,
             ].whereType<String>().join(', ')
           : null,
@@ -522,7 +533,7 @@ class OrderContextCard extends StatelessWidget {
                             ),
                             onPressed: onQrTap,
                             child: Text(
-                              'QR · $qrRequests yêu cầu mới',
+                              l10n.orderQrNewCountBadge(qrRequests),
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelMedium,
@@ -672,6 +683,7 @@ class _SeatedInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     // One line, so the card height stays predictable at large text.
@@ -688,7 +700,9 @@ class _SeatedInfo extends StatelessWidget {
                 elapsed.isNegative ? Duration.zero : elapsed,
               );
               return Text(
-                guests == null ? seated : '$guests khách · $seated',
+                guests == null
+                    ? seated
+                    : l10n.orderSeatedGuestsAndTime(guests!, seated),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(color: muted),

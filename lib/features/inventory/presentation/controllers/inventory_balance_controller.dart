@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/paging/endless_pages.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/inventory_entities.dart';
@@ -94,7 +95,7 @@ class InventoryBalanceController extends InventoryController {
     if (!q.valid) {
       loading = false;
       failure = InventoryController.invalid({
-        'q': 'Bộ lọc không hợp lệ; từ khóa tối đa 100 ký tự.',
+        'q': currentL10n.invErrFilterKeywordMax,
       });
       changed();
       return;

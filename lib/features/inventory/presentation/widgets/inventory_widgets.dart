@@ -3,13 +3,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/filter_panel_button.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
+import '../../../../core/values/item_type.dart';
 import '../../domain/entities/inventory_quantity.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../../../core/ui/widgets/confirm_dialog.dart';
+
+String inventoryItemTypeLabel(ItemType type, [AppLocalizations? l10n]) {
+  final t = l10n ?? currentL10n;
+  return switch (type) {
+    ItemType.menuItem => t.invItemTypeMenuItem,
+    ItemType.ingredient => t.invItemTypeIngredient,
+  };
+}
 
 Future<T?> showInventoryDialog<T>(
   BuildContext context,
@@ -97,7 +107,7 @@ class InventoryDialogFrame extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Đóng',
+                      tooltip: context.l10n.commonClose,
                       onPressed: busy || !canClose
                           ? null
                           : () => Navigator.of(context).pop(),
@@ -125,15 +135,10 @@ class InventoryDialogFrame extends StatelessWidget {
 }
 
 class InventoryFailurePanel extends StatelessWidget {
-  const InventoryFailurePanel({
-    super.key,
-    this.failure,
-    this.retry,
-    this.label = 'Tải lại',
-  });
+  const InventoryFailurePanel({super.key, this.failure, this.retry, this.label});
   final Failure? failure;
   final VoidCallback? retry;
-  final String label;
+  final String? label;
   @override
   Widget build(BuildContext context) => failure == null
       ? const SizedBox.shrink()
@@ -143,7 +148,11 @@ class InventoryFailurePanel extends StatelessWidget {
             message: failure!.message,
             details: failure!.fieldErrors.values.join('\n'),
             actions: [
-              if (retry != null) RetryButton(onPressed: retry, label: label),
+              if (retry != null)
+                RetryButton(
+                  onPressed: retry,
+                  label: label ?? context.l10n.invReload,
+                ),
             ],
           ),
         );
@@ -182,36 +191,41 @@ class InventoryPaging extends StatelessWidget {
   final bool loading;
   final ValueChanged<int> changed;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 8,
-      children: [
-        Text('$totalElements kết quả'),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            IconButton(
-              tooltip: 'Trang trước',
-              onPressed: loading || page == 0 ? null : () => changed(page - 1),
-              icon: const Icon(Icons.chevron_left),
-            ),
-            Text('Trang ${totalPages == 0 ? 0 : page + 1}/$totalPages'),
-            IconButton(
-              tooltip: 'Trang sau',
-              onPressed: loading || page + 1 >= totalPages
-                  ? null
-                  : () => changed(page + 1),
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 8,
+        children: [
+          Text(l10n.invResultsCount(totalElements)),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              IconButton(
+                tooltip: l10n.invPrevPage,
+                onPressed: loading || page == 0
+                    ? null
+                    : () => changed(page - 1),
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Text(l10n.invPageOf(totalPages == 0 ? 0 : page + 1, totalPages)),
+              IconButton(
+                tooltip: l10n.invNextPage,
+                onPressed: loading || page + 1 >= totalPages
+                    ? null
+                    : () => changed(page + 1),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 InputDecoration inventoryField(String label, {String? hint, String? error}) =>
@@ -254,6 +268,7 @@ class InventoryFilters extends StatelessWidget {
   final ValueChanged<bool?> onActive;
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     Widget select(
       String label,
       String value,
@@ -279,28 +294,36 @@ class InventoryFilters extends StatelessWidget {
         initialValue: search,
         maxLength: 100,
         decoration: inventoryField(
-          warehouses ? 'Tìm kho' : 'Tìm hàng hóa',
-          hint: warehouses ? 'Mã hoặc tên kho' : 'Tên hoặc SKU',
+          warehouses ? l10n.invSearchWarehouse : l10n.invSearchItem,
+          hint: warehouses
+              ? l10n.invSearchWarehouseHint
+              : l10n.invSearchItemHint,
         ).copyWith(prefixIcon: const Icon(Icons.search), counterText: ''),
         onChanged: onSearch,
       ),
       filter: FilterPanelButton(
         listenable: listenable,
-        title: warehouses ? 'Bộ lọc kho' : 'Bộ lọc tồn kho',
+        title: warehouses ? l10n.invFilterWarehouse : l10n.invFilterStock,
         activeCount: () => active() == null ? 0 : 1,
         onClear: () => onActive(null),
         filters: () => [
           select(
-            'Trạng thái',
+            l10n.invStatus,
             active()?.toString() ?? 'all',
-            const {'all': 'Tất cả', 'true': 'Đang bật', 'false': 'Đã tắt'},
+            {
+              'all': l10n.commonAll,
+              'true': l10n.invStatusEnabled,
+              'false': l10n.invStatusDisabled,
+            },
             (v) => onActive(v == 'all' ? null : v == 'true'),
           ),
-          select('Sắp xếp', sortBy(), sorts, onSort),
-          select('Thứ tự', direction(), const {
-            'asc': 'Tăng dần',
-            'desc': 'Giảm dần',
-          }, onDirection),
+          select(l10n.invSort, sortBy(), sorts, onSort),
+          select(
+            l10n.commonOrder,
+            direction(),
+            {'asc': l10n.commonAscending, 'desc': l10n.commonDescending},
+            onDirection,
+          ),
         ],
       ),
     );
@@ -310,14 +333,16 @@ class InventoryFilters extends StatelessWidget {
 Future<bool> confirmInventoryDraftReload(
   BuildContext context,
   WidgetRef ref,
-) => showInventoryDialog<bool>(
-  context,
-  ref,
-  child: const AppConfirmDialog(
-    title: 'Thay thế bản đang sửa?',
-    message:
-        'Nội dung đang nhập sẽ được thay bằng dữ liệu mới nhất. Hãy kiểm tra lại trước khi lưu.',
-    cancelLabel: 'Giữ bản nháp',
-    confirmLabel: 'Tải dữ liệu mới',
-  ),
-).then((value) => value ?? false);
+) {
+  final l10n = context.l10n;
+  return showInventoryDialog<bool>(
+    context,
+    ref,
+    child: AppConfirmDialog(
+      title: l10n.invDraftReloadTitle,
+      message: l10n.invDraftReloadMessage,
+      cancelLabel: l10n.invKeepDraft,
+      confirmLabel: l10n.invLoadLatest,
+    ),
+  ).then((value) => value ?? false);
+}

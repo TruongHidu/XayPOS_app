@@ -1,5 +1,6 @@
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../menu/domain/entities/menu_item.dart';
 import '../../domain/entities/order_entities.dart';
@@ -91,11 +92,10 @@ class OrderAppendController extends OrderController implements OrderCartEditor {
           OrderStatus.completed,
           OrderStatus.cancelled,
         }.contains(target.summary.status)) {
-      failure = const Failure(
+      failure = Failure(
         type: FailureType.conflict,
         code: 'ORDER_NO_LONGER_SERVING',
-        message:
-            'Đơn đã kết thúc trên thiết bị khác. Các món đang chọn chưa được gửi; hãy kiểm tra hoặc bỏ giỏ gọi thêm.',
+        message: currentL10n.orderErrNoLongerServing,
       );
     }
     changed();
@@ -145,7 +145,7 @@ class OrderAppendController extends OrderController implements OrderCartEditor {
       return false;
     }
     if (OrderValidation.text(note, OrderLinePolicy.maxNoteLength) != null) {
-      failure = OrderController.invalid({'note': 'Tối đa 2000 ký tự.'});
+      failure = OrderController.invalid({'note': currentL10n.orderErrMaxNote});
       changed();
       return false;
     }
@@ -158,7 +158,7 @@ class OrderAppendController extends OrderController implements OrderCartEditor {
       newId: keys.next,
     );
     if (result == CartAddResult.full) {
-      failure = OrderController.invalid({'items': 'Tối đa 100 dòng món.'});
+      failure = OrderController.invalid({'items': currentL10n.orderErrMaxLines});
       changed();
       return false;
     }
@@ -174,7 +174,7 @@ class OrderAppendController extends OrderController implements OrderCartEditor {
     final index = _lines.indexWhere((line) => line.id == lineId);
     if (index < 0) return;
     if (OrderValidation.text(note, 2000) != null) {
-      failure = OrderController.invalid({'note': 'Tối đa 2000 ký tự.'});
+      failure = OrderController.invalid({'note': currentL10n.orderErrMaxNote});
     } else {
       _lines[index] = OrderDraftLine(
         lineId,
@@ -244,15 +244,14 @@ class OrderAppendController extends OrderController implements OrderCartEditor {
   }
 
   Future<Result<OrderDetail>> send() async {
-    if (!canPick || busy) return const Error(OrderController.denied);
+    if (!canPick || busy) return Error(OrderController.denied);
     _baseline ??= root();
     if (_baseline == null || root()?.version != _baseline!.version) {
       needsReview = true;
-      failure = const Failure(
+      failure = Failure(
         type: FailureType.conflict,
         code: 'CONCURRENT_ORDER_UPDATE',
-        message:
-            'Đơn đã đổi so với lúc mở giỏ. Hãy tải lại, đối chiếu rồi xác nhận dùng dữ liệu mới.',
+        message: currentL10n.orderErrConcurrentAppend,
       );
       changed();
       return Error(failure!);
@@ -272,7 +271,7 @@ class OrderAppendController extends OrderController implements OrderCartEditor {
     );
     final errors = OrderValidation.lines(input.items);
     if (previewMinor > BigInt.from(99999999999999)) {
-      errors['items'] = 'Tổng dự kiến vượt giới hạn tiền.';
+      errors['items'] = currentL10n.orderErrTotalLimit;
     }
     if (errors.isNotEmpty) {
       failure = OrderController.invalid(errors);
@@ -286,7 +285,7 @@ class OrderAppendController extends OrderController implements OrderCartEditor {
 
   Future<Result<OrderDetail>> retry() async {
     // Intentionally no cached-version, mutable menu/seating or appendable checks.
-    if (!canRetry) return const Error(OrderController.denied);
+    if (!canRetry) return Error(OrderController.denied);
     return _execute(retrying: true);
   }
 
@@ -295,7 +294,7 @@ class OrderAppendController extends OrderController implements OrderCartEditor {
         (retrying ? retryBlocked?.call() : blocked?.call()) == true ||
         _intent == null ||
         !events.lock(id)) {
-      return const Error(OrderController.busyFailure);
+      return Error(OrderController.busyFailure);
     }
     final previouslyUncertain = uncertain;
     _mutating = true;
@@ -307,7 +306,7 @@ class OrderAppendController extends OrderController implements OrderCartEditor {
         'ORDER_UPDATE',
         () => submitItems(id, _intent!, _key!),
       );
-      if (!current) return const Error(OrderController.denied);
+      if (!current) return Error(OrderController.denied);
       switch (response) {
         case Success(value: final value):
           result = value;

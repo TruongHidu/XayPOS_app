@@ -193,6 +193,12 @@ void main() {
                 'totalPages': 2,
               };
             }
+            if (options.method == 'DELETE') {
+              handler.resolve(
+                Response<void>(requestOptions: options, statusCode: 204),
+              );
+              return;
+            }
             handler.resolve(
               Response(
                 requestOptions: options,
@@ -263,6 +269,15 @@ void main() {
       });
       await remote.updateStaffPermissions(staffId: 'A', grants: [], denies: []);
       expect(requests.last.data, {'grants': [], 'denies': []});
+      await remote.deleteStaff(staffId: 'A', reason: '  Nhân viên nghỉ việc  ');
+      expect(requests.last.method, 'DELETE');
+      expect(requests.last.path, '/api/v1/staff/A');
+      expect(requests.last.data, isNull);
+      expect(requests.last.queryParameters, {'reason': 'Nhân viên nghỉ việc'});
+      await remote.deleteStaff(staffId: 'A', reason: '   ');
+      expect(requests.last.method, 'DELETE');
+      expect(requests.last.data, isNull);
+      expect(requests.last.queryParameters, isEmpty);
       for (final request in requests) {
         expect(request.queryParameters.containsKey('restaurantId'), false);
         expect(

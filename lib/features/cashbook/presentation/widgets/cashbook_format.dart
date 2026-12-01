@@ -1,8 +1,53 @@
 import 'package:timezone/data/latest_all.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../reports/domain/entities/report_date.dart';
 import '../../../reports/domain/entities/report_money.dart';
 import '../../domain/entities/cashbook_enums.dart';
+
+String cashbookEntryTypeLabel(
+  CashbookEntryType type, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
+  return switch (type) {
+    CashbookEntryType.income => t.cashbookEntryIncome,
+    CashbookEntryType.expense => t.cashbookEntryExpense,
+  };
+}
+
+String cashbookPaymentMethodLabel(
+  CashbookPaymentMethod method, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
+  return switch (method) {
+    CashbookPaymentMethod.cash => t.reportPaymentCash,
+    CashbookPaymentMethod.transfer => t.reportPaymentTransfer,
+  };
+}
+
+String cashbookExpenseStatusLabel(
+  CashbookExpenseStatus status, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
+  return switch (status) {
+    CashbookExpenseStatus.posted => t.cashbookStatusPosted,
+    CashbookExpenseStatus.voided => t.cashbookStatusVoided,
+  };
+}
+
+String cashbookGranularityLabel(
+  CashbookGranularity g, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
+  return switch (g) {
+    CashbookGranularity.day => t.cashbookGranularityDay,
+    CashbookGranularity.month => t.cashbookGranularityMonth,
+  };
+}
 
 bool _zonesReady = false;
 

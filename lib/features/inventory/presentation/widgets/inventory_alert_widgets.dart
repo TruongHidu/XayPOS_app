@@ -2,10 +2,43 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/inventory_alert.dart';
 import '../../domain/entities/inventory_instant_range.dart';
 import 'inventory_widgets.dart';
 import 'stock_widgets.dart';
+
+String inventoryAlertStatusLabel(
+  InventoryAlertStatus status, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
+  return switch (status) {
+    InventoryAlertStatus.open => t.invAlertStatusOpen,
+    InventoryAlertStatus.acknowledged => t.invAlertStatusAcknowledged,
+    InventoryAlertStatus.resolved => t.invAlertStatusResolved,
+  };
+}
+
+String inventoryAlertResolutionLabel(
+  InventoryAlertResolution reason, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
+  return switch (reason) {
+    InventoryAlertResolution.stockRecovered => t.invAlertResStockRecovered,
+    InventoryAlertResolution.thresholdDisabled =>
+      t.invAlertResThresholdDisabled,
+    InventoryAlertResolution.warehouseInactive =>
+      t.invAlertResWarehouseInactive,
+    InventoryAlertResolution.warehouseDeleted => t.invAlertResWarehouseDeleted,
+    InventoryAlertResolution.ingredientUntracked =>
+      t.invAlertResIngredientUntracked,
+    InventoryAlertResolution.ingredientDeleted =>
+      t.invAlertResIngredientDeleted,
+    InventoryAlertResolution.ingredientUnitChanged => t.invAlertResUnitChanged,
+  };
+}
 
 String inventoryAlertLocation(String id) =>
     '/app/inventory/alerts/${Uri.encodeComponent(id)}';
@@ -19,7 +52,7 @@ class InventoryAlertBadge extends StatelessWidget {
   final InventoryAlertStatus status;
   @override
   Widget build(BuildContext context) => InventoryBadge(
-    status.label,
+    inventoryAlertStatusLabel(status, context.l10n),
     warning: status == InventoryAlertStatus.open,
     positive: status == InventoryAlertStatus.resolved,
   );
@@ -66,6 +99,7 @@ class InventoryAlertDateFilter extends ConsumerWidget {
     // The stored end is exclusive. Subtract only for the date-picker label;
     // requests always send the original instant unchanged.
     final last = exclusive?.subtract(const Duration(microseconds: 1));
+    final l10n = context.l10n;
     return Wrap(
       spacing: 4,
       runSpacing: 4,
@@ -75,11 +109,11 @@ class InventoryAlertDateFilter extends ConsumerWidget {
           style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
           label: Text(
             from == null && last == null
-                ? 'Ngày phát cảnh báo'
+                ? l10n.invAlertDateRange
                 : from == null
-                ? 'Đến ${stockDay(last!)}'
+                ? l10n.invDateTo(stockDay(last!))
                 : last == null
-                ? 'Từ ${stockDay(from)}'
+                ? l10n.invDateFrom(stockDay(from))
                 : '${stockDay(from)} – ${stockDay(last)}',
           ),
           onPressed: () async {
@@ -93,8 +127,8 @@ class InventoryAlertDateFilter extends ConsumerWidget {
               initialDateRange: from == null || last == null
                   ? null
                   : DateTimeRange(start: from, end: last),
-              helpText: 'Chọn ngày phát cảnh báo',
-              saveText: 'Áp dụng',
+              helpText: l10n.invPickAlertDateRange,
+              saveText: l10n.commonApply,
               builder: (_, child) =>
                   InventoryAlertScopeGuard(scope: scope, child: child!),
             );
@@ -110,7 +144,7 @@ class InventoryAlertDateFilter extends ConsumerWidget {
         ),
         if (range != null)
           IconButton(
-            tooltip: 'Bỏ lọc ngày phát',
+            tooltip: l10n.invClearAlertDateFilter,
             onPressed: () => changed(null),
             icon: const Icon(Icons.close),
           ),

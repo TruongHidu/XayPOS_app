@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/paging/endless_pages.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/menu_page.dart';
@@ -81,20 +82,20 @@ abstract class MenuListController<T> extends ChangeNotifier {
       isCurrent && AccessPolicy.canMenu(_session(), permission);
   bool isPending(String id) => _pending.contains(id);
 
-  static const expired = Failure(
+  static Failure get expired => Failure(
     type: FailureType.forbidden,
     code: 'MENU_SCOPE_CHANGED',
-    message: 'Phiên làm việc hoặc quyền truy cập thực đơn đã thay đổi.',
+    message: currentL10n.menuScopeChanged,
   );
-  static const emptyUpdate = Failure(
+  static Failure get emptyUpdate => Failure(
     type: FailureType.validation,
     code: 'EMPTY_UPDATE_REQUEST',
-    message: 'Chưa có thay đổi để lưu.',
+    message: currentL10n.menuEmptyUpdate,
   );
   static Failure validation(Map<String, String> errors) => Failure(
     type: FailureType.validation,
     code: 'VALIDATION_ERROR',
-    message: 'Vui lòng kiểm tra thông tin đã nhập.',
+    message: currentL10n.menuValidationError,
     fieldErrors: errors,
   );
 
@@ -105,9 +106,7 @@ abstract class MenuListController<T> extends ChangeNotifier {
     if (!query.isValid(items: items)) {
       _state = _state.copyWith(
         loading: false,
-        failure: () => validation({
-          'q': 'Bộ lọc hoặc từ khóa không hợp lệ (tối đa 100 ký tự).',
-        }),
+        failure: () => validation({'q': currentL10n.menuInvalidFilterQuery}),
       );
       notifyListeners();
       return;
@@ -214,12 +213,12 @@ abstract class MenuListController<T> extends ChangeNotifier {
     String id,
     Future<Result<T>> Function() request,
   ) async {
-    if (!can('MENU_VIEW')) return const Error(expired);
+    if (!can('MENU_VIEW')) return Error(expired);
     final generation = (_detailGeneration[id] ?? 0) + 1;
     _detailGeneration[id] = generation;
     final result = await request();
     if (!can('MENU_VIEW') || _detailGeneration[id] != generation) {
-      return const Error(expired);
+      return Error(expired);
     }
     if (result case Error(failure: final failure)) {
       await report(failure);
@@ -227,7 +226,7 @@ abstract class MenuListController<T> extends ChangeNotifier {
         await load();
       }
     }
-    return can('MENU_VIEW') ? result : const Error(expired);
+    return can('MENU_VIEW') ? result : Error(expired);
   }
 
   Future<Result<R>> mutate<R>(
@@ -237,20 +236,20 @@ abstract class MenuListController<T> extends ChangeNotifier {
     void Function(R)? onSuccess,
     void Function(Failure)? onFailure,
   }) async {
-    if (!can(permission)) return const Error(expired);
+    if (!can(permission)) return Error(expired);
     if (!_pending.add(key)) {
-      return const Error(
+      return Error(
         Failure(
           type: FailureType.conflict,
           code: 'MENU_BUSY',
-          message: 'Thao tác đang được xử lý. Vui lòng chờ.',
+          message: currentL10n.menuActionBusy,
         ),
       );
     }
     notifyListeners();
     try {
       final result = await operation();
-      if (!can(permission)) return const Error(expired);
+      if (!can(permission)) return Error(expired);
       if (result case Success(value: final value)) {
         onSuccess?.call(value);
         await load();
@@ -266,13 +265,12 @@ abstract class MenuListController<T> extends ChangeNotifier {
               type: failure.type,
               code: failure.code,
               fieldErrors: failure.fieldErrors,
-              message:
-                  'Chưa xác định thao tác đã được lưu hay chưa. Hãy tải lại để kiểm tra trước khi gửi lại.',
+              message: currentL10n.menuMutationOutcomeUnknown,
             ),
           );
         }
       }
-      return can(permission) ? result : const Error(expired);
+      return can(permission) ? result : Error(expired);
     } finally {
       _pending.remove(key);
       if (isCurrent) notifyListeners();

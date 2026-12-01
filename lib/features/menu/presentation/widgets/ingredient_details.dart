@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
 import '../../domain/entities/ingredient.dart';
@@ -56,6 +57,7 @@ class _IngredientDetailsDialogState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
@@ -77,7 +79,7 @@ class _IngredientDetailsDialogState
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  tooltip: 'Đóng',
+                  tooltip: l10n.commonClose,
                   icon: const Icon(Icons.close),
                 ),
               ],
@@ -103,8 +105,11 @@ class _IngredientDetailsDialogState
                   Expanded(
                     child: Text(
                       _item.costConfigured
-                          ? 'Giá vốn tham chiếu: ${menuMoney(_item.costPrice)} / ${_item.baseUnit} · Đã cấu hình'
-                          : 'Chưa cấu hình giá vốn',
+                          ? l10n.menuIngredientCostConfigured(
+                              menuMoney(_item.costPrice),
+                              _item.baseUnit,
+                            )
+                          : l10n.menuCostNotConfigured,
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: colors.primary,
                         fontWeight: FontWeight.bold,
@@ -128,7 +133,11 @@ class _IngredientDetailsDialogState
                     size: 16,
                     color: _item.active ? AppColors.success : AppColors.grey500,
                   ),
-                  label: Text(_item.active ? 'Đang sử dụng' : 'Ngừng sử dụng'),
+                  label: Text(
+                    _item.active
+                        ? l10n.menuIngredientActive
+                        : l10n.menuIngredientInactive,
+                  ),
                   backgroundColor: _item.active
                       ? AppColors.success.withAlpha(25)
                       : AppColors.grey500.withAlpha(25),
@@ -145,8 +154,8 @@ class _IngredientDetailsDialogState
                   ),
                   label: Text(
                     _item.trackInventory
-                        ? 'Theo dõi tồn kho'
-                        : 'Không theo dõi tồn kho',
+                        ? l10n.menuTrackInventory
+                        : l10n.menuNoTrackInventory,
                   ),
                 ),
               ],
@@ -155,17 +164,19 @@ class _IngredientDetailsDialogState
             _infoRow(
               context,
               Icons.qr_code,
-              'SKU: ${_item.sku?.isNotEmpty == true ? _item.sku! : "Chưa có"}',
+              l10n.menuSkuLine(
+                _item.sku?.isNotEmpty == true ? _item.sku! : l10n.menuNotSet,
+              ),
             ),
             _infoRow(
               context,
               Icons.straighten,
-              'Đơn vị cơ sở: ${_item.baseUnit}',
+              l10n.menuBaseUnitLine(_item.baseUnit),
             ),
             if (_item.description?.isNotEmpty == true) ...[
               const SizedBox(height: 12),
               Text(
-                'Mô tả',
+                l10n.menuDescriptionLabel,
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
@@ -175,7 +186,11 @@ class _IngredientDetailsDialogState
             ],
             const Divider(height: 24),
             Text(
-              'Phiên bản: ${_item.version} · Tạo: ${menuDate(_item.createdAt)} · Cập nhật: ${menuDate(_item.updatedAt)}',
+              l10n.menuIngredientMetadata(
+                _item.version,
+                menuDate(_item.createdAt),
+                menuDate(_item.updatedAt),
+              ),
               style: theme.textTheme.bodySmall?.copyWith(color: colors.outline),
             ),
             const SizedBox(height: 8),
@@ -184,7 +199,7 @@ class _IngredientDetailsDialogState
               child: TextButton.icon(
                 onPressed: _loading ? null : _reload,
                 icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Làm mới'),
+                label: Text(l10n.commonRefresh),
               ),
             ),
           ],

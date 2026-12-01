@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart' show currentSessionProvider;
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/anchored_overlay.dart';
 import '../../../reports/domain/entities/report_date.dart';
 import '../../domain/entities/cashbook_filters.dart';
@@ -23,7 +24,7 @@ class CashbookFilterAction extends ConsumerWidget {
     );
     return IconButton(
       key: const ValueKey('cashbook-filter-action'),
-      tooltip: 'Bộ lọc sổ thu chi',
+      tooltip: context.l10n.cashbookFilterTitle,
       onPressed: () => _open(context, ref),
       icon: Badge(
         isLabelVisible: filtered,
@@ -57,7 +58,7 @@ Future<void> openCashbookFilters(BuildContext context, WidgetRef ref) async {
         )
       : showAnchoredPanel<bool>(
           anchorContext: context,
-          barrierLabel: 'Đóng bộ lọc',
+          barrierLabel: context.l10n.reportFilterCloseBarrier,
           child: const CashbookFilterPanel(),
         );
   final applied = await opened;
@@ -72,22 +73,23 @@ class CashbookFilterPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(cashbookRangeProvider);
     final today = cashbookToday(c.meta?.timezone);
     final presets = <(String, ReportDateRange)>[
-      ('Hôm nay', ReportDateRange.today(today)),
-      ('7 ngày qua', ReportDateRange.last7Days(today)),
-      ('30 ngày qua', ReportDateRange.last30Days(today)),
-      ('Tháng này', ReportDateRange.thisMonth(today)),
-      ('Tháng trước', cashbookLastMonth(today)),
+      (l10n.reportPresetToday, ReportDateRange.today(today)),
+      (l10n.reportPresetLast7Days, ReportDateRange.last7Days(today)),
+      (l10n.reportPresetLast30Days, ReportDateRange.last30Days(today)),
+      (l10n.reportPresetThisMonth, ReportDateRange.thisMonth(today)),
+      (l10n.cashbookPresetLastMonth, cashbookLastMonth(today)),
     ];
     final range = c.draft.range;
     return OverlayPanel(
-      title: 'Bộ lọc sổ thu chi',
+      title: l10n.cashbookFilterTitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _Label('Khoảng thời gian'),
+          _Label(l10n.reportFilterDateRange),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
@@ -107,17 +109,20 @@ class CashbookFilterPanel extends ConsumerWidget {
           OutlinedButton.icon(
             icon: const Icon(Icons.date_range, size: 18),
             label: Text(
-              '${cashbookRangeLabel(range)} (${range.inclusiveDays} ngày)',
+              l10n.cashbookRangeWithDays(
+                cashbookRangeLabel(range),
+                range.inclusiveDays,
+              ),
             ),
             onPressed: () => _pickRange(context, ref, range, today),
           ),
           const SizedBox(height: 4),
           Text(
-            'Theo ngày của nhà hàng, tối đa 366 ngày.',
+            l10n.cashbookDateRangeHelper,
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 20),
-          const _Label('Tiền tệ'),
+          _Label(l10n.cashbookCurrencySection),
           const SizedBox(height: 8),
           _CurrencyField(
             initial: c.draft.currencyCode ?? '',
@@ -140,7 +145,7 @@ class CashbookFilterPanel extends ConsumerWidget {
                     c.reset();
                     Navigator.of(context).pop(true);
                   },
-                  child: const Text('Đặt lại'),
+                  child: Text(l10n.commonReset),
                 ),
               ),
               const SizedBox(width: 12),
@@ -148,7 +153,7 @@ class CashbookFilterPanel extends ConsumerWidget {
                 child: FilledButton.icon(
                   key: const ValueKey('cashbook-filter-apply'),
                   icon: const Icon(Icons.filter_alt, size: 18),
-                  label: const Text('Áp dụng'),
+                  label: Text(l10n.commonApply),
                   onPressed: () {
                     if (c.apply()) Navigator.of(context).pop(true);
                   },
@@ -219,7 +224,7 @@ class _CurrencyFieldState extends State<_CurrencyField> {
       isDense: true,
       border: const OutlineInputBorder(),
       hintText: widget.hint,
-      helperText: 'Để trống để dùng tiền tệ hiện tại của nhà hàng.',
+      helperText: context.l10n.cashbookCurrencyHelper,
       counterText: '',
     ),
     onChanged: widget.onChanged,

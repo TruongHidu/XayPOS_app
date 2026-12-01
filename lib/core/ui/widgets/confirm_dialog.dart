@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_tokens.dart';
+import '../../l10n/app_l10n.dart';
 
 /// The yes/no question of the app ("Huỷ đơn?", "Xoá món?"). Destructive
 /// questions colour the confirm button red.
@@ -10,8 +11,8 @@ class AppConfirmDialog extends StatelessWidget {
     required this.title,
     this.message,
     this.content,
-    this.confirmLabel = 'Xác nhận',
-    this.cancelLabel = 'Huỷ',
+    this.confirmLabel,
+    this.cancelLabel,
     this.destructive = false,
     this.icon,
   });
@@ -21,13 +22,14 @@ class AppConfirmDialog extends StatelessWidget {
 
   /// Shown under [message], e.g. a list of what will change.
   final Widget? content;
-  final String confirmLabel, cancelLabel;
+  final String? confirmLabel, cancelLabel;
   final bool destructive;
   final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     return AlertDialog(
       icon: icon == null
           ? null
@@ -50,7 +52,7 @@ class AppConfirmDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(cancelLabel),
+          child: Text(cancelLabel ?? l10n.commonCancel),
         ),
         FilledButton(
           style: destructive
@@ -60,7 +62,7 @@ class AppConfirmDialog extends StatelessWidget {
                 )
               : null,
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(confirmLabel),
+          child: Text(confirmLabel ?? l10n.commonConfirm),
         ),
       ],
     );
@@ -73,8 +75,8 @@ Future<bool> showAppConfirmDialog(
   required String title,
   String? message,
   Widget? content,
-  String confirmLabel = 'Xác nhận',
-  String cancelLabel = 'Huỷ',
+  String? confirmLabel,
+  String? cancelLabel,
   bool destructive = false,
   IconData? icon,
 }) async =>

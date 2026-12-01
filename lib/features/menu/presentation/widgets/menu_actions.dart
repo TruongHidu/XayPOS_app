@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/menu_group.dart';
 import '../../domain/entities/menu_item.dart';
@@ -18,10 +19,11 @@ class MenuConfirmDialog<T> extends ConsumerStatefulWidget {
     required this.reload,
     required this.submit,
     required this.permission,
-    this.label = 'Xác nhận',
+    this.label,
   });
   final T initial;
-  final String title, permission, label;
+  final String title, permission;
+  final String? label;
   final String Function(T) describe;
   final Future<Result<T>> Function() reload;
   final Future<Result<Object?>> Function(T) submit;
@@ -75,7 +77,7 @@ class _MenuConfirmDialogState<T> extends ConsumerState<MenuConfirmDialog<T>> {
   Widget build(BuildContext context) => MenuFormLayout(
     title: widget.title,
     busy: _busy,
-    submitLabel: widget.label,
+    submitLabel: widget.label ?? context.l10n.commonConfirm,
     onSubmit: menuNeedsReload(_failure) ? null : _submit,
     children: [
       MenuFailurePanel(failure: _failure, onReload: _reload),
@@ -147,28 +149,29 @@ class _MenuMoveDialogState extends ConsumerState<MenuMoveDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => MenuFormLayout(
-    title: 'Chuyển nhóm món',
-    busy: _busy,
-    onSubmit: _needsReload || _selected?.id == _baseline.group?.id
-        ? null
-        : _save,
-    children: [
-      Text(_baseline.name, style: Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height: 16),
-      MenuFailurePanel(failure: _failure, onReload: _reload),
-      MenuGroupPicker(
-        value: _selected,
-        errorText: _failure?.fieldErrors['groupId'],
-        onChanged: (value) => setState(() {
-          _selected = value;
-          if (!_needsReload) _failure = null;
-        }),
-      ),
-      const SizedBox(height: 12),
-      const Text(
-        'Chọn nhóm đang hoạt động hoặc “Chưa phân nhóm”. Việc chuyển nhóm có thể thay đổi khả năng bán của món.',
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return MenuFormLayout(
+      title: l10n.menuMoveGroupTitle,
+      busy: _busy,
+      onSubmit: _needsReload || _selected?.id == _baseline.group?.id
+          ? null
+          : _save,
+      children: [
+        Text(_baseline.name, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 16),
+        MenuFailurePanel(failure: _failure, onReload: _reload),
+        MenuGroupPicker(
+          value: _selected,
+          errorText: _failure?.fieldErrors['groupId'],
+          onChanged: (value) => setState(() {
+            _selected = value;
+            if (!_needsReload) _failure = null;
+          }),
+        ),
+        const SizedBox(height: 12),
+        Text(l10n.menuMoveGroupHint),
+      ],
+    );
+  }
 }

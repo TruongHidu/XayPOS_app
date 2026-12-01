@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/order_entities.dart';
 import '../../domain/entities/order_item_action.dart';
 import '../../domain/policies/order_access_policy.dart';
+import 'order_labels.dart';
 import 'order_mutation_forms.dart';
 import 'order_widgets.dart';
 import '../../../../app/theme/app_tokens.dart';
@@ -112,6 +114,7 @@ class _LineDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final controller = ref.watch(orderDetailProvider(order.id));
     final changed = controller.order?.version != order.version;
     final action = OrderItemAction.next(line.status);
@@ -124,28 +127,25 @@ class _LineDialog extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${line.quantity} ${line.unit} · ${line.status.label}'),
-            if (line.note?.isNotEmpty == true) Text('Ghi chú: ${line.note}'),
+            Text(
+              '${line.quantity} ${line.unit} · ${orderItemStatusLabel(l10n, line.status)}',
+            ),
+            if (line.note?.isNotEmpty == true)
+              Text(l10n.orderNotePrefix(line.note!)),
             const SizedBox(height: 12),
             if (order.summary.status == OrderStatus.open)
-              const Text('Xác nhận đơn trước khi chuyển trạng thái món.'),
+              Text(l10n.orderLineConfirmOrderFirst),
             if (line.status == OrderItemStatus.cooking)
-              const Text('Món đang chế biến không thể hủy.'),
-            if (!order.unpaid)
-              const Text('Đơn đã có thanh toán nên không thể hủy món.'),
-            if (changed)
-              const Text(
-                'Đơn đã thay đổi. Đóng và mở lại món để xem trạng thái mới.',
-              ),
+              Text(l10n.orderLineCookingNoCancel),
+            if (!order.unpaid) Text(l10n.orderLinePaidNoCancel),
+            if (changed) Text(l10n.orderLineOrderChanged),
             if (action != null &&
                 order.summary.status != OrderStatus.open &&
                 !changed &&
                 !controller.busy &&
                 !controller.requiresVerification &&
                 !controller.lineTransitionable(line, action))
-              const Text(
-                'Bạn chưa có quyền thực hiện bước tiếp theo hoặc tính năng chưa khả dụng.',
-              ),
+              Text(l10n.orderLineNoPermission),
             if (controller.busy) const LinearProgressIndicator(),
             OrderFailurePanel(
               failure: controller.failure,
@@ -160,14 +160,14 @@ class _LineDialog extends ConsumerWidget {
             onPressed: controller.busy
                 ? null
                 : () => Navigator.of(context).pop(),
-            child: const Text('Đóng'),
+            child: Text(l10n.commonClose),
           ),
           if (!changed && controller.lineCancellable(line))
             TextButton(
               onPressed: controller.busy
                   ? null
                   : () => Navigator.of(context).pop(true),
-              child: const Text('Hủy món'),
+              child: Text(l10n.orderCancelItem),
             ),
           if (action != null)
             FilledButton(
@@ -184,7 +184,7 @@ class _LineDialog extends ConsumerWidget {
                         Navigator.of(context).pop();
                       }
                     },
-              child: Text(action.label),
+              child: Text(orderItemActionLabel(l10n, action)),
             ),
         ],
       ),

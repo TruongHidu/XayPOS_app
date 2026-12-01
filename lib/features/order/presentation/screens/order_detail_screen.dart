@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/app_network_image.dart';
 import '../../domain/entities/order_entities.dart';
@@ -12,6 +13,7 @@ import '../../domain/policies/order_table_policy.dart';
 import '../../../tables/domain/entities/table_entities.dart';
 import '../../../tables/presentation/widgets/table_transfer_dialog.dart';
 import '../widgets/order_append_navigation.dart';
+import '../widgets/order_labels.dart';
 import '../widgets/order_line_actions.dart';
 import '../widgets/order_ingredient_dialog.dart';
 import '../widgets/order_mutation_forms.dart';
@@ -88,11 +90,12 @@ class OrderDetailScreen extends ConsumerWidget {
     OrderDetail order,
     String? currentTableName,
   ) {
+    final l10n = context.l10n;
     final s = order.summary;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Phiếu tạm tính'),
+        title: Text(l10n.orderProvisionalBillTitle),
         content: SizedBox(
           width: 400,
           child: SingleChildScrollView(
@@ -104,8 +107,13 @@ class OrderDetailScreen extends ConsumerWidget {
                   currentTableName ?? s.orderCode,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                Text('Mã đơn: ${s.orderCode} · ${s.status.label}'),
-                Text('Thời gian: ${formatLocalDate(s.createdAt)}'),
+                Text(
+                  l10n.orderCodeAndStatus(
+                    s.orderCode,
+                    orderStatusLabel(l10n, s.status),
+                  ),
+                ),
+                Text(l10n.orderTimePrefix(formatLocalDate(s.createdAt))),
                 const Divider(),
                 for (final line in order.items)
                   if (line.status != OrderItemStatus.cancelled)
@@ -139,9 +147,9 @@ class OrderDetailScreen extends ConsumerWidget {
                     spacing: 8,
                     runSpacing: 4,
                     children: [
-                      const Text(
-                        'Tổng thanh toán:',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                      Text(
+                        l10n.orderTotalPaymentLabel,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       Text(
                         orderMoney(
@@ -158,9 +166,12 @@ class OrderDetailScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Bản xem tạm tính không thay đổi trạng thái và không tạo hóa đơn chính thức.',
-                  style: TextStyle(fontSize: 12, color: AppColors.grey500),
+                Text(
+                  l10n.orderProvisionalBillDisclaimer,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.grey500,
+                  ),
                 ),
               ],
             ),
@@ -169,7 +180,7 @@ class OrderDetailScreen extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Đóng'),
+            child: Text(l10n.commonClose),
           ),
         ],
       ),
@@ -198,21 +209,21 @@ class OrderDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(orderDetailProvider(id));
     if (initialOrder != null) c.seed(initialOrder!);
     final order = c.order;
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canOrders(session, 'ORDER_VIEW') &&
         initialOrder == null) {
-      return const Center(child: Text('Bạn không có quyền xem đơn.'));
+      return Center(child: Text(l10n.orderNoViewPermission));
     }
     if (order == null) {
       return Column(
         children: [
           if (c.loading) const LinearProgressIndicator(),
           OrderFailurePanel(failure: c.failure, retry: c.load),
-          if (!c.loading && c.failure == null)
-            const Text('Chưa có dữ liệu đơn.'),
+          if (!c.loading && c.failure == null) Text(l10n.orderNoData),
         ],
       );
     }
@@ -258,7 +269,9 @@ class OrderDetailScreen extends ConsumerWidget {
 
     final displayTitle =
         currentTableName ??
-        (s.serviceType == ServiceType.takeaway ? 'Mang đi' : s.orderCode);
+        (s.serviceType == ServiceType.takeaway
+            ? l10n.orderLabelServiceTakeaway
+            : s.orderCode);
 
     return PopScope(
       canPop:
@@ -283,7 +296,7 @@ class OrderDetailScreen extends ConsumerWidget {
                       if (showBackButton) ...[
                         IconButton(
                           icon: const Icon(Icons.arrow_back),
-                          tooltip: 'Quay lại',
+                          tooltip: l10n.commonBack,
                           onPressed: () => _handleBack(context),
                         ),
                         const SizedBox(width: 4),
@@ -327,7 +340,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                     borderRadius: AppRadius.xsAll,
                                   ),
                                   child: Text(
-                                    s.status.label,
+                                    orderStatusLabel(l10n, s.status),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.infoStrong,
@@ -349,7 +362,10 @@ class OrderDetailScreen extends ConsumerWidget {
                                     borderRadius: AppRadius.xsAll,
                                   ),
                                   child: Text(
-                                    s.paymentStatus.label,
+                                    orderPaymentStatusLabel(
+                                      l10n,
+                                      s.paymentStatus,
+                                    ),
                                     style: TextStyle(
                                       fontSize: 12,
                                       color:
@@ -373,7 +389,7 @@ class OrderDetailScreen extends ConsumerWidget {
                           canShowTransfer)
                         PopupMenuButton<String>(
                           icon: const Icon(Icons.more_vert),
-                          tooltip: 'Thao tác khác',
+                          tooltip: l10n.orderMoreActions,
                           onSelected: (val) {
                             switch (val) {
                               case 'edit':
@@ -409,19 +425,19 @@ class OrderDetailScreen extends ConsumerWidget {
                           },
                           itemBuilder: (ctx) => [
                             if (c.editable)
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'edit',
-                                child: Text('Sửa thông tin'),
+                                child: Text(l10n.orderEditInfo),
                               ),
                             if (c.confirmable)
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'confirm',
-                                child: Text('Xác nhận đơn'),
+                                child: Text(l10n.orderFormConfirmTitle),
                               ),
                             if (c.cancellable)
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'cancel',
-                                child: Text('Hủy đơn'),
+                                child: Text(l10n.orderFormCancelTitle),
                               ),
                             if (canShowTransfer)
                               PopupMenuItem(
@@ -436,8 +452,8 @@ class OrderDetailScreen extends ConsumerWidget {
                                     transfer?.busy != true,
                                 child: Text(
                                   transfer?.uncertain == true
-                                      ? 'Xử lý chuyển bàn đang chờ'
-                                      : 'Chuyển bàn',
+                                      ? l10n.orderTransferPending
+                                      : l10n.orderTransferTable,
                                 ),
                               ),
                           ],
@@ -461,19 +477,15 @@ class OrderDetailScreen extends ConsumerWidget {
                           retry: c.can('ORDER_VIEW') && !c.busy ? c.load : null,
                         ),
                         if (append.uncertain) ...[
-                          const Text(
-                            'Lần gọi thêm chưa rõ kết quả. Không gửi một yêu cầu mới.',
-                          ),
+                          Text(l10n.orderAppendUncertainBanner),
                           OrderFailurePanel(
                             failure: append.failure,
                             retry: append.canRetry ? append.retry : null,
-                            label: 'Kiểm tra lại lần gọi thêm',
+                            label: l10n.orderRecheckAppend,
                           ),
                         ],
                         if (transfer?.uncertain == true) ...[
-                          const Text(
-                            'Lần chuyển bàn chưa rõ kết quả. Không tạo yêu cầu mới.',
-                          ),
+                          Text(l10n.orderTransferUncertainBanner),
                           OrderFailurePanel(
                             failure: transfer!.failure,
                             retry: () => showTableTransferDialog(
@@ -481,7 +493,7 @@ class OrderDetailScreen extends ConsumerWidget {
                               ref,
                               sessionId: tableSessionId!,
                             ),
-                            label: 'Mở lại yêu cầu chuyển bàn',
+                            label: l10n.orderReopenTransfer,
                           ),
                         ],
 
@@ -498,18 +510,18 @@ class OrderDetailScreen extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Row(
+                                Row(
                                   children: [
-                                    Icon(
+                                    const Icon(
                                       Icons.info_outline,
                                       size: 16,
                                       color: AppColors.grey700,
                                     ),
-                                    SizedBox(width: 6),
+                                    const SizedBox(width: 6),
                                     Expanded(
                                       child: Text(
-                                        'Thông tin đơn',
-                                        style: TextStyle(
+                                        l10n.orderFormMetadataTitle,
+                                        style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 13,
                                           color: AppColors.grey800,
@@ -524,30 +536,40 @@ class OrderDetailScreen extends ConsumerWidget {
                                   runSpacing: 4,
                                   children: [
                                     Text(
-                                      'Loại: ${s.serviceType.label}',
+                                      l10n.orderServiceTypePrefix(
+                                        serviceTypeLabel(l10n, s.serviceType),
+                                      ),
                                       style: const TextStyle(fontSize: 12),
                                     ),
                                     Text(
-                                      'Số khách: ${s.guestCount}',
+                                      l10n.orderGuestCountPrefix(s.guestCount),
                                       style: const TextStyle(fontSize: 12),
                                     ),
                                     Text(
-                                      'Tạo: ${formatLocalDate(s.createdAt)}',
+                                      l10n.orderCreatedPrefix(
+                                        formatLocalDate(s.createdAt),
+                                      ),
                                       style: const TextStyle(fontSize: 12),
                                     ),
                                     if (s.customerName != null)
                                       Text(
-                                        'Khách: ${s.customerName}',
+                                        l10n.orderCustomerPrefix(
+                                          s.customerName!,
+                                        ),
                                         style: const TextStyle(fontSize: 12),
                                       ),
                                     if (order.customerPhone != null)
                                       Text(
-                                        'SĐT: ${order.customerPhone}',
+                                        l10n.orderPhonePrefix(
+                                          order.customerPhone!,
+                                        ),
                                         style: const TextStyle(fontSize: 12),
                                       ),
                                     if (s.tableSessionId != null)
                                       Text(
-                                        'Phiên: ${s.tableSessionId}',
+                                        l10n.orderSessionPrefix(
+                                          s.tableSessionId!,
+                                        ),
                                         style: const TextStyle(fontSize: 12),
                                       ),
                                   ],
@@ -556,7 +578,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                     order.note!.isNotEmpty) ...[
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Ghi chú: ${order.note}',
+                                    l10n.orderNotePrefix(order.note!),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.warning,
@@ -566,7 +588,9 @@ class OrderDetailScreen extends ConsumerWidget {
                                 if (order.cancelReason != null) ...[
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Lý do hủy: ${order.cancelReason}',
+                                    l10n.orderCancelReasonPrefix(
+                                      order.cancelReason!,
+                                    ),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.danger,
@@ -584,7 +608,7 @@ class OrderDetailScreen extends ConsumerWidget {
                         Padding(
                           padding: const EdgeInsets.only(left: 4, bottom: 8),
                           child: Text(
-                            'Danh sách món (${order.items.length})',
+                            l10n.orderItemsListTitle(order.items.length),
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 14,
@@ -642,7 +666,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                           line.note!.isNotEmpty) ...[
                                         const SizedBox(height: 2),
                                         Text(
-                                          'Ghi chú: ${line.note}',
+                                          l10n.orderNotePrefix(line.note!),
                                           style: const TextStyle(
                                             fontSize: 12,
                                             color: AppColors.warning,
@@ -651,7 +675,9 @@ class OrderDetailScreen extends ConsumerWidget {
                                       ],
                                       if (line.cancelReason != null)
                                         Text(
-                                          'Lý do hủy: ${line.cancelReason}',
+                                          l10n.orderCancelReasonPrefix(
+                                            line.cancelReason!,
+                                          ),
                                           style: const TextStyle(
                                             fontSize: 12,
                                             color: AppColors.danger,
@@ -670,7 +696,10 @@ class OrderDetailScreen extends ConsumerWidget {
                                           ),
                                         ),
                                         child: Text(
-                                          line.status.label,
+                                          orderItemStatusLabel(
+                                            l10n,
+                                            line.status,
+                                          ),
                                           style: const TextStyle(
                                             fontSize: 12,
                                             color: AppColors.grey800,
@@ -725,7 +754,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                             padding: EdgeInsets.zero,
                                             minimumSize: const Size(40, 28),
                                           ),
-                                          child: const Text('Sửa'),
+                                          child: Text(l10n.commonEdit),
                                         ),
                                       if (c.lineCancellable(line))
                                         TextButton(
@@ -743,7 +772,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                             minimumSize: const Size(40, 28),
                                             foregroundColor: AppColors.danger,
                                           ),
-                                          child: const Text('Hủy món'),
+                                          child: Text(l10n.orderCancelItem),
                                         ),
                                     ],
                                   ),
@@ -768,22 +797,48 @@ class OrderDetailScreen extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Tiền hàng: ${orderMoney(BigInt.from(order.subtotalAmount.minorUnits), currency: s.currencyCode)}',
+                                  l10n.orderSubtotalLine(
+                                    orderMoney(
+                                      BigInt.from(
+                                        order.subtotalAmount.minorUnits,
+                                      ),
+                                      currency: s.currencyCode,
+                                    ),
+                                  ),
                                   style: const TextStyle(fontSize: 13),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Giảm giá: ${orderMoney(BigInt.from(order.discountAmount.minorUnits), currency: s.currencyCode)}',
+                                  l10n.orderDiscountLine(
+                                    orderMoney(
+                                      BigInt.from(
+                                        order.discountAmount.minorUnits,
+                                      ),
+                                      currency: s.currencyCode,
+                                    ),
+                                  ),
                                   style: const TextStyle(fontSize: 13),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Thuế: ${orderMoney(BigInt.from(order.taxAmount.minorUnits), currency: s.currencyCode)}',
+                                  l10n.orderTaxLine(
+                                    orderMoney(
+                                      BigInt.from(order.taxAmount.minorUnits),
+                                      currency: s.currencyCode,
+                                    ),
+                                  ),
                                   style: const TextStyle(fontSize: 13),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Phí phục vụ: ${orderMoney(BigInt.from(order.serviceChargeAmount.minorUnits), currency: s.currencyCode)}',
+                                  l10n.orderServiceChargeLine(
+                                    orderMoney(
+                                      BigInt.from(
+                                        order.serviceChargeAmount.minorUnits,
+                                      ),
+                                      currency: s.currencyCode,
+                                    ),
+                                  ),
                                   style: const TextStyle(fontSize: 13),
                                 ),
                                 const Divider(height: 16),
@@ -793,7 +848,12 @@ class OrderDetailScreen extends ConsumerWidget {
                                   runSpacing: 4,
                                   children: [
                                     Text(
-                                      'Tổng: ${orderMoney(BigInt.from(s.totalAmount.minorUnits), currency: s.currencyCode)}',
+                                      l10n.orderTotalPrefix(
+                                        orderMoney(
+                                          BigInt.from(s.totalAmount.minorUnits),
+                                          currency: s.currencyCode,
+                                        ),
+                                      ),
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleMedium
@@ -803,7 +863,12 @@ class OrderDetailScreen extends ConsumerWidget {
                                           ),
                                     ),
                                     Text(
-                                      'Đã trả: ${orderMoney(BigInt.from(s.paidAmount.minorUnits), currency: s.currencyCode)}',
+                                      l10n.orderPaidLine(
+                                        orderMoney(
+                                          BigInt.from(s.paidAmount.minorUnits),
+                                          currency: s.currencyCode,
+                                        ),
+                                      ),
                                       style: const TextStyle(
                                         fontSize: 13,
                                         color: AppColors.grey700,
@@ -833,7 +898,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                         order,
                                         OrderFormAction.metadata,
                                       ),
-                                child: const Text('Sửa thông tin'),
+                                child: Text(l10n.orderEditInfo),
                               ),
                             if (append.uncertain)
                               OutlinedButton(
@@ -844,7 +909,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                         order.id,
                                         tableName: tableName,
                                       ),
-                                child: const Text('Mở giỏ gọi thêm'),
+                                child: Text(l10n.orderOpenAppendCart),
                               ),
                             if (c.confirmable)
                               FilledButton(
@@ -856,7 +921,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                         order,
                                         OrderFormAction.confirm,
                                       ),
-                                child: const Text('Xác nhận đơn'),
+                                child: Text(l10n.orderFormConfirmTitle),
                               ),
                             if (c.cancellable)
                               OutlinedButton(
@@ -868,7 +933,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                         order,
                                         OrderFormAction.cancel,
                                       ),
-                                child: const Text('Hủy đơn'),
+                                child: Text(l10n.orderFormCancelTitle),
                               ),
                             if (!append.uncertain &&
                                 AccessPolicy.canCreateOrder(
@@ -891,7 +956,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                       ? '/app/order-create?serviceType=TAKEAWAY'
                                       : '/app/order-create?tableSessionId=${Uri.encodeQueryComponent(s.tableSessionId!)}',
                                 ),
-                                child: const Text('Tạo đơn mới'),
+                                child: Text(l10n.orderCreateNewOrder),
                               ),
                           ],
                         ),
@@ -904,7 +969,7 @@ class OrderDetailScreen extends ConsumerWidget {
                         bottom: 16,
                         child: FloatingActionButton(
                           heroTag: 'order-append-$id',
-                          tooltip: 'Gọi thêm món',
+                          tooltip: l10n.orderAppendTitle,
                           backgroundColor: OrderPalette.primary,
                           foregroundColor: Colors.white,
                           onPressed: () => _openAppend(
@@ -945,7 +1010,12 @@ class OrderDetailScreen extends ConsumerWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Tổng: ${orderMoney(BigInt.from(s.totalAmount.minorUnits), currency: s.currencyCode)}',
+                            l10n.orderTotalPrefix(
+                              orderMoney(
+                                BigInt.from(s.totalAmount.minorUnits),
+                                currency: s.currencyCode,
+                              ),
+                            ),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -971,7 +1041,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                     color: OrderPalette.primary,
                                   ),
                                 ),
-                                child: const Text('Tạm tính'),
+                                child: Text(l10n.orderProvisionalBillBtn),
                               ),
                               OrderSettlementActions(
                                 order: order,

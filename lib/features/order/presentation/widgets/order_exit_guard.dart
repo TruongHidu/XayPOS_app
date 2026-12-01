@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../controllers/order_draft_controller.dart';
 import '../controllers/order_append_controller.dart';
 import '../controllers/order_settlement_controller.dart';
@@ -24,6 +25,7 @@ class OrderExitGuard {
   void unregisterTransfer(TableTransferController controller) =>
       _transfers.remove(controller);
   Future<bool> allow(BuildContext context) async {
+    final l10n = context.l10n;
     for (final settlement in _settlements) {
       if (settlement.current &&
           (settlement.busy ||
@@ -35,16 +37,16 @@ class OrderExitGuard {
             scope: settlement.scope,
             permission: 'ORDER_VIEW',
             child: AlertDialog(
-              title: const Text('Cần kiểm tra thanh toán hoặc hoàn tất đơn'),
+              title: Text(l10n.orderExitSettlementTitle),
               content: Text(
                 settlement.paymentRecordedAwaitingRefresh
-                    ? 'Đã ghi nhận tiền. Hãy tải lại đơn để xác minh trạng thái trước khi rời màn hình.'
-                    : 'Thao tác đang xử lý hoặc chưa xác định kết quả. Hãy mở lại phần thanh toán để kiểm tra đúng yêu cầu ban đầu.',
+                    ? l10n.orderExitSettlementAwaitingRefresh
+                    : l10n.orderExitSettlementUnknown,
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Quay lại kiểm tra'),
+                  child: Text(l10n.orderExitBackToCheck),
                 ),
               ],
             ),
@@ -60,11 +62,9 @@ class OrderExitGuard {
           builder: (_) => TableScopeGuard(
             scope: transferScope(transfer),
             permission: 'TABLE_TRANSFER',
-            child: const AlertDialog(
-              title: Text('Chưa xác định kết quả chuyển bàn'),
-              content: Text(
-                'Hãy mở lại chuyển bàn và thử lại đúng yêu cầu ban đầu trước khi rời màn hình.',
-              ),
+            child: AlertDialog(
+              title: Text(l10n.orderExitTransferTitle),
+              content: Text(l10n.orderExitTransferBody),
             ),
           ),
         );
@@ -78,11 +78,9 @@ class OrderExitGuard {
           builder: (_) => OrderScopeGuard(
             scope: append.scope,
             permission: 'ORDER_UPDATE',
-            child: const AlertDialog(
-              title: Text('Chưa xác định kết quả gọi thêm'),
-              content: Text(
-                'Hãy kiểm tra lại bằng yêu cầu gọi thêm ban đầu trước khi rời luồng. GET hiện trạng không xác nhận lần gửi này.',
-              ),
+            child: AlertDialog(
+              title: Text(l10n.orderExitAppendTitle),
+              content: Text(l10n.orderExitAppendBody),
             ),
           ),
         );
@@ -97,11 +95,9 @@ class OrderExitGuard {
         builder: (_) => OrderScopeGuard(
           scope: d.scope,
           permission: 'ORDER_CREATE',
-          child: const AlertDialog(
-            title: Text('Chưa xác định kết quả tạo'),
-            content: Text(
-              'Hãy chờ hoặc kiểm tra lại bằng yêu cầu ban đầu trước khi rời luồng.',
-            ),
+          child: AlertDialog(
+            title: Text(l10n.orderExitCreateTitle),
+            content: Text(l10n.orderExitCreateBody),
           ),
         ),
       );
@@ -114,16 +110,16 @@ class OrderExitGuard {
             scope: d.scope,
             permission: 'ORDER_CREATE',
             child: AlertDialog(
-              title: const Text('Bỏ giỏ đang nhập?'),
-              content: const Text('Giỏ món chưa lưu sẽ bị bỏ.'),
+              title: Text(l10n.orderExitDiscardCartTitle),
+              content: Text(l10n.orderExitDiscardCartBody),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(false),
-                  child: const Text('Giữ giỏ'),
+                  child: Text(l10n.orderExitKeepCart),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.of(context).pop(true),
-                  child: const Text('Bỏ giỏ'),
+                  child: Text(l10n.orderExitDiscardCart),
                 ),
               ],
             ),

@@ -4,12 +4,14 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../../../core/ui/widgets/filter_panel_button.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../domain/entities/order_entities.dart';
 import '../controllers/order_list_controller.dart';
+import '../widgets/order_labels.dart';
 import '../widgets/order_widgets.dart';
 import '../../../../app/theme/app_tokens.dart';
 
@@ -67,6 +69,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
   );
 
   Widget _buildFilterCard(OrderListController c) {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SearchFilterRow(
@@ -80,7 +83,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
           style: const TextStyle(fontSize: 14),
           decoration: InputDecoration(
             isDense: true,
-            hintText: 'Tìm theo mã đơn (ví dụ: OD-001)...',
+            hintText: l10n.orderListSearchHint,
             hintStyle: const TextStyle(fontSize: 13, color: AppColors.grey400),
             prefixIcon: const Icon(
               Icons.search_rounded,
@@ -121,7 +124,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
         ),
         filter: FilterPanelButton(
           listenable: c,
-          title: 'Bộ lọc đơn hàng',
+          title: l10n.orderListFilterTitle,
           onRefresh: c.load,
           activeCount: () => [
             c.query.status != null,
@@ -133,11 +136,12 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
               c.filter(status: null, type: null, sortBy: 'createdAt'),
           filters: () => [
             _select<OrderStatus?>(
-              label: 'Trạng thái đơn',
+              label: l10n.orderListStatusFilter,
               value: c.query.status,
               items: {
-                null: 'Mọi trạng thái',
-                for (final status in OrderStatus.values) status: status.label,
+                null: l10n.orderListStatusAll,
+                for (final status in OrderStatus.values)
+                  status: orderStatusLabel(l10n, status),
               },
               onChanged: (status) => c.filter(
                 status: status,
@@ -147,11 +151,12 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
               ),
             ),
             _select<ServiceType?>(
-              label: 'Loại đơn',
+              label: l10n.orderListTypeFilter,
               value: c.query.serviceType,
               items: {
-                null: 'Mọi loại đơn',
-                for (final type in ServiceType.values) type: type.label,
+                null: l10n.orderListTypeAll,
+                for (final type in ServiceType.values)
+                  type: serviceTypeLabel(l10n, type),
               },
               onChanged: (type) => c.filter(
                 status: c.query.status,
@@ -161,13 +166,13 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
               ),
             ),
             _select<String>(
-              label: 'Sắp xếp theo',
+              label: l10n.orderListSortBy,
               value: c.query.sortBy,
-              items: const {
-                'createdAt': 'Thời gian tạo',
-                'updatedAt': 'Cập nhật',
-                'orderCode': 'Mã đơn',
-                'totalAmount': 'Tổng tiền',
+              items: {
+                'createdAt': l10n.orderListSortCreated,
+                'updatedAt': l10n.orderListSortUpdated,
+                'orderCode': l10n.orderListSortCode,
+                'totalAmount': l10n.orderListSortTotal,
               },
               onChanged: (sort) => c.filter(
                 status: c.query.status,
@@ -177,9 +182,12 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
               ),
             ),
             _select<String>(
-              label: 'Thứ tự',
+              label: l10n.orderListDirection,
               value: c.query.direction,
-              items: const {'desc': 'Mới/lớn trước', 'asc': 'Cũ/nhỏ trước'},
+              items: {
+                'desc': l10n.orderListDirDesc,
+                'asc': l10n.orderListDirAsc,
+              },
               onChanged: (direction) => c.filter(
                 status: c.query.status,
                 type: c.query.serviceType,
@@ -194,6 +202,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
   }
 
   Widget _buildOrderCard(OrderSummary order) {
+    final l10n = context.l10n;
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
@@ -250,7 +259,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
                       borderRadius: AppRadius.xsAll,
                     ),
                     child: Text(
-                      order.serviceType.label,
+                      serviceTypeLabel(l10n, order.serviceType),
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -273,7 +282,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
                       borderRadius: AppRadius.xsAll,
                     ),
                     child: Text(
-                      order.status.label,
+                      orderStatusLabel(l10n, order.status),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -298,7 +307,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
                       borderRadius: AppRadius.xsAll,
                     ),
                     child: Text(
-                      order.paymentStatus.label,
+                      orderPaymentStatusLabel(l10n, order.paymentStatus),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -335,10 +344,11 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final c = ref.watch(orderListProvider(widget.sessionId));
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canOrders(session, 'ORDER_VIEW')) {
-      return const Center(child: Text('Bạn không có quyền xem đơn.'));
+      return Center(child: Text(l10n.orderNoViewPermission));
     }
 
     final orders = c.page?.content ?? const <OrderSummary>[];
@@ -355,14 +365,21 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
               borderRadius: AppRadius.buttonAll,
               border: Border.all(color: AppColors.warningBorder),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.info_outline, size: 16, color: OrderPalette.primary),
-                SizedBox(width: 8),
+                const Icon(
+                  Icons.info_outline,
+                  size: 16,
+                  color: OrderPalette.primary,
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Lịch sử đơn trong phiên. Gọi món tại bàn từ màn hình Gọi món.',
-                    style: TextStyle(fontSize: 12, color: AppColors.warning),
+                    l10n.orderListSessionBanner,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.warning,
+                    ),
                   ),
                 ),
               ],
@@ -377,9 +394,9 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
       if (c.page == null && c.loading)
         const ListSkeleton(count: 5, height: 84, maxColumns: 1),
       if (c.page?.content.isEmpty == true)
-        const EmptyState(
+        EmptyState(
           icon: Icons.receipt_long_outlined,
-          message: 'Chưa có đơn phù hợp.',
+          message: l10n.orderListEmpty,
         ),
     ];
 
@@ -409,7 +426,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
                 return EndlessListFooter(
                   hasMore: c.hasMore,
                   failureMessage: c.endless.failure?.message,
-                  endLabel: 'Đã hiển thị tất cả ${c.page!.totalElements} đơn',
+                  endLabel: l10n.orderListShowingAll(c.page!.totalElements),
                   onLoadMore: c.loadMore,
                 );
               },

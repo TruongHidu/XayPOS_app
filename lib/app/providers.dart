@@ -21,6 +21,8 @@ export '../features/cashbook/presentation/providers/cashbook_providers.dart';
 import '../core/auth/app_session.dart';
 import '../core/auth/session_events.dart';
 import '../core/auth/access_policy.dart';
+import '../core/l10n/locale_controller.dart';
+import '../core/l10n/locale_preference_storage.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/secure_token_storage.dart';
 import '../core/storage/token_storage.dart';
@@ -42,6 +44,7 @@ import '../features/staff/data/data_sources/staff_remote_data_source.dart';
 import '../features/staff/data/repositories/staff_repository_impl.dart';
 import '../features/staff/domain/repositories/staff_repository.dart';
 import '../features/staff/domain/use_cases/create_staff.dart';
+import '../features/staff/domain/use_cases/delete_staff.dart';
 import '../features/staff/domain/use_cases/get_assignable_roles.dart';
 import '../features/staff/domain/use_cases/get_permission_catalog.dart';
 import '../features/staff/domain/use_cases/get_staff_detail.dart';
@@ -60,6 +63,20 @@ import '../features/subscription/domain/use_cases/get_current_entitlements.dart'
 final tokenStorageProvider = Provider<TokenStorage>(
   (ref) => SecureTokenStorage(),
 );
+
+final localePreferenceStorageProvider = Provider<LocalePreferenceStorage>(
+  (ref) => SecureLocalePreferenceStorage(),
+);
+
+final localeControllerProvider = ChangeNotifierProvider<LocaleController>((
+  ref,
+) {
+  final controller = LocaleController(
+    storage: ref.watch(localePreferenceStorageProvider),
+  );
+  Future.microtask(controller.load);
+  return controller;
+});
 
 final sessionEventsProvider = Provider<SessionEvents>((ref) {
   final events = SessionEvents();
@@ -194,6 +211,10 @@ final toggleStaffStatusUseCaseProvider = Provider<ToggleStaffStatus>((ref) {
   return ToggleStaffStatus(ref.watch(staffRepositoryProvider));
 });
 
+final deleteStaffUseCaseProvider = Provider<DeleteStaff>((ref) {
+  return DeleteStaff(ref.watch(staffRepositoryProvider));
+});
+
 final getPermissionCatalogUseCaseProvider = Provider<GetPermissionCatalog>((
   ref,
 ) {
@@ -232,6 +253,7 @@ final staffListControllerProvider = ChangeNotifierProvider<StaffListController>(
       createStaff: ref.watch(createStaffUseCaseProvider),
       updateStaff: ref.watch(updateStaffUseCaseProvider),
       toggleStaffStatus: ref.watch(toggleStaffStatusUseCaseProvider),
+      deleteStaff: ref.watch(deleteStaffUseCaseProvider),
     );
     Future.microtask(controller.loadInitial);
     return controller;

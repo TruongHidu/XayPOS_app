@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/responsive_sliver_columns.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
@@ -79,36 +80,40 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
         item.availabilityStatus == AvailabilityStatus.available
         ? AvailabilityStatus.outOfStock
         : AvailabilityStatus.available;
+    final l10n = context.l10n;
     final Widget dialog = switch (action) {
       'view' => MenuItemDetails(initial: item),
       'edit' => MenuItemForm(initial: item),
       'group' => MenuMoveDialog(initial: item),
       'delete' => MenuConfirmDialog<MenuItem>(
         initial: item,
-        title: 'Xóa món?',
-        label: 'Xóa món',
+        title: l10n.menuDeleteItemTitle,
+        label: l10n.menuDeleteItemLabel,
         permission: permission,
         reload: () => controller.detail(item.id),
-        describe: (value) =>
-            'Xóa "${value.name}" khỏi danh mục thực đơn? SKU vẫn được giữ và không thể dùng lại cho món khác. Hiện chưa hỗ trợ khôi phục món đã xóa.',
+        describe: (value) => l10n.menuDeleteItemMessage(value.name),
         submit: (value) => menuDeleteResult(controller.delete(value)),
       ),
       'status' => MenuConfirmDialog<MenuItem>(
         initial: item,
-        title: targetActive ? 'Bật kinh doanh món?' : 'Ngừng kinh doanh món?',
+        title: targetActive
+            ? l10n.menuEnableItemTitle
+            : l10n.menuDisableItemTitle,
         permission: permission,
         reload: () => controller.detail(item.id),
-        describe: (value) =>
-            '${targetActive ? "Bật" : "Ngừng"} kinh doanh "${value.name}"? Tình trạng còn hàng / hết hàng sẽ được giữ nguyên.',
+        describe: (value) => targetActive
+            ? l10n.menuEnableItemMessage(value.name)
+            : l10n.menuDisableItemMessage(value.name),
         submit: (value) => controller.setStatus(value, targetActive),
       ),
       _ => MenuConfirmDialog<MenuItem>(
         initial: item,
-        title: 'Đổi tình trạng có hàng?',
+        title: l10n.menuChangeAvailabilityTitle,
         permission: permission,
         reload: () => controller.detail(item.id),
-        describe: (value) =>
-            'Đánh dấu thủ công "${value.name}" thành ${targetAvailability == AvailabilityStatus.available ? "còn hàng" : "hết hàng"}? Thao tác này không dựa trên số lượng tồn kho.',
+        describe: (value) => targetAvailability == AvailabilityStatus.available
+            ? l10n.menuMarkAvailableMessage(value.name)
+            : l10n.menuMarkOutOfStockMessage(value.name),
         submit: (value) =>
             controller.setAvailability(value, targetAvailability),
       ),
@@ -146,26 +151,27 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
     }
     final group = (result as Success<MenuGroup>).value;
     final active = !group.active;
+    final l10n = context.l10n;
     final Widget dialog = switch (action) {
       'view' => MenuGroupDetails(group: group),
       'edit' => MenuGroupForm(initial: group),
       'delete' => MenuConfirmDialog<MenuGroup>(
         initial: group,
-        title: 'Xóa nhóm món?',
-        label: 'Xóa nhóm',
+        title: l10n.menuDeleteGroupTitle,
+        label: l10n.menuDeleteGroupLabel,
         permission: permission,
         reload: () => controller.detail(group.id),
-        describe: (value) =>
-            'Xóa nhóm "${value.name}"? Chỉ xóa được nhóm không còn món, kể cả món đang ngừng kinh doanh. Hãy chuyển hoặc xóa các món trong nhóm trước.',
+        describe: (value) => l10n.menuDeleteGroupMessage(value.name),
         submit: (value) => menuDeleteResult(controller.delete(value)),
       ),
       _ => MenuConfirmDialog<MenuGroup>(
         initial: group,
-        title: active ? 'Bật nhóm món?' : 'Ngừng hoạt động nhóm?',
+        title: active ? l10n.menuEnableGroupTitle : l10n.menuDisableGroupTitle,
         permission: permission,
         reload: () => controller.detail(group.id),
-        describe: (value) =>
-            '${active ? "Bật" : "Ngừng hoạt động"} nhóm "${value.name}"? ${active ? "Các món đủ điều kiện sẽ có thể bán trở lại." : "Tất cả món thuộc nhóm sẽ không thể bán, dù món đang kinh doanh và còn hàng."}',
+        describe: (value) => active
+            ? l10n.menuEnableGroupMessage(value.name)
+            : l10n.menuDisableGroupMessage(value.name),
         submit: (value) => controller.setStatus(value, active),
       ),
     };
@@ -202,28 +208,29 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
     }
     final item = (result as Success<Ingredient>).value;
     final targetActive = !item.active;
+    final l10n = context.l10n;
     final Widget dialog = switch (action) {
       'view' => IngredientDetailsDialog(initial: item),
       'edit' => IngredientForm(initial: item),
       'delete' => IngredientConfirmDialog(
         initial: item,
-        title: 'Xóa nguyên liệu?',
-        label: 'Xóa nguyên liệu',
+        title: l10n.menuDeleteIngredientTitle,
+        label: l10n.menuDeleteIngredientLabel,
         permission: permission,
         reload: () => controller.detail(item.id),
-        describe: (value) =>
-            'Xóa nguyên liệu "${value.name}"? SKU vẫn được giữ chỗ sau xóa mềm. Hiện chưa hỗ trợ khôi phục nguyên liệu đã xóa.',
+        describe: (value) => l10n.menuDeleteIngredientMessage(value.name),
         submit: (value) => ingredientDeleteResult(controller.delete(value)),
       ),
       _ => IngredientConfirmDialog(
         initial: item,
         title: targetActive
-            ? 'Bật sử dụng nguyên liệu?'
-            : 'Ngừng sử dụng nguyên liệu?',
+            ? l10n.menuEnableIngredientTitle
+            : l10n.menuDisableIngredientTitle,
         permission: permission,
         reload: () => controller.detail(item.id),
-        describe: (value) =>
-            '${targetActive ? "Bật" : "Ngừng"} sử dụng "${value.name}"?',
+        describe: (value) => targetActive
+            ? l10n.menuEnableIngredientMessage(value.name)
+            : l10n.menuDisableIngredientMessage(value.name),
         submit: (value) => controller.setStatus(value, targetActive),
       ),
     };
@@ -237,6 +244,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     final canMenuView = AccessPolicy.canMenu(session, 'MENU_VIEW');
     final canIngredientView = AccessPolicy.canIngredient(
@@ -245,9 +253,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
     );
 
     if (!canMenuView && !canIngredientView) {
-      return const Center(
-        child: Text('Bạn chưa có quyền truy cập thực đơn hoặc nguyên liệu.'),
-      );
+      return Center(child: Text(l10n.menuNoAccessMessage));
     }
 
     var selectedTab = ref.watch(menuWorkspaceTabProvider);
@@ -369,22 +375,22 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
 
           final availableTabs = [
             if (canMenuView) ...[
-              const ButtonSegment(
+              ButtonSegment(
                 value: MenuWorkspaceTab.menuItems,
-                label: Text('Món bán'),
-                icon: Icon(Icons.restaurant_outlined),
+                label: Text(l10n.menuTabItems),
+                icon: const Icon(Icons.restaurant_outlined),
               ),
-              const ButtonSegment(
+              ButtonSegment(
                 value: MenuWorkspaceTab.menuGroups,
-                label: Text('Nhóm món'),
-                icon: Icon(Icons.folder_outlined),
+                label: Text(l10n.menuTabGroups),
+                icon: const Icon(Icons.folder_outlined),
               ),
             ],
             if (canIngredientView)
-              const ButtonSegment(
+              ButtonSegment(
                 value: MenuWorkspaceTab.ingredients,
-                label: Text('Nguyên liệu'),
-                icon: Icon(Icons.kitchen_outlined),
+                label: Text(l10n.menuTabIngredients),
+                icon: const Icon(Icons.kitchen_outlined),
               ),
           ];
 
@@ -424,7 +430,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                         'ingredient-search',
                         ingredientController,
                       )),
-                      hint: 'Tìm tên nguyên liệu hoặc SKU',
+                      hint: l10n.menuSearchIngredientHint,
                       initialValue: ingredientController!.state.query.q,
                       onChanged: ingredientController.search,
                       colors: colors,
@@ -432,7 +438,9 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                   else
                     _searchField(
                       key: ValueKey(('menu-search', menuController)),
-                      hint: _groups ? 'Tìm tên nhóm' : 'Tìm tên món hoặc SKU',
+                      hint: _groups
+                          ? l10n.menuSearchGroupHint
+                          : l10n.menuSearchItemHint,
                       initialValue: menuQuery!.q,
                       onChanged: menuController!.search,
                       colors: colors,
@@ -477,8 +485,9 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                             hasMore: ingredientController.state.hasMore,
                             failureMessage:
                                 ingredientController.endless.failure?.message,
-                            endLabel:
-                                'Đã hiển thị tất cả ${ingredientController.state.totalElements} nguyên liệu',
+                            endLabel: l10n.menuAllIngredientsShown(
+                              ingredientController.state.totalElements,
+                            ),
                             onLoadMore: ingredientController.loadMore,
                           ),
                       ] else ...[
@@ -496,7 +505,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                         MenuFailurePanel(
                           failure: menuState.failure,
                           onReload: menuController!.load,
-                          reloadLabel: 'Thử lại',
+                          reloadLabel: l10n.commonRetry,
                         ),
 
                         // ── Empty state ──
@@ -562,8 +571,9 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                           hasMore: menuState.hasMore,
                           failureMessage:
                               menuController!.endless.failure?.message,
-                          endLabel:
-                              'Đã hiển thị tất cả ${menuState.totalElements} ${_groups ? "nhóm" : "món"}',
+                          endLabel: _groups
+                              ? l10n.menuAllGroupsShown(menuState.totalElements)
+                              : l10n.menuAllItemsShown(menuState.totalElements),
                           onLoadMore: menuController.loadMore,
                         ),
                       ],
@@ -621,6 +631,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
     MenuQuery query,
     bool canCreate,
   ) {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(
@@ -640,10 +651,10 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
           const SizedBox(height: 16),
           Text(
             query.hasFilters
-                ? 'Không có kết quả phù hợp với bộ lọc.'
+                ? l10n.menuNoFilterResults
                 : _groups
-                ? 'Chưa có nhóm món.'
-                : 'Chưa có món ăn.',
+                ? l10n.menuNoGroups
+                : l10n.menuNoItems,
             style: theme.textTheme.titleMedium?.copyWith(
               color: colors.onSurfaceVariant,
             ),
@@ -651,7 +662,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
           if (canCreate && !query.hasFilters) ...[
             const SizedBox(height: 4),
             Text(
-              'Dùng nút + ở góc dưới bên phải để bắt đầu.',
+              l10n.menuAddFabHint,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.outline,
               ),
@@ -688,6 +699,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
   // ── Redesigned Menu Item Card ──
   // ══════════════════════════════════════════════════════════════════
   Widget _itemCard(MenuItem item, bool update, bool delete, bool busy) {
+    final l10n = context.l10n;
     return MenuItemCard(
       item: item,
       busy: busy,
@@ -698,30 +710,35 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
           ref.read(authControllerProvider).state.session,
           'RECIPE_VIEW',
         ))
-          const PopupMenuItem(value: 'recipe', child: Text('Công thức')),
+          PopupMenuItem(value: 'recipe', child: Text(l10n.menuActionRecipe)),
         if (update) ...[
-          const PopupMenuItem(value: 'edit', child: Text('Sửa thông tin')),
+          PopupMenuItem(value: 'edit', child: Text(l10n.menuActionEditInfo)),
           PopupMenuItem(
             value: 'status',
-            child: Text(item.active ? 'Ngừng kinh doanh' : 'Bật kinh doanh'),
+            child: Text(
+              item.active ? l10n.menuStatusInactive : l10n.menuActionEnableItem,
+            ),
           ),
           PopupMenuItem(
             value: 'availability',
             enabled: item.active,
             child: Text(
               !item.active
-                  ? 'Bật món để đổi có hàng'
+                  ? l10n.menuEnableToChangeAvailability
                   : item.availabilityStatus == AvailabilityStatus.available
-                  ? 'Báo hết hàng'
-                  : 'Báo còn hàng',
+                  ? l10n.menuActionMarkOutOfStock
+                  : l10n.menuActionMarkAvailable,
             ),
           ),
-          const PopupMenuItem(value: 'group', child: Text('Chuyển nhóm')),
+          PopupMenuItem(value: 'group', child: Text(l10n.menuActionMoveGroup)),
         ],
         // Kept apart and in red so it is never tapped instead of a neighbour.
         if (delete) ...[
           const PopupMenuDivider(),
-          PopupMenuItem(value: 'delete', child: _dangerText('Xóa món')),
+          PopupMenuItem(
+            value: 'delete',
+            child: _dangerText(l10n.menuDeleteItemLabel),
+          ),
         ],
       ],
     );
@@ -733,6 +750,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
   /// One row of the group list: name, display order and state open the
   /// group; the ⋯ actions sit apart on the right.
   Widget _groupCard(MenuGroup group, bool update, bool delete, bool busy) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return InkWell(
@@ -764,7 +782,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Thứ tự hiển thị: ${group.displayOrder}',
+                    l10n.menuDisplayOrderLabel(group.displayOrder),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -772,7 +790,9 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   MenuBadge(
-                    label: group.active ? 'Đang hoạt động' : 'Ngừng hoạt động',
+                    label: group.active
+                        ? l10n.menuGroupActive
+                        : l10n.menuGroupInactive,
                     positive: group.active,
                     icon: group.active
                         ? Icons.check_circle_outline
@@ -783,18 +803,25 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
             ),
             _actions(busy, (action) => _groupAction(group, action), [
               if (update) ...[
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'edit',
-                  child: Text('Sửa thông tin'),
+                  child: Text(l10n.menuActionEditInfo),
                 ),
                 PopupMenuItem(
                   value: 'status',
-                  child: Text(group.active ? 'Ngừng hoạt động' : 'Bật nhóm'),
+                  child: Text(
+                    group.active
+                        ? l10n.menuGroupInactive
+                        : l10n.menuActionEnableGroup,
+                  ),
                 ),
               ],
               if (delete) ...[
                 const PopupMenuDivider(),
-                PopupMenuItem(value: 'delete', child: _dangerText('Xóa nhóm')),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: _dangerText(l10n.menuDeleteGroupLabel),
+                ),
               ],
             ]),
           ],
@@ -821,7 +848,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
       : entries.isEmpty
       ? const SizedBox.shrink()
       : PopupMenuButton<String>(
-          tooltip: 'Thao tác',
+          tooltip: context.l10n.menuActionTooltip,
           onSelected: selected,
           itemBuilder: (_) => entries,
         );

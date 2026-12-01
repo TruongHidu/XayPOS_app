@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/environment.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/platform/external_link_opener.dart';
 import '../../../../app/theme/app_tokens.dart';
 
@@ -41,17 +42,18 @@ class SupportLinks extends ConsumerWidget {
       }
     }
 
+    final l10n = context.l10n;
     final web = website;
     Widget footer(bool stack) => SupportFooter(
       phone: _phone,
       onCall: () => open(
         Uri(scheme: 'tel', path: _phone.replaceAll(RegExp(r'[^0-9+]'), '')),
-        'Không mở được trình gọi. Hotline: $_phone',
+        l10n.authSupportCallFailed(_phone),
       ),
       webLabel: web?.host.replaceFirst('www.', ''),
       onWeb: web == null
           ? null
-          : () => open(web, 'Không mở được trang ${web.host}.'),
+          : () => open(web, l10n.authSupportWebFailed(web.host)),
       stackActions: stack,
     );
     // A known answer skips the LayoutBuilder, which cannot report an
@@ -93,13 +95,14 @@ class SupportFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final actions = [
       _FooterAction(
         key: const ValueKey('support-call'),
         icon: Icons.phone_outlined,
-        text: 'Gọi ',
+        text: l10n.authSupportCallPrefix,
         highlightedText: phone,
-        semanticsLabel: 'Gọi hotline $phone',
+        semanticsLabel: l10n.authSupportCallSemantics(phone),
         onTap: onCall,
       ),
       if (webLabel != null && onWeb != null)
@@ -108,7 +111,7 @@ class SupportFooter extends StatelessWidget {
           icon: Icons.language,
           text: '',
           highlightedText: webLabel,
-          semanticsLabel: 'Mở trang web $webLabel',
+          semanticsLabel: l10n.authSupportWebSemantics(webLabel!),
           onTap: onWeb!,
         ),
     ];
@@ -134,8 +137,8 @@ class SupportFooter extends StatelessWidget {
           ),
         Text(
           webLabel == null
-              ? 'Cần hỗ trợ? Gọi hotline Xây POS'
-              : 'Cần hỗ trợ? Gọi hoặc truy cập trang Xây POS',
+              ? l10n.authSupportHintPhoneOnly
+              : l10n.authSupportHintPhoneAndWeb,
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,

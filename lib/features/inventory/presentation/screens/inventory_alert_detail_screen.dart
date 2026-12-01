@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../domain/entities/inventory_quantity.dart';
@@ -16,14 +17,13 @@ class InventoryAlertDetailScreen extends ConsumerWidget {
   final String id;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canViewInventoryAlerts(session)) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Bạn cần quyền xem kho và tính năng cảnh báo tồn thấp để mở màn hình này.',
-          ),
+          padding: const EdgeInsets.all(24),
+          child: Text(l10n.invNoAlertAccessScreen),
         ),
       );
     }
@@ -67,7 +67,7 @@ class InventoryAlertDetailScreen extends ConsumerWidget {
                   Align(
                     alignment: Alignment.centerRight,
                     child: IconButton(
-                      tooltip: 'Tải lại cảnh báo',
+                      tooltip: l10n.invReloadAlertTooltip,
                       onPressed: c.loading || c.busy ? null : c.load,
                       icon: const Icon(Icons.refresh),
                     ),
@@ -79,11 +79,9 @@ class InventoryAlertDetailScreen extends ConsumerWidget {
                     retry: c.loading || c.busy ? null : c.load,
                   ),
                   if (c.requiresReview)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        'Kết quả cần được đối chiếu. Tải lại cảnh báo trước khi xác nhận tiếp.',
-                      ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(l10n.invAlertRequiresReview),
                     ),
                   if (row != null) ...[
                     Text(
@@ -93,13 +91,15 @@ class InventoryAlertDetailScreen extends ConsumerWidget {
                       ),
                     ),
                     if (row.ingredientSku != null) Text(row.ingredientSku!),
-                    Text('Kho: ${row.warehouseName} · ${row.warehouseCode}'),
+                    Text(
+                      l10n.invWarehousePrefix(
+                        '${row.warehouseName} · ${row.warehouseCode}',
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     Wrap(children: [InventoryAlertBadge(row.status)]),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Đây là một đợt cảnh báo đã lưu. Xác nhận đã xem không làm thay đổi số dư hoặc chứng từ kho.',
-                    ),
+                    Text(l10n.invAlertEpisodeHint),
                     if (AccessPolicy.canAcknowledgeInventoryAlert(session) &&
                         row.status.code == 'OPEN')
                       Padding(
@@ -120,9 +120,9 @@ class InventoryAlertDetailScreen extends ConsumerWidget {
                                       ScaffoldMessenger.of(
                                         context,
                                       ).showSnackBar(
-                                        const SnackBar(
+                                        SnackBar(
                                           content: Text(
-                                            'Đã xác nhận đã xem cảnh báo.',
+                                            l10n.invAlertAcknowledgedSnackbar,
                                           ),
                                         ),
                                       );
@@ -130,19 +130,21 @@ class InventoryAlertDetailScreen extends ConsumerWidget {
                                   }
                                 : null,
                             icon: const Icon(Icons.done_all),
-                            label: const Text('Xác nhận đã xem'),
+                            label: Text(l10n.invAcknowledgeAlert),
                           ),
                         ),
                       ),
                     const SizedBox(height: 24),
                     Text(
-                      'Tại thời điểm phát cảnh báo',
+                      l10n.invAtTriggerTime,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
-                      'Phát lúc ${alertMoment(row.triggeredAt)}. Tên, SKU, đơn vị và ngưỡng bên dưới được giữ theo lịch sử.',
+                      l10n.invTriggeredSnapshotHint(
+                        alertMoment(row.triggeredAt),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     ResponsiveColumns(
@@ -150,12 +152,12 @@ class InventoryAlertDetailScreen extends ConsumerWidget {
                       maxColumns: 2,
                       children: [
                         metric(
-                          'Tồn vật lý lúc phát',
+                          l10n.invPhysicalAtTrigger,
                           row.quantityAtTrigger,
                           row.unit,
                         ),
                         metric(
-                          'Ngưỡng lúc phát',
+                          l10n.invThresholdAtTrigger,
                           row.thresholdQuantity,
                           row.unit,
                         ),
@@ -163,20 +165,18 @@ class InventoryAlertDetailScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      'Số dư hiện tại',
+                      l10n.invCurrentBalanceTitle,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const Text(
-                      'Số tồn ở lần tải gần nhất. Cảnh báo dựa trên tồn thực tế; hàng đang giữ cho đơn làm giảm số khả dụng.',
-                    ),
+                    Text(l10n.invCurrentBalanceHint),
                     const SizedBox(height: 12),
                     if (row.currentQuantity == null)
-                      const Card(
+                      Card(
                         child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text('Không còn dữ liệu so sánh'),
+                          padding: const EdgeInsets.all(16),
+                          child: Text(l10n.invNoComparisonData),
                         ),
                       )
                     else
@@ -184,11 +184,23 @@ class InventoryAlertDetailScreen extends ConsumerWidget {
                         minColumnWidth: 240,
                         maxColumns: 4,
                         children: [
-                          metric('Tồn vật lý', row.currentQuantity!, row.unit),
-                          metric('Đang giữ', row.reservedQuantity!, row.unit),
-                          metric('Khả dụng', row.availableQuantity!, row.unit),
                           metric(
-                            'Ngưỡng hiện tại',
+                            l10n.invPhysicalStock,
+                            row.currentQuantity!,
+                            row.unit,
+                          ),
+                          metric(
+                            l10n.invReservedCol,
+                            row.reservedQuantity!,
+                            row.unit,
+                          ),
+                          metric(
+                            l10n.invAvailableShort,
+                            row.availableQuantity!,
+                            row.unit,
+                          ),
+                          metric(
+                            l10n.invCurrentThreshold,
                             row.currentMinQuantity!,
                             row.unit,
                           ),
@@ -196,23 +208,36 @@ class InventoryAlertDetailScreen extends ConsumerWidget {
                       ),
                     const SizedBox(height: 24),
                     Text(
-                      'Lịch sử đợt cảnh báo',
+                      l10n.invAlertHistoryTitle,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text('Phát: ${alertMoment(row.triggeredAt)}'),
+                    Text(l10n.invTriggeredLabel(alertMoment(row.triggeredAt))),
                     if (row.acknowledgedAt != null) ...[
-                      Text('Đã xem: ${alertMoment(row.acknowledgedAt!)}'),
-                      SelectableText('Người xác nhận: ${row.acknowledgedBy}'),
+                      Text(
+                        l10n.invAcknowledgedLabel(
+                          alertMoment(row.acknowledgedAt!),
+                        ),
+                      ),
+                      SelectableText(
+                        l10n.invAcknowledgedBy(row.acknowledgedBy ?? ''),
+                      ),
                     ],
                     if (row.resolvedAt != null) ...[
-                      Text('Kết thúc: ${alertMoment(row.resolvedAt!)}'),
-                      Text('Lý do: ${row.resolutionReason!.label}'),
+                      Text(l10n.invResolvedLabel(alertMoment(row.resolvedAt!))),
+                      Text(
+                        l10n.invResolutionReason(
+                          inventoryAlertResolutionLabel(
+                            row.resolutionReason!,
+                            l10n,
+                          ),
+                        ),
+                      ),
                     ],
                     if (row.acknowledgedAt == null)
-                      const Text('Chưa có xác nhận đã xem.'),
+                      Text(l10n.invNotAcknowledgedYet),
                     const SizedBox(height: 20),
                     Wrap(
                       spacing: 8,
@@ -226,7 +251,7 @@ class InventoryAlertDetailScreen extends ConsumerWidget {
                             ),
                           ),
                           icon: const Icon(Icons.history),
-                          label: const Text('Lịch sử giao dịch'),
+                          label: Text(l10n.invTransactionHistory),
                         ),
                       ],
                     ),

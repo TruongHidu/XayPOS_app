@@ -8,6 +8,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
@@ -111,14 +112,15 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
           refreshing: _refreshing,
           onRefresh: _refresh,
         );
+        final l10n = context.l10n;
         final revenue = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SectionHeader(
-              'Doanh thu hôm nay',
+              l10n.overviewTodayRevenue,
               trailing: TextButton(
                 onPressed: () => context.go(AppRoutes.dailyRevenue),
-                child: const Text('Xem chi tiết'),
+                child: Text(l10n.overviewViewDetail),
               ),
               padding: const EdgeInsets.only(bottom: AppSpacing.xs),
             ),
@@ -137,9 +139,9 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SectionHeader(
-                    'Đang diễn ra',
-                    padding: EdgeInsets.only(bottom: AppSpacing.sm),
+                  SectionHeader(
+                    l10n.overviewLiveNow,
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   ),
                   _LiveGroup(rows: ordered),
                 ],
@@ -206,6 +208,7 @@ class _Today extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -223,7 +226,7 @@ class _Today extends StatelessWidget {
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: 'Hôm nay, ',
+                      text: l10n.overviewTodayPrefix,
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         color: theme.colorScheme.onSurface,
@@ -232,7 +235,9 @@ class _Today extends StatelessWidget {
                     TextSpan(text: formatLocalDate(DateTime.now())),
                     if (at != null)
                       TextSpan(
-                        text: ' · Cập nhật ${two(at.hour)}:${two(at.minute)}',
+                        text: l10n.overviewUpdatedAt(
+                          '${two(at.hour)}:${two(at.minute)}',
+                        ),
                       ),
                   ],
                 ),
@@ -257,7 +262,7 @@ class _Today extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Làm mới',
+          tooltip: l10n.commonRefresh,
           onPressed: refreshing ? null : onRefresh,
           icon: refreshing
               ? const SizedBox.square(
@@ -289,6 +294,7 @@ class _Revenue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final envelope = report.data;
     if (envelope == null) {
       if (report.failure != null && !report.isLoading) {
@@ -304,39 +310,42 @@ class _Revenue extends StatelessWidget {
     final phone = layout == _RevenueLayout.phone;
     final small = phone ? StatTileSize.compact : StatTileSize.regular;
     final collected = ReportKpiCard.money(
-      title: 'Tiền đã thu',
+      title: l10n.overviewCollectedAmount,
       money: data.collections.collectedAmount,
       icon: Icons.account_balance_wallet_outlined,
       color: AppColors.info,
-      secondaryText:
-          '${data.collections.successfulPaymentCount} giao dịch thành công',
+      secondaryText: l10n.overviewSuccessfulPayments(
+        data.collections.successfulPaymentCount,
+      ),
       size: phone ? StatTileSize.large : StatTileSize.regular,
     );
     final others = [
       ReportKpiCard.count(
-        title: 'Đơn hoàn tất',
+        title: l10n.overviewCompletedOrders,
         count: data.orders.completedOrderCount,
         icon: Icons.check_circle_outline,
         color: AppColors.success,
-        unit: 'đơn',
-        secondaryText: 'Đã tạo ${data.orders.createdOrderCount} đơn',
+        unit: l10n.overviewOrderUnit,
+        secondaryText: l10n.overviewCreatedOrders(
+          data.orders.createdOrderCount,
+        ),
         size: small,
       ),
       ReportKpiCard.money(
-        title: 'Giá trị TB / đơn',
+        title: l10n.overviewAvgOrderValue,
         money: data.orders.averageCompletedOrderValue,
         icon: Icons.trending_up,
         color: AppColors.primary,
         size: small,
       ),
       ReportKpiCard.count(
-        title: 'Đơn đã hủy',
+        title: l10n.overviewCancelledOrders,
         count: data.orders.cancelledOrderCount,
         icon: Icons.cancel_outlined,
         color: data.orders.cancelledOrderCount > 0
             ? AppColors.danger
             : Theme.of(context).colorScheme.onSurfaceVariant,
-        unit: 'đơn',
+        unit: l10n.overviewOrderUnit,
         size: small,
       ),
     ];
@@ -383,6 +392,7 @@ class _Problem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final danger = context.tone(AppTone.danger);
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -403,7 +413,7 @@ class _Problem extends StatelessWidget {
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
-                'Chưa tải được doanh thu. $message',
+                l10n.overviewRevenueLoadFailed(message),
                 style: Theme.of(
                   context,
                 ).textTheme.bodyMedium?.copyWith(color: danger.foreground),
@@ -411,7 +421,7 @@ class _Problem extends StatelessWidget {
             ),
             TextButton(
               onPressed: busy ? null : onRetry,
-              child: const Text('Thử lại'),
+              child: Text(l10n.commonRetry),
             ),
           ],
         ),
@@ -465,6 +475,7 @@ class _LiveRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final large = MediaQuery.sizeOf(context).width >= AppBreakpoints.expanded;
@@ -472,7 +483,7 @@ class _LiveRow extends StatelessWidget {
     final accent = alert == null ? null : tone.foreground;
     return Semantics(
       button: true,
-      label: '$label: ${value ?? 'đang tải'}. $hint',
+      label: '$label: ${value ?? l10n.overviewLoadingValue}. $hint',
       excludeSemantics: true,
       child: Material(
         key: ValueKey('overview-$rowKey'),
@@ -544,6 +555,7 @@ class _TablesRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final tables = ref.watch(orderServiceContextProvider);
     final occupancy = tables.occupancy;
     final known =
@@ -551,13 +563,13 @@ class _TablesRow extends ConsumerWidget {
     return _LiveRow(
       rowKey: 'tables',
       icon: Icons.table_restaurant_outlined,
-      label: 'Bàn đang phục vụ',
+      label: l10n.overviewServingTables,
       value: !tables.tableAccess
-          ? 'Không có quyền'
+          ? l10n.overviewNoPermission
           : known
           ? '${occupancy.occupied}/${occupancy.total}'
           : null,
-      hint: 'Mở sơ đồ gọi món',
+      hint: l10n.overviewOpenOrderMap,
       route: AppRoutes.orderCreate,
     );
   }
@@ -568,13 +580,14 @@ class _TakeawayRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final count = ref.watch(takeawayCountProvider);
     return _LiveRow(
       rowKey: 'takeaway',
       icon: Icons.shopping_bag_outlined,
-      label: 'Đơn mang đi đang chờ',
+      label: l10n.overviewTakeawayWaiting,
       value: count?.toString(),
-      hint: 'Mở bảng đơn mang đi',
+      hint: l10n.overviewOpenTakeawayBoard,
       route: AppRoutes.takeaway,
     );
   }
@@ -585,14 +598,17 @@ class _QrRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final inbox = ref.watch(qrInboxProvider);
     final pending = inbox.pending.length;
     return _LiveRow(
       rowKey: 'qr',
       icon: Icons.qr_code_2,
-      label: 'Yêu cầu QR chờ duyệt',
+      label: l10n.overviewQrPending,
       value: inbox.failure != null && pending == 0 ? '—' : '$pending',
-      hint: inbox.failure != null ? 'Chưa đồng bộ được' : 'Duyệt tại Gọi món',
+      hint: inbox.failure != null
+          ? l10n.overviewNotSynced
+          : l10n.overviewApproveInOrder,
       route: AppRoutes.orderCreate,
       alert: pending > 0 ? AppTone.warning : null,
     );
@@ -604,15 +620,16 @@ class _LowStockRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final count = ref.watch(
       inventoryLowStockCountProvider.select((counter) => counter.count),
     );
     return _LiveRow(
       rowKey: 'low-stock',
       icon: Icons.inventory_2_outlined,
-      label: 'Nguyên liệu sắp hết',
+      label: l10n.overviewLowStockIngredients,
       value: count?.toString(),
-      hint: 'Mở danh sách tồn kho thấp',
+      hint: l10n.overviewOpenLowStockList,
       route: AppRoutes.inventoryLowStock,
       alert: (count ?? 0) > 0 ? AppTone.danger : null,
     );

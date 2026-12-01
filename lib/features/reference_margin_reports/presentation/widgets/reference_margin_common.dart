@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../reports/domain/entities/report_meta.dart';
 import '../../domain/entities/reference_margin_enums.dart';
 import '../controllers/reference_margin_reports_controller.dart';
+import 'reference_margin_format.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../core/ui/widgets/app_section_card.dart';
@@ -158,6 +160,7 @@ class MarginPanelView<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final value = panel.value;
     final Failure? failure = panel.failure;
     return Column(
@@ -173,27 +176,26 @@ class MarginPanelView<T> extends StatelessWidget {
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: panel.loading ? null : onRetry,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Thử lại'),
+                label: Text(l10n.commonRetry),
               ),
             ),
           ),
         if (value != null && panel.stale)
-          const MarginNotice(
+          MarginNotice(
             tone: MarginNoticeTone.warning,
-            message:
-                'Dữ liệu lần tải trước. Cần cập nhật để đối soát kết quả mới nhất.',
+            message: l10n.marginStaleNotice,
           ),
         if (value != null) builder(value),
         if (value == null && panel.loading)
           SizedBox(
             height: placeholderHeight,
-            child: const Center(
+            child: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 12),
-                  Text('Đang tải báo cáo…'),
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 12),
+                  Text(l10n.marginLoading),
                 ],
               ),
             ),
@@ -236,7 +238,7 @@ class MarginCoverageChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StatusBadge(
-    label: status.label,
+    label: marginCoverageStatusLabel(status, context.l10n),
     tone: marginCoverageTone(status),
     icon: marginCoverageIcon(status),
   );

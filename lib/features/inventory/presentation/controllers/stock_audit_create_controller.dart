@@ -1,4 +1,5 @@
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/inventory_entities.dart';
 import '../../domain/entities/stock_audit.dart';
@@ -64,7 +65,7 @@ class StockAuditCreateController extends StockAuditController {
 
   Future<Result<StockAuditDetail>> save() async {
     if (!canManage || busy || result != null) {
-      return const Error(InventoryController.denied);
+      return Error(InventoryController.denied);
     }
     if (intent == null) {
       final input = CreateStockAuditInput(
@@ -83,7 +84,7 @@ class StockAuditCreateController extends StockAuditController {
         'audit-create-warehouse',
         () => getWarehouse(input.warehouseId),
       );
-      if (!canManage) return const Error(InventoryController.denied);
+      if (!canManage) return Error(InventoryController.denied);
       checking = false;
       if (checked case Error(failure: final error)) {
         failure = error;
@@ -93,7 +94,7 @@ class StockAuditCreateController extends StockAuditController {
       final fresh = (checked as Success<Warehouse>).value;
       if (!fresh.active || fresh.id != input.warehouseId) {
         failure = InventoryController.invalid({
-          'warehouseId': 'Kho đã ngừng hoạt động hoặc không còn hợp lệ.',
+          'warehouseId': currentL10n.invErrWarehouseInactiveOrInvalid,
         });
         changed();
         return Error(failure!);
@@ -103,13 +104,13 @@ class StockAuditCreateController extends StockAuditController {
     final pending = intent!;
     const key = InventoryEvents.stockAuditCreateKey;
     if (!canManage || !events.lock(key)) {
-      return const Error(InventoryController.busy);
+      return Error(InventoryController.busy);
     }
     failure = null;
     changed();
     try {
       final response = await create(pending.key, pending.input);
-      if (!canManage) return const Error(InventoryController.denied);
+      if (!canManage) return Error(InventoryController.denied);
       switch (response) {
         case Success(value: final value):
           if (value.warehouseId != pending.input.warehouseId) {
@@ -129,7 +130,7 @@ class StockAuditCreateController extends StockAuditController {
         case Error(failure: final error):
           failure = error;
           await report(error);
-          if (!canManage) return const Error(InventoryController.denied);
+          if (!canManage) return Error(InventoryController.denied);
           if (InventoryController.unknown(error) ||
               error.code == 'IDEMPOTENCY_KEY_REUSED') {
             events.requireVerification(key, error);
@@ -143,7 +144,7 @@ class StockAuditCreateController extends StockAuditController {
         failure = InventoryController.invalidResponse;
         events.requireVerification(key, failure!);
       }
-      return const Error(InventoryController.invalidResponse);
+      return Error(InventoryController.invalidResponse);
     } finally {
       if (current) {
         events.unlock(key);

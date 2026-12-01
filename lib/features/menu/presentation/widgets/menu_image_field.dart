@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/images/image_sizing.dart';
 import '../providers/menu_image_picker.dart';
 import '../providers/menu_providers.dart';
@@ -43,7 +44,7 @@ class _MenuImageFieldState extends ConsumerState<MenuImageField> {
       case CameraAccess.granted:
         return true;
       case CameraAccess.denied:
-        setState(() => _error = 'Cần cho phép dùng máy ảnh để chụp ảnh món.');
+        setState(() => _error = context.l10n.menuCameraPermissionDenied);
       case CameraAccess.blocked:
         await _offerSettings();
     }
@@ -51,21 +52,20 @@ class _MenuImageFieldState extends ConsumerState<MenuImageField> {
   }
 
   Future<void> _offerSettings() async {
+    final l10n = context.l10n;
     final open = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Cần quyền máy ảnh'),
-        content: const Text(
-          'Ứng dụng đang bị chặn dùng máy ảnh. Hãy bật lại trong Cài đặt để chụp ảnh món.',
-        ),
+        title: Text(l10n.menuCameraPermissionTitle),
+        content: Text(l10n.menuCameraPermissionBlockedMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Để sau'),
+            child: Text(l10n.menuLater),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Mở Cài đặt'),
+            child: Text(l10n.menuOpenSettings),
           ),
         ],
       ),
@@ -88,10 +88,11 @@ class _MenuImageFieldState extends ConsumerState<MenuImageField> {
         await _offerSettings();
         return;
       }
+      final l10n = context.l10n;
       setState(
         () => _error = source == ImageSource.camera
-            ? 'Không mở được máy ảnh. Vui lòng thử lại.'
-            : 'Không mở được thư viện ảnh. Hãy cấp quyền cho ứng dụng trong Cài đặt.',
+            ? l10n.menuCameraOpenError
+            : l10n.menuGalleryOpenError,
       );
       return;
     }
@@ -135,6 +136,7 @@ class _MenuImageFieldState extends ConsumerState<MenuImageField> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final pending = widget.pending;
     final enabled = widget.enabled;
@@ -148,7 +150,7 @@ class _MenuImageFieldState extends ConsumerState<MenuImageField> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Ảnh món', style: theme.textTheme.labelLarge),
+              Text(l10n.menuItemImageLabel, style: theme.textTheme.labelLarge),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
@@ -160,20 +162,20 @@ class _MenuImageFieldState extends ConsumerState<MenuImageField> {
                         ? () => _pick(ImageSource.gallery)
                         : null,
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: const Text('Chọn ảnh'),
+                    label: Text(l10n.menuPickImage),
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('menu-image-camera'),
                     onPressed: enabled ? () => _pick(ImageSource.camera) : null,
                     icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                    label: const Text('Chụp ảnh'),
+                    label: Text(l10n.menuTakePhoto),
                   ),
                   if (pending != null || widget.url.isNotEmpty)
                     TextButton.icon(
                       key: const ValueKey('menu-image-clear'),
                       onPressed: enabled ? _clear : null,
                       icon: const Icon(Icons.delete_outline, size: 18),
-                      label: const Text('Xóa ảnh'),
+                      label: Text(l10n.menuRemoveImage),
                     ),
                 ],
               ),
@@ -181,8 +183,8 @@ class _MenuImageFieldState extends ConsumerState<MenuImageField> {
               Text(
                 error ??
                     (pending != null
-                        ? 'Ảnh sẽ được tải lên khi lưu món.'
-                        : 'JPG, PNG hoặc WebP, tối đa 5 MB.'),
+                        ? l10n.menuImagePendingUpload
+                        : l10n.menuImageFormatHelper),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: error != null
                       ? AppColors.danger

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/account_deletion.dart';
 import '../../domain/use_cases/get_account_deletion_preview.dart';
@@ -43,7 +44,7 @@ class AccountDeletionController extends ChangeNotifier {
     }
     if (failure.type == FailureType.invalidCredentials ||
         failure.code == 'INVALID_CREDENTIALS') {
-      return 'Mật khẩu hiện tại không đúng.';
+      return currentL10n.authDeletionCurrentPasswordWrong;
     }
     return null;
   }
@@ -123,40 +124,42 @@ class AccountDeletionController extends ChangeNotifier {
   }) async {
     final currentPreview = _preview;
     if (currentPreview == null || _submitting) return null;
+    final l10n = currentL10n;
     if (currentPassword.isEmpty) {
-      _submitFailure = const Failure(
+      _submitFailure = Failure(
         type: FailureType.validation,
-        message: 'Vui lòng nhập mật khẩu hiện tại.',
-        fieldErrors: {'currentPassword': 'Vui lòng nhập mật khẩu hiện tại.'},
+        message: l10n.authDeletionCurrentPasswordRequired,
+        fieldErrors: {
+          'currentPassword': l10n.authDeletionCurrentPasswordRequired,
+        },
       );
       _notify();
       return null;
     }
     if (currentPassword.length > 200) {
-      _submitFailure = const Failure(
+      _submitFailure = Failure(
         type: FailureType.validation,
-        message: 'Mật khẩu tối đa 200 ký tự.',
-        fieldErrors: {'currentPassword': 'Mật khẩu tối đa 200 ký tự.'},
+        message: l10n.authDeletionPasswordMaxLength,
+        fieldErrors: {'currentPassword': l10n.authDeletionPasswordMaxLength},
       );
       _notify();
       return null;
     }
     final trimmedReason = reason?.trim();
     if (trimmedReason != null && trimmedReason.length > 500) {
-      _submitFailure = const Failure(
+      _submitFailure = Failure(
         type: FailureType.validation,
-        message: 'Lý do tối đa 500 ký tự.',
-        fieldErrors: {'reason': 'Lý do tối đa 500 ký tự.'},
+        message: l10n.authDeletionReasonMaxLength,
+        fieldErrors: {'reason': l10n.authDeletionReasonMaxLength},
       );
       _notify();
       return null;
     }
     if (currentPreview.requiresRestaurantConfirmation &&
         !_confirmRestaurantDeletion) {
-      _submitFailure = const Failure(
+      _submitFailure = Failure(
         type: FailureType.validation,
-        message:
-            'Vui lòng xác nhận xóa toàn bộ nhà hàng và các tài khoản nhân viên trước khi tiếp tục.',
+        message: l10n.errRestaurantDeletionConfirmationRequired,
       );
       _notify();
       return null;

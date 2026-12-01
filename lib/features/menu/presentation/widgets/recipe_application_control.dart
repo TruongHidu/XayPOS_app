@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/menu_item.dart';
 import '../providers/recipe_providers.dart';
 
@@ -16,6 +17,7 @@ class RecipeApplicationControl extends ConsumerWidget {
   final MenuItem? initialMenuItem;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canMenu(session, 'MENU_VIEW')) {
       return const SizedBox.shrink();
@@ -27,7 +29,9 @@ class RecipeApplicationControl extends ConsumerWidget {
           : Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                'Sử dụng công thức: ${item.recipeEnabled ? "Đang bật" : "Đang tắt"}',
+                item.recipeEnabled
+                    ? l10n.recipeApplicationOnLine
+                    : l10n.recipeApplicationOffLine,
               ),
             );
     }
@@ -36,12 +40,10 @@ class RecipeApplicationControl extends ConsumerWidget {
     final item = controller.item;
     if (item?.trackInventory == true) {
       // Leaving DIRECT must clear both flags in one PATCH, which this toggle can't.
-      return const Padding(
-        key: ValueKey('recipe-application-direct'),
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Text(
-          'Món đang trừ tồn trực tiếp nên chưa dùng công thức. Hãy đổi cách theo dõi tồn kho trong “Sửa thông tin”.',
-        ),
+      return Padding(
+        key: const ValueKey('recipe-application-direct'),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(l10n.recipeApplicationDirectNotice),
       );
     }
     final enabled = item?.recipeEnabled ?? false;
@@ -62,13 +64,13 @@ class RecipeApplicationControl extends ConsumerWidget {
             const LinearProgressIndicator(),
           SwitchListTile(
             key: const ValueKey('recipe-application-switch'),
-            title: const Text('Sử dụng công thức'),
+            title: Text(l10n.menuInventoryModeRecipe),
             subtitle: Text(
               item == null
-                  ? 'Chưa tải được cấu hình món.'
+                  ? l10n.recipeMenuConfigNotLoaded
                   : enabled
-                  ? 'Đang dùng công thức cho những lượt gửi món tiếp theo.'
-                  : 'Đang tắt. Các phiên bản công thức vẫn được giữ.',
+                  ? l10n.recipeApplicationEnabledSubtitle
+                  : l10n.recipeApplicationDisabledSubtitle,
             ),
             value: enabled,
             onChanged: allowed ? (value) => controller.setEnabled(value) : null,
@@ -78,8 +80,8 @@ class RecipeApplicationControl extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Text(
                 !AccessPolicy.canMenu(session, 'MENU_UPDATE')
-                    ? 'Cần quyền cập nhật món để thay đổi lựa chọn này.'
-                    : 'Cần tính năng quản lý công thức để bật. Bạn vẫn có thể tắt nếu món đang sử dụng công thức.',
+                    ? l10n.menuUpdatePermissionRequired
+                    : l10n.recipeApplicationFeatureRequired,
               ),
             ),
           if (controller.failure != null)
@@ -99,7 +101,7 @@ class RecipeApplicationControl extends ConsumerWidget {
                     ? null
                     : controller.load,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Tải lại cấu hình món'),
+                label: Text(l10n.recipeReloadMenuConfig),
               ),
             ),
         ],

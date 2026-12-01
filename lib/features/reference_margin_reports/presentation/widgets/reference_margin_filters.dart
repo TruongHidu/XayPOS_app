@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../order/domain/entities/order_entities.dart' show ServiceType;
 import '../../../reports/domain/entities/report_date.dart';
 import '../../../reports/domain/entities/report_enums.dart';
 import '../../domain/entities/reference_margin_filters.dart';
 import 'reference_margin_common.dart';
+import 'reference_margin_format.dart';
 
 /// Edits the draft query only; nothing is fetched until Apply.
 class MarginFilters extends StatefulWidget {
@@ -65,6 +67,7 @@ class _MarginFiltersState extends State<MarginFilters> {
   }
 
   Future<void> _pickRange() async {
+    final l10n = context.l10n;
     final range = widget.filter.range;
     final picked = await showDateRangePicker(
       context: context,
@@ -74,7 +77,7 @@ class _MarginFiltersState extends State<MarginFilters> {
       ),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      helpText: 'Chọn khoảng ngày hoàn tất (tối đa 366 ngày)',
+      helpText: l10n.marginDateRangeHelp,
     );
     if (!mounted || picked == null) return;
     widget.onRangeChanged(
@@ -93,15 +96,16 @@ class _MarginFiltersState extends State<MarginFilters> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final filter = widget.filter;
     final compact = widget.layout == MarginLayout.compact;
     final presets = <(String, ReportDateRange)>[
-      ('Hôm nay', ReportDateRange.today()),
-      ('Hôm qua', ReportDateRange.yesterday()),
-      ('7 ngày qua', ReportDateRange.last7Days()),
-      ('30 ngày qua', ReportDateRange.last30Days()),
-      ('Tháng này', ReportDateRange.thisMonth()),
+      (l10n.reportPresetToday, ReportDateRange.today()),
+      (l10n.reportPresetYesterday, ReportDateRange.yesterday()),
+      (l10n.reportPresetLast7Days, ReportDateRange.last7Days()),
+      (l10n.reportPresetLast30Days, ReportDateRange.last30Days()),
+      (l10n.reportPresetThisMonth, ReportDateRange.thisMonth()),
     ];
     final range = filter.range;
     final dateButton = OutlinedButton.icon(
@@ -113,7 +117,11 @@ class _MarginFiltersState extends State<MarginFilters> {
       onPressed: _pickRange,
       icon: const Icon(Icons.date_range),
       label: Text(
-        '${range.fromDate.formatDisplay()} – ${range.toDate.formatDisplay()} (${range.daysCount} ngày)',
+        l10n.marginDateRangeDisplay(
+          range.fromDate.formatDisplay(),
+          range.toDate.formatDisplay(),
+          range.daysCount,
+        ),
       ),
     );
     final extras = [
@@ -125,11 +133,11 @@ class _MarginFiltersState extends State<MarginFilters> {
           FilteringTextInputFormatter.allow(RegExp('[a-zA-Z]')),
           LengthLimitingTextInputFormatter(3),
         ],
-        decoration: const InputDecoration(
-          labelText: 'Mã tiền tệ',
-          hintText: 'Mặc định nhà hàng',
-          prefixIcon: Icon(Icons.monetization_on_outlined),
-          border: OutlineInputBorder(),
+        decoration: InputDecoration(
+          labelText: l10n.marginCurrencyLabel,
+          hintText: l10n.marginCurrencyHint,
+          prefixIcon: const Icon(Icons.monetization_on_outlined),
+          border: const OutlineInputBorder(),
         ),
         onChanged: (value) => widget.onCurrencyChanged(
           value.trim().isEmpty ? null : value.trim().toUpperCase(),
@@ -141,14 +149,20 @@ class _MarginFiltersState extends State<MarginFilters> {
         isExpanded: true,
         isDense: false,
         itemHeight: null,
-        decoration: const InputDecoration(
-          labelText: 'Loại phục vụ',
-          border: OutlineInputBorder(),
+        decoration: InputDecoration(
+          labelText: l10n.marginServiceTypeLabel,
+          border: const OutlineInputBorder(),
         ),
-        items: const [
-          DropdownMenuItem(value: null, child: Text('Tất cả')),
-          DropdownMenuItem(value: ServiceType.dineIn, child: Text('Tại bàn')),
-          DropdownMenuItem(value: ServiceType.takeaway, child: Text('Mang đi')),
+        items: [
+          DropdownMenuItem(value: null, child: Text(l10n.commonAll)),
+          DropdownMenuItem(
+            value: ServiceType.dineIn,
+            child: Text(l10n.orderLabelServiceDineIn),
+          ),
+          DropdownMenuItem(
+            value: ServiceType.takeaway,
+            child: Text(l10n.orderLabelServiceTakeaway),
+          ),
         ],
         onChanged: widget.onServiceChanged,
       ),
@@ -158,14 +172,17 @@ class _MarginFiltersState extends State<MarginFilters> {
         isExpanded: true,
         isDense: false,
         itemHeight: null,
-        decoration: const InputDecoration(
-          labelText: 'Kênh tạo đơn',
-          border: OutlineInputBorder(),
+        decoration: InputDecoration(
+          labelText: l10n.marginSourceChannelLabel,
+          border: const OutlineInputBorder(),
         ),
         items: [
-          const DropdownMenuItem(value: null, child: Text('Tất cả')),
+          DropdownMenuItem(value: null, child: Text(l10n.commonAll)),
           for (final source in ReportSourceChannel.values)
-            DropdownMenuItem(value: source, child: Text(source.label)),
+            DropdownMenuItem(
+              value: source,
+              child: Text(marginSourceChannelLabel(source, l10n)),
+            ),
         ],
         onChanged: widget.onSourceChanged,
       ),
@@ -181,7 +198,7 @@ class _MarginFiltersState extends State<MarginFilters> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Chọn nhanh',
+            l10n.reportQuickSelect,
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -211,8 +228,8 @@ class _MarginFiltersState extends State<MarginFilters> {
                 childrenPadding: const EdgeInsets.only(bottom: 8),
                 title: Text(
                   _extraCount == 0
-                      ? 'Bộ lọc khác'
-                      : 'Bộ lọc khác ($_extraCount đang chọn)',
+                      ? l10n.marginMoreFilters
+                      : l10n.marginMoreFiltersCount(_extraCount),
                 ),
                 children: [extraGrid],
               ),
@@ -242,7 +259,7 @@ class _MarginFiltersState extends State<MarginFilters> {
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        'Có thay đổi chưa áp dụng',
+                        l10n.marginDirtyFilters,
                         style: TextStyle(color: theme.colorScheme.tertiary),
                       ),
                     ),
@@ -251,7 +268,7 @@ class _MarginFiltersState extends State<MarginFilters> {
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: widget.busy ? null : widget.onReset,
-                child: const Text('Đặt lại'),
+                child: Text(l10n.commonReset),
               ),
               OutlinedButton.icon(
                 key: const ValueKey('margin-refresh'),
@@ -260,14 +277,14 @@ class _MarginFiltersState extends State<MarginFilters> {
                 ),
                 onPressed: widget.busy ? null : widget.onRefresh,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Làm mới'),
+                label: Text(l10n.commonRefresh),
               ),
               FilledButton.icon(
                 key: const ValueKey('margin-apply'),
                 style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: widget.busy ? null : widget.onApply,
                 icon: const Icon(Icons.filter_alt_outlined),
-                label: const Text('Áp dụng'),
+                label: Text(l10n.commonApply),
               ),
             ],
           ),

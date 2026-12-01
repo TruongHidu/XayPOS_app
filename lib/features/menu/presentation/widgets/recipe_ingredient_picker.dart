@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
 import '../../domain/entities/ingredient.dart';
 import '../providers/recipe_providers.dart';
@@ -27,6 +28,7 @@ class _PickerState extends ConsumerState<RecipeIngredientPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final selector = ref.watch(
       recipeIngredientSelectorProvider(widget.menuItemId),
     );
@@ -38,29 +40,29 @@ class _PickerState extends ConsumerState<RecipeIngredientPicker> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Chọn nguyên liệu',
+              l10n.recipePickerTitle,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
             if (!selector.canRead)
-              const RecipeNotice(
-                message:
-                    'Cần quyền xem nguyên liệu để tìm hoặc thay nguyên liệu.',
-              )
+              RecipeNotice(message: l10n.recipePickerPermissionRequired)
             else ...[
               TextFormField(
                 key: const ValueKey('recipe-picker-search'),
                 initialValue: selector.query.q,
-                decoration: const InputDecoration(
-                  labelText: 'Tìm tên hoặc SKU',
-                  prefixIcon: Icon(Icons.search),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.recipePickerSearchHint,
+                  prefixIcon: const Icon(Icons.search),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: selector.search,
               ),
               const SizedBox(height: 8),
               Text(
-                'Đã chọn thêm ${_selected.length}/${widget.maxSelection} nguyên liệu',
+                l10n.recipePickerSelectedCount(
+                  _selected.length,
+                  widget.maxSelection,
+                ),
               ),
               if (selector.loading) const LinearProgressIndicator(),
               if (selector.failure != null)
@@ -69,7 +71,7 @@ class _PickerState extends ConsumerState<RecipeIngredientPicker> {
                   error: true,
                   action: TextButton(
                     onPressed: selector.load,
-                    child: const Text('Thử lại'),
+                    child: Text(l10n.commonRetry),
                   ),
                 ),
               Flexible(
@@ -79,9 +81,9 @@ class _PickerState extends ConsumerState<RecipeIngredientPicker> {
                       if (selector.rows.isEmpty &&
                           !selector.loading &&
                           selector.failure == null)
-                        const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text('Không có nguyên liệu phù hợp.'),
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(l10n.recipePickerEmpty),
                         ),
                       for (final item in selector.rows)
                         CheckboxListTile(
@@ -91,10 +93,10 @@ class _PickerState extends ConsumerState<RecipeIngredientPicker> {
                           subtitle: Text(
                             [
                               if (item.sku?.isNotEmpty == true)
-                                'SKU: ${item.sku}',
-                              'Đơn vị: ${item.baseUnit}',
+                                l10n.menuSkuLine(item.sku!),
+                              l10n.recipeUnitHelper(item.baseUnit),
                               if (widget.selectedIds.contains(item.id))
-                                'Đã có trong công thức',
+                                l10n.recipePickerAlreadyInRecipe,
                             ].join(' • '),
                           ),
                           value:
@@ -123,17 +125,20 @@ class _PickerState extends ConsumerState<RecipeIngredientPicker> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   IconButton(
-                    tooltip: 'Trang trước',
+                    tooltip: l10n.recipePickerPrevPage,
                     onPressed: selector.loading || selector.query.page == 0
                         ? null
                         : () => selector.setPage(selector.query.page - 1),
                     icon: const Icon(Icons.chevron_left),
                   ),
                   Text(
-                    'Trang ${selector.query.page + 1}/${selector.totalPages < 1 ? 1 : selector.totalPages}',
+                    l10n.menuPageSummary(
+                      selector.query.page + 1,
+                      selector.totalPages < 1 ? 1 : selector.totalPages,
+                    ),
                   ),
                   IconButton(
-                    tooltip: 'Trang sau',
+                    tooltip: l10n.recipePickerNextPage,
                     onPressed:
                         selector.loading ||
                             selector.query.page + 1 >= selector.totalPages
@@ -152,7 +157,7 @@ class _PickerState extends ConsumerState<RecipeIngredientPicker> {
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Hủy'),
+                  child: Text(l10n.commonCancelAlt),
                 ),
                 FilledButton(
                   onPressed: !selector.canRead || _selected.isEmpty
@@ -160,7 +165,7 @@ class _PickerState extends ConsumerState<RecipeIngredientPicker> {
                       : () => Navigator.of(
                           context,
                         ).pop(_selected.values.toList()),
-                  child: Text('Thêm ${_selected.length} nguyên liệu'),
+                  child: Text(l10n.recipePickerAddCount(_selected.length)),
                 ),
               ],
             ),

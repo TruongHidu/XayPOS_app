@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/table_entities.dart';
 import 'table_area_picker.dart';
@@ -48,33 +49,33 @@ class _TableCreationCheckState<T> extends State<TableCreationCheck<T>> {
   }
 
   @override
-  Widget build(BuildContext context) => TableFormLayout(
-    title: 'Kiểm tra kết quả tạo',
-    busy: _loading,
-    submitLabel: 'Đã kiểm tra, cho phép gửi lại',
-    onSubmit: _failure != null || _page == null
-        ? null
-        : () => Navigator.pop(context, true),
-    children: [
-      const Text(
-        'Nếu mục vừa tạo đã có trong danh sách, hãy đóng form để tránh tạo trùng. Chỉ gửi lại sau khi bạn đã kiểm tra kết quả dưới đây.',
-      ),
-      TableFailurePanel(
-        failure: _failure,
-        onReload: () => _load(_page?.page ?? 0),
-      ),
-      if (_page != null) ...[
-        for (final row in _page!.content)
-          ListTile(title: Text(widget.label(row))),
-        if (_page!.content.isEmpty)
-          const Text('Chưa tìm thấy kết quả phù hợp trên máy chủ.'),
-        TablePagination(
-          page: _page!.page,
-          pages: _page!.totalPages,
-          total: _page!.totalElements,
-          onPage: _load,
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return TableFormLayout(
+      title: l10n.tableCheckCreationTitle,
+      busy: _loading,
+      submitLabel: l10n.tableCheckCreationSubmit,
+      onSubmit: _failure != null || _page == null
+          ? null
+          : () => Navigator.pop(context, true),
+      children: [
+        Text(l10n.tableCheckCreationBody),
+        TableFailurePanel(
+          failure: _failure,
+          onReload: () => _load(_page?.page ?? 0),
         ),
+        if (_page != null) ...[
+          for (final row in _page!.content)
+            ListTile(title: Text(widget.label(row))),
+          if (_page!.content.isEmpty) Text(l10n.tableCheckCreationEmpty),
+          TablePagination(
+            page: _page!.page,
+            pages: _page!.totalPages,
+            total: _page!.totalElements,
+            onPage: _load,
+          ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 }

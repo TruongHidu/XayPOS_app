@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../domain/entities/table_entities.dart';
@@ -56,17 +57,17 @@ Future<void> tableAction(
     return;
   }
   final b = (result as Success<RestaurantTable>).value;
+  final l10n = context.l10n;
   final permission = action == 'open' ? 'TABLE_OPEN' : 'TABLE_UPDATE';
   final Widget child = switch (action) {
     'edit' => RestaurantTableForm(initial: b),
     'area' => TableAreaAssignment(initial: b),
     'open' => TableSessionForm(table: b),
     'delete' => TableConfirmation<RestaurantTable>(
-      title: 'Xóa bàn?',
+      title: l10n.tableDeleteConfirmTitle,
       permission: permission,
       initial: b,
-      describe: (v) =>
-          'Xóa ${v.code} • ${v.name}? Mã bàn vẫn được giữ sau khi xóa. Lịch sử phiên vẫn có thể xem.',
+      describe: (v) => l10n.tableDeleteConfirmBody(v.code, v.name),
       reload: () => c.getDetail(b.id),
       submit: (v) async {
         final r = await c.delete(v);
@@ -77,11 +78,17 @@ Future<void> tableAction(
       },
     ),
     _ => TableConfirmation<RestaurantTable>(
-      title: b.status == TableStatus.available ? 'Tắt bàn?' : 'Bật bàn?',
+      title: b.status == TableStatus.available
+          ? l10n.tableDisableTitle
+          : l10n.tableEnableTitle,
       permission: permission,
       initial: b,
-      describe: (v) =>
-          'Đổi ${v.code} sang ${b.status == TableStatus.available ? 'ngừng hoạt động' : 'hoạt động'}?',
+      describe: (v) => l10n.tableToggleStatusBody(
+        v.code,
+        b.status == TableStatus.available
+            ? l10n.tableStatusInactiveLower
+            : l10n.tableStatusActiveLower,
+      ),
       reload: () => c.getDetail(b.id),
       submit: (v) => c.setStatus(
         v,
@@ -110,6 +117,7 @@ Future<void> areaAction(
     return;
   }
   final b = (result as Success<TableArea>).value;
+  final l10n = context.l10n;
   final permission = action == 'detail' ? 'TABLE_VIEW' : 'TABLE_UPDATE';
   final Widget child = switch (action) {
     'detail' => TableFormLayout(
@@ -121,7 +129,9 @@ Future<void> areaAction(
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: StatusBadge(
-            label: b.active ? 'Đang hoạt động' : 'Ngừng hoạt động',
+            label: b.active
+                ? l10n.settingsStatusActive
+                : l10n.settingsStatusInactive,
             tone: b.active ? AppTone.success : AppTone.neutral,
             icon: b.active
                 ? Icons.check_circle_outline
@@ -129,32 +139,31 @@ Future<void> areaAction(
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Text(b.description ?? 'Chưa có mô tả'),
+        Text(b.description ?? l10n.tableNoDescription),
         const SizedBox(height: AppSpacing.sm),
         TableInfoRow(
           icon: Icons.format_list_numbered,
-          label: 'Thứ tự hiển thị',
+          label: l10n.tableDisplayOrder,
           value: '${b.displayOrder}',
         ),
         TableInfoRow(
           icon: Icons.event_outlined,
-          label: 'Tạo',
+          label: l10n.tableCreatedLabel,
           value: tableDate(b.createdAt),
         ),
         TableInfoRow(
           icon: Icons.update,
-          label: 'Cập nhật',
+          label: l10n.settingsTransferUpdatedLabel,
           value: tableDate(b.updatedAt),
         ),
       ],
     ),
     'edit' => TableAreaForm(initial: b),
     'delete' => TableConfirmation<TableArea>(
-      title: 'Xóa khu vực?',
+      title: l10n.tableDeleteAreaTitle,
       permission: permission,
       initial: b,
-      describe: (v) =>
-          'Xóa ${v.name}? Khu vực phải không còn bàn, kể cả bàn ngừng hoạt động.',
+      describe: (v) => l10n.tableDeleteAreaBody(v.name),
       reload: () => c.getDetail(b.id),
       submit: (v) async {
         final r = await c.delete(v);
@@ -165,11 +174,12 @@ Future<void> areaAction(
       },
     ),
     _ => TableConfirmation<TableArea>(
-      title: b.active ? 'Tắt khu vực?' : 'Bật khu vực?',
+      title: b.active ? l10n.tableDisableAreaTitle : l10n.tableEnableAreaTitle,
       permission: permission,
       initial: b,
-      describe: (v) =>
-          '${b.active ? 'Tắt' : 'Bật'} ${v.name}? Không thể tắt khi khu vực có phiên đang phục vụ.',
+      describe: (v) => b.active
+          ? l10n.tableDisableAreaBody(v.name)
+          : l10n.tableEnableAreaBody(v.name),
       reload: () => c.getDetail(b.id),
       submit: (v) => c.setStatus(v, !b.active),
     ),
@@ -230,7 +240,7 @@ class _TableActionMenuState extends ConsumerState<TableActionMenu> {
       return const SizedBox.shrink();
     }
     return IconButton(
-      tooltip: 'Thao tác cho ${t.name}',
+      tooltip: context.l10n.tableActionsFor(t.name),
       onPressed: _opening || busy ? null : _open,
       icon: const Icon(Icons.more_vert),
     );
@@ -248,10 +258,11 @@ class _TableActionSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final t = table;
-    const occupiedReason = 'Không đổi được khi bàn đang có khách';
+    final occupiedReason = l10n.tableOccupiedActionDisabled;
     Widget item(
       String value,
       IconData icon,
@@ -264,7 +275,7 @@ class _TableActionSheet extends StatelessWidget {
         enabled: enabled,
         leading: Icon(icon, color: color),
         title: Text(label, style: TextStyle(color: color)),
-        subtitle: enabled ? null : const Text(occupiedReason),
+        subtitle: enabled ? null : Text(occupiedReason),
         onTap: () => Navigator.of(context).pop(value),
       );
     }
@@ -297,37 +308,37 @@ class _TableActionSheet extends StatelessWidget {
             ),
           ),
           subtitle: Text(
-            '${t.code} · ${t.area?.name ?? 'Chưa gán khu vực'} · '
-            '${t.occupied ? 'Có khách' : 'Trống'}',
+            '${t.code} · ${t.area?.name ?? l10n.tableUnassignedArea} · '
+            '${t.occupied ? l10n.tableOccupied : l10n.tableEmpty}',
           ),
         ),
         const Divider(height: 1),
-        heading('Phục vụ'),
+        heading(l10n.tableSectionServing),
         if (canOpen)
-          item('open', Icons.play_circle_outline, 'Mở phiên phục vụ'),
-        item('history', Icons.history, 'Lịch sử phiên'),
-        heading('Cấu hình'),
-        item('detail', Icons.info_outline, 'Chi tiết bàn'),
+          item('open', Icons.play_circle_outline, l10n.tableOpenSessionTitle),
+        item('history', Icons.history, l10n.tableSessionHistoryShort),
+        heading(l10n.tableSectionConfig),
+        item('detail', Icons.info_outline, l10n.tableDetailTitle),
         if (canUpdate) ...[
-          item('edit', Icons.edit_outlined, 'Sửa thông tin'),
+          item('edit', Icons.edit_outlined, l10n.tableEditInfo),
           item(
             'area',
             Icons.layers_outlined,
-            'Gán / bỏ khu vực',
+            l10n.tableAssignOrClearArea,
             enabled: !t.occupied,
           ),
-          item('qr', Icons.qr_code_2, 'Quản lý QR'),
+          item('qr', Icons.qr_code_2, l10n.tableManageQrShort),
           const Divider(),
           item(
             'status',
             available ? Icons.pause_circle_outline : Icons.play_arrow_outlined,
-            available ? 'Tắt bàn' : 'Bật bàn',
+            available ? l10n.tableDisableAction : l10n.tableEnableAction,
             enabled: !t.occupied,
           ),
           item(
             'delete',
             Icons.delete_outline,
-            'Xóa bàn',
+            l10n.tableDeleteAction,
             enabled: !t.occupied,
             danger: true,
           ),

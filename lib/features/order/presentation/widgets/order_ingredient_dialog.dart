@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/controllers/scoped_read_controller.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../inventory/domain/entities/order_item_allocation.dart';
@@ -13,6 +14,7 @@ import '../../../inventory/presentation/widgets/stock_widgets.dart';
 import '../../domain/entities/order_entities.dart';
 import '../../domain/entities/order_recipe_snapshot.dart';
 import '../providers/order_recipe_snapshot_providers.dart';
+import 'order_labels.dart';
 import 'order_widgets.dart';
 import '../../../../app/theme/app_tokens.dart';
 
@@ -35,7 +37,11 @@ class OrderIngredientsButton extends ConsumerWidget {
       key: ValueKey('order-ingredients-${line.id}'),
       style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
       icon: const Icon(Icons.receipt_long_outlined),
-      label: Text(recipeAllowed ? 'Xem nguyên liệu' : 'Xem kho của món'),
+      label: Text(
+        recipeAllowed
+            ? context.l10n.orderViewIngredients
+            : context.l10n.orderViewItemStock,
+      ),
       onPressed: () => showOrderDialog<void>(
         context,
         ref,
@@ -63,6 +69,7 @@ class _OrderIngredientDialogState extends ConsumerState<OrderIngredientDialog> {
   bool _allocation = false, _allocationRequested = false;
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     final recipeAllowed = AccessPolicy.canViewOrderRecipeSnapshot(session);
     final allocationAllowed = AccessPolicy.canViewOrderItemAllocation(session);
@@ -114,7 +121,7 @@ class _OrderIngredientDialogState extends ConsumerState<OrderIngredientDialog> {
                           ),
                         ),
                         Text(
-                          '${widget.line.quantity} ${widget.line.unit} · ${widget.line.status.label}',
+                          '${widget.line.quantity} ${widget.line.unit} · ${orderItemStatusLabel(l10n, widget.line.status)}',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -123,14 +130,14 @@ class _OrderIngredientDialogState extends ConsumerState<OrderIngredientDialog> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Làm mới',
+                    tooltip: l10n.commonRefresh,
                     onPressed: selected == null || selected.loading
                         ? null
                         : selected.load,
                     icon: const Icon(Icons.refresh),
                   ),
                   IconButton(
-                    tooltip: 'Đóng',
+                    tooltip: l10n.commonClose,
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close),
                   ),
@@ -154,13 +161,13 @@ class _OrderIngredientDialogState extends ConsumerState<OrderIngredientDialog> {
                           runSpacing: 8,
                           children: [
                             ChoiceChip(
-                              label: const Text('Công thức'),
+                              label: Text(l10n.orderTabRecipe),
                               selected: !_allocation,
                               onSelected: (_) =>
                                   setState(() => _allocation = false),
                             ),
                             ChoiceChip(
-                              label: const Text('Kho'),
+                              label: Text(l10n.orderTabStock),
                               selected: _allocation,
                               onSelected: (_) => setState(() {
                                 _allocationRequested = true;
@@ -174,18 +181,14 @@ class _OrderIngredientDialogState extends ConsumerState<OrderIngredientDialog> {
                       if (selected?.loading == true)
                         const LinearProgressIndicator(),
                       if (selected?.stale == true)
-                        const _Info(
-                          'Dữ liệu lần tải trước. Đơn hoặc tồn kho đã thay đổi; hãy làm mới để đối chiếu.',
-                        ),
+                        _Info(l10n.orderIngredientStale),
                       if (recipeOnlyLine)
-                        const _Info(
-                          'Chỉ món trừ tồn trực tiếp mới xem được khi không có quyền công thức.',
-                        )
+                        _Info(l10n.orderIngredientDirectOnly)
                       else if (failure != null)
                         OrderFailurePanel(
                           failure: failure,
                           retry: selected!.loading ? null : selected.load,
-                          label: 'Thử lại',
+                          label: l10n.commonRetry,
                         ),
                       if (!showAllocation && snapshot?.value != null)
                         _SnapshotDetails(
@@ -222,6 +225,7 @@ class _SnapshotDetails extends StatelessWidget {
   final bool allocationAllowed;
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final captured = value.status == RecipeSnapshotStatus.captured;
     final yieldText = captured
         ? '${ingredientNumber(value.yieldQuantity!)} ${value.yieldUnit}'
@@ -232,23 +236,27 @@ class _SnapshotDetails extends StatelessWidget {
         _StatusCard(
           done: captured,
           title: value.status.label,
-          badge: captured ? 'Phiên bản ${value.recipeVersion}' : null,
+          badge: captured
+              ? l10n.orderRecipeVersion(value.recipeVersion!)
+              : null,
           lines: [
             if (value.capturedAt != null)
-              'Lúc ${formatLocalDate(value.capturedAt!)}',
-            if (captured) 'Sửa công thức sau đó không làm đổi dữ liệu này.',
+              l10n.orderCapturedAt(formatLocalDate(value.capturedAt!)),
+            if (captured) l10n.orderRecipeSnapshotImmutable,
             if (allocationAllowed &&
                 value.status == RecipeSnapshotStatus.recipeDisabled)
-              'Nếu món trừ kho trực tiếp, xem ở mục Kho.',
+              l10n.orderRecipeCheckStockTab,
             if (value.costSourceSnapshot != null)
-              'Nguồn giá vốn: ${value.costSourceSnapshot!.label}',
+              l10n.orderCostSource(value.costSourceSnapshot!.label),
           ],
         ),
         if (captured) ...[
           const SizedBox(height: 16),
           _IngredientList(
-            title:
-                'Cần cho ${ingredientNumber(value.orderQuantity)} ${value.orderUnit}',
+            title: l10n.orderNeededFor(
+              ingredientNumber(value.orderQuantity),
+              value.orderUnit,
+            ),
             rows: [
               for (final row in value.ingredients)
                 _IngredientRow(
@@ -257,10 +265,13 @@ class _SnapshotDetails extends StatelessWidget {
                   amount:
                       '${ingredientNumber(row.requiredQuantity)} ${row.unit}',
                   detail: [
-                    'Định mức ${ingredientNumber(row.recipeQuantity)} ${row.unit}'
-                        ' / $yieldText',
+                    l10n.orderRecipeNorm(
+                      ingredientNumber(row.recipeQuantity),
+                      row.unit,
+                      yieldText!,
+                    ),
                     if (row.wastePercent > 0)
-                      'hao hụt ${_percent(row.wastePercent)}%',
+                      l10n.orderWastePercent(_percent(row.wastePercent)),
                   ].join(' · '),
                   untracked: !row.trackInventory,
                 ),
@@ -276,66 +287,70 @@ class _AllocationDetails extends StatelessWidget {
   const _AllocationDetails(this.value);
   final OrderItemAllocation value;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _StatusCard(
-        done:
-            value.status == AllocationStatus.reserved ||
-            value.status == AllocationStatus.consumed,
-        title: value.status.label,
-        lines: [
-          if (value.directStock) 'Món trừ tồn trực tiếp, không dùng công thức.',
-          switch (value.status) {
-            AllocationStatus.reserved => 'Đã giữ chỗ, chưa trừ tồn kho.',
-            AllocationStatus.consumed => 'Đã trừ tồn kho.',
-            AllocationStatus.released => 'Đã trả lại phần giữ chỗ.',
-            AllocationStatus.skipped => value.skipReason!.label,
-            AllocationStatus.notSubmitted => 'Món chưa gửi bếp.',
-          },
-          if (value.reservedAt != null)
-            'Giữ lúc ${formatLocalDate(value.reservedAt!)}',
-          if (value.consumedAt != null)
-            'Trừ kho lúc ${formatLocalDate(value.consumedAt!)}',
-          if (value.releasedAt != null)
-            'Trả lại lúc ${formatLocalDate(value.releasedAt!)}',
-          if (value.warehouseId != null) 'Kho: ${value.warehouseId}',
-        ],
-      ),
-      if (value.ingredients.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        _IngredientList(
-          title: 'Số lượng đã chốt',
-          rows: [
-            for (final row in value.ingredients)
-              _IngredientRow(
-                name: row.name,
-                sku: row.sku,
-                amount: '${ingredientNumber(row.quantity)} ${row.unit}',
-              ),
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _StatusCard(
+          done:
+              value.status == AllocationStatus.reserved ||
+              value.status == AllocationStatus.consumed,
+          title: value.status.label,
+          lines: [
+            if (value.directStock) l10n.orderDirectStockDesc,
+            switch (value.status) {
+              AllocationStatus.reserved => l10n.orderAllocReserved,
+              AllocationStatus.consumed => l10n.orderAllocConsumed,
+              AllocationStatus.released => l10n.orderAllocReleased,
+              AllocationStatus.skipped => value.skipReason!.label,
+              AllocationStatus.notSubmitted => l10n.orderAllocNotSubmitted,
+            },
+            if (value.reservedAt != null)
+              l10n.orderAllocReservedAt(formatLocalDate(value.reservedAt!)),
+            if (value.consumedAt != null)
+              l10n.orderAllocConsumedAt(formatLocalDate(value.consumedAt!)),
+            if (value.releasedAt != null)
+              l10n.orderAllocReleasedAt(formatLocalDate(value.releasedAt!)),
+            if (value.warehouseId != null)
+              l10n.orderWarehousePrefix(value.warehouseId!),
           ],
         ),
+        if (value.ingredients.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _IngredientList(
+            title: l10n.orderAllocCommittedQty,
+            rows: [
+              for (final row in value.ingredients)
+                _IngredientRow(
+                  name: row.name,
+                  sku: row.sku,
+                  amount: '${ingredientNumber(row.quantity)} ${row.unit}',
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        TextButton.icon(
+          onPressed: () {
+            final router = GoRouter.maybeOf(context);
+            final location = stockHistoryLocation(
+              orderId: value.orderId,
+              orderItemId: value.orderItemId,
+              source: InventoryTransactionSource.orderItem,
+              type: value.directStock
+                  ? InventoryTransactionType.directUse
+                  : InventoryTransactionType.recipeUse,
+            );
+            Navigator.of(context).pop();
+            router?.go(location);
+          },
+          icon: const Icon(Icons.history),
+          label: Text(l10n.orderViewConsumptionHistory),
+        ),
       ],
-      const SizedBox(height: 12),
-      TextButton.icon(
-        onPressed: () {
-          final router = GoRouter.maybeOf(context);
-          final location = stockHistoryLocation(
-            orderId: value.orderId,
-            orderItemId: value.orderItemId,
-            source: InventoryTransactionSource.orderItem,
-            type: value.directStock
-                ? InventoryTransactionType.directUse
-                : InventoryTransactionType.recipeUse,
-          );
-          Navigator.of(context).pop();
-          router?.go(location);
-        },
-        icon: const Icon(Icons.history),
-        label: const Text('Xem giao dịch tiêu thụ'),
-      ),
-    ],
-  );
+    );
+  }
 }
 
 /// One summary block: what state the data is in, plus a few short facts.
@@ -513,7 +528,7 @@ class _IngredientList extends StatelessWidget {
                               Text(rows[i].detail!, style: muted),
                             if (rows[i].untracked)
                               Text(
-                                'Không theo dõi tồn',
+                                context.l10n.orderUntrackedInventory,
                                 style: muted?.copyWith(
                                   fontStyle: FontStyle.italic,
                                 ),

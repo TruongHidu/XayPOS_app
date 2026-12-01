@@ -6,6 +6,7 @@ import '../../../app/providers.dart';
 import '../../../app/theme/app_status_colors.dart';
 import '../../../core/auth/access_policy.dart';
 import '../../../core/config/environment.dart';
+import '../../../core/l10n/app_l10n.dart';
 import '../../../core/platform/external_link_opener.dart';
 import '../../auth/domain/entities/user_role.dart';
 import '../../auth/presentation/screens/account_deletion_screen.dart';
@@ -64,9 +65,7 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
       ScaffoldMessenger.maybeOf(context)
         ?..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('Không mở được trang đăng ký gói. Vui lòng thử lại.'),
-          ),
+          SnackBar(content: Text(context.l10n.accessOpenSubscribeFailed)),
         );
     }
   }
@@ -90,10 +89,7 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
         .session
         ?.subscriptionStatus;
     if (status != SubscriptionStatus.active) {
-      setState(
-        () => _notActiveYet =
-            'Gói chưa hoạt động. Nếu vừa thanh toán, vui lòng đợi ít phút.',
-      );
+      setState(() => _notActiveYet = context.l10n.accessPackageNotActiveYet);
     }
   }
 
@@ -103,6 +99,7 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
     final session = controller.state.session;
     final user = session?.authenticatedUser;
     final isOwner = user?.role == UserRole.owner;
+    final l10n = context.l10n;
     final message = isOwner
         ? widget.ownerMessage
         : widget.staffMessage ?? widget.ownerMessage;
@@ -111,7 +108,7 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
     final logout = TextButton.icon(
       onPressed: _checking ? null : controller.logout,
       icon: const Icon(Icons.logout),
-      label: const Text('Đăng xuất'),
+      label: Text(l10n.commonLogout),
     );
     final canDeleteAccount = AccessPolicy.canRequestAccountDeletion(session);
     final deleteAccount = canDeleteAccount
@@ -128,7 +125,7 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
                     ),
                   ),
             icon: const Icon(Icons.delete_forever_outlined),
-            label: const Text('Xóa tài khoản'),
+            label: Text(l10n.authDeletionTitle),
           )
         : null;
     return BlockMessage(
@@ -138,7 +135,7 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
       tone: offer ? AppTone.primary : AppTone.neutral,
       title: widget.title,
       message: offer && renewing
-          ? 'Gói dịch vụ đã hết hạn hoặc tạm ngưng. Gia hạn để tiếp tục bán hàng.'
+          ? l10n.accessPackageExpiredMessage
           : message,
       // Paying for the wrong restaurant is easy to avoid when it is named.
       account: offer && user != null
@@ -152,7 +149,7 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
               BlockStep(
                 number: 1,
                 current: true,
-                caption: 'Mở trang Xây POS trên trình duyệt để thanh toán.',
+                caption: l10n.accessStepOpenWebCaption,
                 child: FilledButton.icon(
                   key: const ValueKey('subscribe-button'),
                   style: FilledButton.styleFrom(
@@ -160,13 +157,16 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
                   ),
                   onPressed: _checking ? null : _openSubscription,
                   icon: const Icon(Icons.open_in_new),
-                  label: Text(renewing ? 'Gia hạn gói' : 'Đăng ký gói'),
+                  label: Text(
+                    renewing
+                        ? l10n.accessRenewPackage
+                        : l10n.accessSubscribePackage,
+                  ),
                 ),
               ),
               BlockStep(
                 number: 2,
-                caption:
-                    'Thanh toán xong, quay lại đây và bấm để kiểm tra gói.',
+                caption: l10n.accessStepRecheckCaption,
                 child: OutlinedButton.icon(
                   key: const ValueKey('subscription-recheck'),
                   style: OutlinedButton.styleFrom(
@@ -180,13 +180,15 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
                         )
                       : const Icon(Icons.refresh),
                   label: Text(
-                    _checking ? 'Đang kiểm tra gói…' : 'Tôi đã đăng ký xong',
+                    _checking
+                        ? l10n.accessCheckingPackage
+                        : l10n.accessRecheckButton,
                   ),
                 ),
               ),
               if (_notActiveYet != null)
                 BlockNotice(
-                  title: 'Chưa thấy gói hoạt động',
+                  title: l10n.accessNoticeNotActiveTitle,
                   message: _notActiveYet!,
                 ),
               Center(child: logout),
@@ -200,7 +202,7 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
                 ),
                 onPressed: controller.logout,
                 icon: const Icon(Icons.logout),
-                label: const Text('Đăng xuất'),
+                label: Text(l10n.commonLogout),
               ),
               if (deleteAccount != null) Center(child: deleteAccount),
             ],

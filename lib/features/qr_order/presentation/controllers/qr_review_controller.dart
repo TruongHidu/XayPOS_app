@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../order/presentation/controllers/order_controller.dart';
 import '../../../order/domain/entities/order_entities.dart';
@@ -297,7 +298,7 @@ class QrReviewController extends OrderController {
     final text = reason.trim();
     if (text.isEmpty || text.length > 1000) {
       failure = OrderController.invalid({
-        'reason': 'Nhập lý do từ chối từ 1 đến 1000 ký tự.',
+        'reason': currentL10n.qrErrRejectReasonLength,
       });
       changed();
       return false;
@@ -390,11 +391,10 @@ class QrReviewController extends OrderController {
     tableEvents.markExternalSessionBlocked(this, null, false);
   }
 
-  static const _invalid = Failure(
+  static Failure get _invalid => Failure(
     type: FailureType.internal,
     code: 'INVALID_QR_RESPONSE',
-    message:
-        'Chưa xác minh được kết quả xử lý QR. Hãy tải lại yêu cầu trước khi tiếp tục.',
+    message: currentL10n.qrErrInvalidResponse,
   );
   @override
   void dispose() {

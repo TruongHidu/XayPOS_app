@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
@@ -35,12 +36,10 @@ class RecipeManagementScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canRecipe(session, 'RECIPE_VIEW')) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Bạn không có quyền xem công thức hoặc tính năng công thức chưa khả dụng.',
-          ),
+          padding: const EdgeInsets.all(24),
+          child: Text(context.l10n.recipeNoAccessMessage),
         ),
       );
     }
@@ -118,8 +117,7 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
     if (!mounted || !_current) return;
     if (controller.activeFailure != null || !controller.activeLoaded) {
       _message(
-        controller.activeFailure?.message ??
-            'Chưa tải được phiên bản hiện hành.',
+        controller.activeFailure?.message ?? context.l10n.recipeLoadActiveFailed,
       );
       setState(() => _opening = false);
       return;
@@ -129,7 +127,9 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
     if (!controller.can(permission)) {
       setState(() => _opening = false);
       _message(
-        'Bạn không có quyền ${baseline == null ? "thiết lập công thức" : "tạo phiên bản mới"} theo trạng thái hiện hành hiện tại.',
+        baseline == null
+            ? context.l10n.recipeNoCreatePermission
+            : context.l10n.recipeNoUpdatePermission,
       );
       return;
     }
@@ -183,11 +183,10 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
     // Reconcile the recipe identity independently from the menu lock version.
     await _controller.loadActive();
     if (!mounted || !_current) return;
+    final l10n = context.l10n;
     if (_controller.active?.id != recipe.id ||
         _controller.active?.version != recipe.version) {
-      _message(
-        'Phiên bản hiện hành đã thay đổi. Hãy kiểm tra lại trước khi lưu trữ.',
-      );
+      _message(l10n.recipeActiveChangedBeforeArchive);
       return;
     }
     if (application.canRead) {
@@ -195,14 +194,12 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
       if (!mounted || !_current) return;
       if (application.failure != null || application.item == null) {
         _message(
-          application.failure?.message ?? 'Chưa xác minh được cấu hình món.',
+          application.failure?.message ?? l10n.recipeMenuConfigUnverified,
         );
         return;
       }
       if (application.item!.recipeEnabled && !application.canSet(false)) {
-        _message(
-          'Món đang sử dụng công thức. Cần người có quyền cập nhật món tắt sử dụng trước khi lưu trữ phiên bản.',
-        );
+        _message(l10n.recipeNeedDisableBeforeArchive);
         return;
       }
     }
@@ -213,13 +210,15 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
           ref,
           permission: 'RECIPE_DELETE',
           title: disabling
-              ? 'Tắt sử dụng và lưu trữ công thức?'
-              : 'Lưu trữ công thức?',
+              ? l10n.recipeDisableAndArchiveTitle
+              : l10n.recipeArchiveTitle,
           message: disabling
-              ? 'Tắt sử dụng công thức cho các lượt gửi món tiếp theo, sau đó lưu trữ phiên bản ${recipe.recipeVersion}. Dòng món đã chốt và lịch sử vẫn giữ nguyên.'
-              : 'Lưu trữ phiên bản ${recipe.recipeVersion}? Công thức và lịch sử vẫn được giữ. Nếu món đang bật sử dụng, cần tắt bằng quyền cập nhật món trước.',
-          confirmLabel: disabling ? 'Tắt và lưu trữ' : 'Lưu trữ',
-          cancelLabel: 'Hủy',
+              ? l10n.recipeDisableAndArchiveMessage(recipe.recipeVersion)
+              : l10n.recipeArchiveMessage(recipe.recipeVersion),
+          confirmLabel: disabling
+              ? l10n.recipeDisableAndArchiveConfirm
+              : l10n.recipeArchiveConfirm,
+          cancelLabel: l10n.commonCancelAlt,
         ) ||
         !_current) {
       return;
@@ -234,7 +233,12 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
     switch (result) {
       case Success():
         _message(
-          'Đã lưu trữ phiên bản ${recipe.recipeVersion}.${_controller.activeFailure == null ? "" : " Chưa xác minh được phiên bản hiện hành: ${_controller.activeFailure!.message}"}',
+          _controller.activeFailure == null
+              ? l10n.recipeArchivedSuccess(recipe.recipeVersion)
+              : l10n.recipeArchivedVerifyFailed(
+                  recipe.recipeVersion,
+                  _controller.activeFailure!.message,
+                ),
         );
       case Error(failure: final failure):
         _message(failure.message);
@@ -255,6 +259,7 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
   }
 
   Widget _active(RecipeController controller) {
+    final l10n = context.l10n;
     if (controller.activeLoading && !controller.activeLoaded) {
       return const Center(
         child: Padding(
@@ -269,7 +274,7 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
         error: true,
         action: TextButton(
           onPressed: controller.loadActive,
-          child: const Text('Thử lại'),
+          child: Text(l10n.commonRetry),
         ),
       );
     }
@@ -281,20 +286,15 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (widget.startSetup)
-              const RecipeNotice(
-                message:
-                    'Món đã lưu nhưng chưa có công thức, kho sẽ chưa được trừ.',
-              ),
+              RecipeNotice(message: l10n.recipeSavedNoRecipeNotice),
             const Icon(Icons.menu_book_outlined, size: 40),
             const SizedBox(height: 12),
             Text(
-              'Món chưa có phiên bản hiện hành',
+              l10n.recipeNoActiveTitle,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Thiết lập sản lượng và nguyên liệu cho cả công thức. Bạn vẫn có thể xem các phiên bản trong Lịch sử.',
-            ),
+            Text(l10n.recipeNoActiveSubtitle),
             if (controller.can('RECIPE_CREATE')) ...[
               const SizedBox(height: 16),
               FilledButton.icon(
@@ -303,7 +303,7 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
                     ? null
                     : _form,
                 icon: const Icon(Icons.add),
-                label: const Text('Thiết lập công thức'),
+                label: Text(l10n.recipeSetupAction),
               ),
             ],
           ],
@@ -322,17 +322,17 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
               FilledButton.icon(
                 onPressed: _opening || controller.busy ? null : _form,
                 icon: const Icon(Icons.edit_note),
-                label: const Text('Tạo phiên bản mới'),
+                label: Text(l10n.recipeCreateVersionAction),
               ),
             if (controller.can('RECIPE_DELETE'))
               PopupMenuButton<String>(
-                tooltip: 'Thao tác công thức',
+                tooltip: l10n.recipeActionsTooltip,
                 enabled: !controller.busy && !_opening,
                 onSelected: (_) => _deactivate(recipe),
-                itemBuilder: (_) => const [
+                itemBuilder: (_) => [
                   PopupMenuItem(
                     value: 'deactivate',
-                    child: Text('Lưu trữ công thức'),
+                    child: Text(l10n.recipeArchiveAction),
                   ),
                 ],
               ),
@@ -345,6 +345,7 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
   }
 
   Widget _historyList(RecipeController controller) {
+    final l10n = context.l10n;
     final history = controller.history;
     final query = controller.query;
     return Column(
@@ -360,19 +361,22 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
                 value: query.sortBy,
                 itemHeight: null,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Sắp xếp theo',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.commonSortBy,
+                  border: const OutlineInputBorder(),
                 ),
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: 'recipeVersion',
-                    child: Text('Phiên bản'),
+                    child: Text(l10n.recipeSortVersion),
                   ),
-                  DropdownMenuItem(value: 'createdAt', child: Text('Ngày tạo')),
+                  DropdownMenuItem(
+                    value: 'createdAt',
+                    child: Text(l10n.menuSortCreatedAt),
+                  ),
                   DropdownMenuItem(
                     value: 'updatedAt',
-                    child: Text('Ngày cập nhật'),
+                    child: Text(l10n.menuSortUpdatedAt),
                   ),
                 ],
                 onChanged: controller.historyLoading
@@ -392,13 +396,19 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
                 value: query.direction,
                 itemHeight: null,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Thứ tự',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.commonOrder,
+                  border: const OutlineInputBorder(),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'desc', child: Text('Giảm dần')),
-                  DropdownMenuItem(value: 'asc', child: Text('Tăng dần')),
+                items: [
+                  DropdownMenuItem(
+                    value: 'desc',
+                    child: Text(l10n.commonDescending),
+                  ),
+                  DropdownMenuItem(
+                    value: 'asc',
+                    child: Text(l10n.commonAscending),
+                  ),
                 ],
                 onChanged: controller.historyLoading
                     ? null
@@ -424,15 +434,15 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
             error: true,
             action: TextButton(
               onPressed: controller.loadHistory,
-              child: const Text('Thử lại'),
+              child: Text(l10n.commonRetry),
             ),
           ),
         if (history != null &&
             history.content.isEmpty &&
             !controller.historyLoading)
-          const EmptyState(
+          EmptyState(
             icon: Icons.menu_book_outlined,
-            message: 'Chưa có lịch sử công thức.',
+            message: l10n.recipeNoHistory,
           ),
         const SizedBox(height: 12),
         if (history != null)
@@ -449,17 +459,28 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Phiên bản ${row.recipeVersion}',
+                        l10n.recipeVersionLabel(row.recipeVersion),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      Text(row.active ? 'Phiên bản hiện hành' : 'Đã lưu trữ'),
-                      Text('Sản lượng: ${row.yieldQuantity} ${row.yieldUnit}'),
-                      Text('${row.ingredientCount} nguyên liệu'),
-                      Text('Cập nhật: ${formatLocalDate(row.updatedAt)}'),
+                      Text(
+                        row.active
+                            ? l10n.recipeActiveStatus
+                            : l10n.recipeArchivedStatus,
+                      ),
+                      Text(
+                        l10n.recipeYieldLine(
+                          '${row.yieldQuantity}',
+                          row.yieldUnit,
+                        ),
+                      ),
+                      Text(l10n.recipeIngredientCount(row.ingredientCount)),
+                      Text(l10n.recipeUpdatedLine(formatLocalDate(row.updatedAt))),
                       const SizedBox(height: 8),
-                      const Text(
-                        'Xem chi tiết',
-                        style: TextStyle(decoration: TextDecoration.underline),
+                      Text(
+                        l10n.recipeViewDetails,
+                        style: const TextStyle(
+                          decoration: TextDecoration.underline,
+                        ),
                       ),
                     ],
                   ),
@@ -472,7 +493,7 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               IconButton(
-                tooltip: 'Trang lịch sử trước',
+                tooltip: l10n.recipeHistoryPrevPage,
                 onPressed: query.page == 0 || controller.historyLoading
                     ? null
                     : () => controller.setHistoryQuery(
@@ -481,10 +502,14 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
                 icon: const Icon(Icons.chevron_left),
               ),
               Text(
-                'Trang ${query.page + 1}/${history.totalPages < 1 ? 1 : history.totalPages} • ${history.totalElements} công thức',
+                l10n.recipeHistoryPageSummary(
+                  query.page + 1,
+                  history.totalPages < 1 ? 1 : history.totalPages,
+                  history.totalElements,
+                ),
               ),
               IconButton(
-                tooltip: 'Trang lịch sử sau',
+                tooltip: l10n.recipeHistoryNextPage,
                 onPressed:
                     query.page + 1 >= history.totalPages ||
                         controller.historyLoading
@@ -502,6 +527,7 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final controller = ref.watch(recipeControllerProvider(widget.menuItemId));
     _resumeSetup(controller);
     ref.watch(recipeMenuPriceProvider(widget.menuItemId));
@@ -518,7 +544,7 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 IconButton(
-                  tooltip: 'Làm mới công thức',
+                  tooltip: l10n.recipeRefreshTooltip,
                   onPressed: controller.busy ? null : controller.refresh,
                   icon: const Icon(Icons.refresh),
                 ),
@@ -542,13 +568,14 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         if (_menu!.sku?.isNotEmpty == true)
-                          Text('SKU: ${_menu!.sku}'),
-                        Text('Đơn vị món: ${_menu!.baseUnit}'),
+                          Text(l10n.menuSkuLine(_menu!.sku!)),
+                        Text(l10n.recipeMenuItemUnitLine(_menu!.baseUnit)),
                       ],
                       if (_menuFailure != null)
                         RecipeNotice(
-                          message:
-                              'Chưa tải được thông tin danh mục món: ${_menuFailure!.message}',
+                          message: l10n.recipeMenuLoadFailed(
+                            _menuFailure!.message,
+                          ),
                         ),
                       const SizedBox(height: 16),
                       if (_menu != null)
@@ -561,12 +588,12 @@ class _RecipeWorkspaceState extends ConsumerState<_RecipeWorkspace> {
                         runSpacing: 8,
                         children: [
                           ChoiceChip(
-                            label: const Text('Phiên bản hiện hành'),
+                            label: Text(l10n.recipeActiveStatus),
                             selected: !_history,
                             onSelected: (_) => setState(() => _history = false),
                           ),
                           ChoiceChip(
-                            label: const Text('Lịch sử'),
+                            label: Text(l10n.recipeHistoryTab),
                             selected: _history,
                             onSelected: (_) {
                               setState(() => _history = true);
@@ -631,6 +658,7 @@ class _HistoryDetailState extends ConsumerState<_HistoryDetail> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final controller = ref.watch(recipeControllerProvider(widget.menuItemId));
     return ResponsiveDialog(
       child: Column(
@@ -638,7 +666,7 @@ class _HistoryDetailState extends ConsumerState<_HistoryDetail> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Chi tiết công thức',
+            l10n.recipeDetailTitle,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 12),
@@ -654,7 +682,7 @@ class _HistoryDetailState extends ConsumerState<_HistoryDetail> {
                       error: true,
                       action: TextButton(
                         onPressed: _load,
-                        child: const Text('Thử lại'),
+                        child: Text(l10n.commonRetry),
                       ),
                     ),
                   if (_recipe != null) RecipeDetails(recipe: _recipe!),
@@ -670,7 +698,7 @@ class _HistoryDetailState extends ConsumerState<_HistoryDetail> {
             children: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Đóng'),
+                child: Text(l10n.commonClose),
               ),
               if (_recipe != null &&
                   controller.can(
@@ -680,7 +708,7 @@ class _HistoryDetailState extends ConsumerState<_HistoryDetail> {
                   ))
                 FilledButton(
                   onPressed: () => Navigator.of(context).pop(_recipe),
-                  child: const Text('Dùng nội dung này tạo phiên bản mới'),
+                  child: Text(l10n.recipeReuseForNewVersion),
                 ),
             ],
           ),

@@ -6,11 +6,13 @@ import '../../../../core/ui/widgets/elapsed_text.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/order_entities.dart';
 import '../../domain/policies/order_access_policy.dart';
 import '../../domain/use_cases/order_use_cases.dart';
 import 'order_append_navigation.dart';
+import 'order_labels.dart';
 import 'order_mutation_forms.dart';
 import 'order_payment_dialog.dart';
 import 'order_widgets.dart';
@@ -64,13 +66,30 @@ List<TakeawayQuickAction> takeawayQuickActions(
 }
 
 /// "5 phút", "1 giờ 10 phút": how long the customer has been waiting.
-String takeawayWaited(DateTime createdAt, DateTime now) {
+String takeawayWaited(
+  DateTime createdAt,
+  DateTime now, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
   final minutes = now.difference(createdAt).inMinutes;
-  if (minutes < 1) return 'Vừa đặt';
-  if (minutes < 60) return '$minutes phút';
+  if (minutes < 1) return t.orderTakeawayJustOrdered;
+  if (minutes < 60) return t.orderTakeawayWaitedMinutes(minutes);
   final rest = minutes % 60;
-  return '${minutes ~/ 60} giờ${rest == 0 ? '' : ' $rest phút'}';
+  return rest == 0
+      ? t.orderTakeawayWaitedHours(minutes ~/ 60)
+      : t.orderTakeawayWaitedHoursMinutes(minutes ~/ 60, rest);
 }
+
+String _takeawayQuickActionLabel(
+  AppLocalizations l10n,
+  TakeawayQuickAction action,
+) => switch (action) {
+  TakeawayQuickAction.confirm => l10n.orderTakeawayActionConfirm,
+  TakeawayQuickAction.append => l10n.orderTakeawayActionAppend,
+  TakeawayQuickAction.pay => l10n.orderTakeawayActionPay,
+  TakeawayQuickAction.complete => l10n.orderTakeawayActionComplete,
+};
 
 class TakeawayOrderCard extends ConsumerStatefulWidget {
   const TakeawayOrderCard({super.key, required this.order, this.onOpen});
@@ -92,6 +111,7 @@ class _TakeawayOrderCardState extends ConsumerState<TakeawayOrderCard> {
     );
     if (!mounted) return;
     setState(() => _busy = null);
+    final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
     switch (result) {
       case Error(failure: final failure):
@@ -100,15 +120,15 @@ class _TakeawayOrderCardState extends ConsumerState<TakeawayOrderCard> {
         final problem = switch (action) {
           TakeawayQuickAction.confirm
               when !OrderAccessPolicy.canConfirm(order, true) =>
-            'Đơn chưa có món hoặc đã đổi trạng thái. Hãy mở đơn để kiểm tra.',
+            l10n.orderTakeawayConfirmInvalid,
           TakeawayQuickAction.pay when !OrderAccessPolicy.canPay(order, true) =>
-            'Đơn không còn ở trạng thái chờ thanh toán.',
+            l10n.orderTakeawayPayInvalid,
           TakeawayQuickAction.complete
               when !OrderAccessPolicy.canServeAndComplete(order, true) =>
-            'Đơn chưa đủ điều kiện hoàn tất. Hãy mở đơn để kiểm tra.',
+            l10n.orderTakeawayCompleteInvalid,
           TakeawayQuickAction.append
               when !OrderAccessPolicy.canAppend(order, true) =>
-            'Đơn đã thanh toán hoặc kết thúc, không gọi thêm được.',
+            l10n.orderTakeawayAppendInvalid,
           _ => null,
         };
         if (problem != null) {
@@ -144,6 +164,7 @@ class _TakeawayOrderCardState extends ConsumerState<TakeawayOrderCard> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final order = widget.order;
@@ -188,7 +209,9 @@ class _TakeawayOrderCardState extends ConsumerState<TakeawayOrderCard> {
                     overflowSpacing: 2,
                     children: [
                       Text(
-                        name == null || name.isEmpty ? 'Khách lẻ' : name,
+                        name == null || name.isEmpty
+                            ? l10n.orderWalkInCustomer
+                            : name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium,
@@ -207,7 +230,7 @@ class _TakeawayOrderCardState extends ConsumerState<TakeawayOrderCard> {
                             Flexible(
                               child: MinuteTickerBuilder(
                                 builder: (context, now) => Text(
-                                  takeawayWaited(order.createdAt, now),
+                                  takeawayWaited(order.createdAt, now, l10n),
                                   style: muted,
                                 ),
                               ),
@@ -232,14 +255,17 @@ class _TakeawayOrderCardState extends ConsumerState<TakeawayOrderCard> {
                         runSpacing: AppSpacing.xs,
                         children: [
                           StatusBadge(
-                            label: order.status.label,
+                            label: orderStatusLabel(l10n, order.status),
                             tone: ready ? AppTone.success : AppTone.info,
                             icon: ready
                                 ? Icons.check_circle_outline
                                 : Icons.restaurant_outlined,
                           ),
                           StatusBadge(
-                            label: order.paymentStatus.label,
+                            label: orderPaymentStatusLabel(
+                              l10n,
+                              order.paymentStatus,
+                            ),
                             tone: paid ? AppTone.success : AppTone.warning,
                             icon: paid
                                 ? Icons.paid_outlined
@@ -308,7 +334,10 @@ class _TakeawayOrderCardState extends ConsumerState<TakeawayOrderCard> {
           )
         : Icon(action.icon, size: 18);
     final onPressed = _busy == null ? () => _run(action) : null;
-    final label = Text(action.label, textAlign: TextAlign.center);
+    final label = Text(
+      _takeawayQuickActionLabel(context.l10n, action),
+      textAlign: TextAlign.center,
+    );
     const size = Size(0, 48);
     return primary
         ? FilledButton.icon(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../reports/domain/entities/report_page.dart';
 import '../../domain/entities/cashbook_enums.dart';
 import '../../domain/entities/cashbook_records.dart';
@@ -32,9 +33,9 @@ class CashbookEntriesTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (page.isEmpty) {
-      return const CashbookEmptyState(
+      return CashbookEmptyState(
         icon: Icons.receipt_long_outlined,
-        message: 'Không có giao dịch nào khớp bộ lọc trong kỳ này.',
+        message: context.l10n.cashbookEntriesEmpty,
       );
     }
     return LayoutBuilder(
@@ -57,6 +58,7 @@ class CashbookEntriesTable extends StatelessWidget {
   }
 
   Widget _table(BuildContext context, double width) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final sortIndex = switch (sortBy) {
       CashbookEntrySort.occurredAt => 0,
@@ -77,19 +79,19 @@ class CashbookEntriesTable extends StatelessWidget {
           ),
           columns: [
             DataColumn(
-              label: const Text('Thời điểm'),
+              label: Text(l10n.cashbookColTime),
               onSort: (_, _) => onSort(CashbookEntrySort.occurredAt),
             ),
             DataColumn(
-              label: const Text('Mã'),
+              label: Text(l10n.qrReviewCodeLabel),
               onSort: (_, _) => onSort(CashbookEntrySort.code),
             ),
-            const DataColumn(label: Text('Loại')),
-            const DataColumn(label: Text('Danh mục')),
-            const DataColumn(label: Text('Phương thức')),
-            const DataColumn(label: Text('Nguồn')),
+            DataColumn(label: Text(l10n.reportColType)),
+            DataColumn(label: Text(l10n.cashbookCategoryLabel)),
+            DataColumn(label: Text(l10n.cashbookMethodLabel)),
+            DataColumn(label: Text(l10n.cashbookColSource)),
             DataColumn(
-              label: const Text('Số tiền'),
+              label: Text(l10n.cashbookColAmount),
               numeric: true,
               onSort: (_, _) => onSort(CashbookEntrySort.amount),
             ),
@@ -102,7 +104,9 @@ class CashbookEntriesTable extends StatelessWidget {
                 cells: [
                   DataCell(Text(cashbookDateTime(entry.occurredAt, timezone))),
                   DataCell(Text(entry.code)),
-                  DataCell(CashbookBadge.type(theme.colorScheme, entry.type)),
+                  DataCell(
+                    CashbookBadge.type(theme.colorScheme, entry.type, l10n),
+                  ),
                   DataCell(
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 200),
@@ -112,7 +116,16 @@ class CashbookEntriesTable extends StatelessWidget {
                       ),
                     ),
                   ),
-                  DataCell(Text(entry.paymentMethod?.label ?? '—')),
+                  DataCell(
+                    Text(
+                      entry.paymentMethod == null
+                          ? '—'
+                          : cashbookPaymentMethodLabel(
+                              entry.paymentMethod!,
+                              l10n,
+                            ),
+                    ),
+                  ),
                   DataCell(_SourceCell(link: sourceLink(entry))),
                   DataCell(_Amount(entry: entry)),
                 ],
@@ -220,7 +233,7 @@ class _EntryCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${cashbookShortCode(entry.code)} · ${entry.paymentMethod?.label ?? '—'}',
+                        '${cashbookShortCode(entry.code)} · ${entry.paymentMethod == null ? '—' : cashbookPaymentMethodLabel(entry.paymentMethod!, context.l10n)}',
                         style: muted,
                       ),
                       Text(

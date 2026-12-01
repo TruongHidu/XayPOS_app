@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../domain/entities/ingredient.dart';
@@ -33,6 +34,7 @@ class _IngredientListState extends State<IngredientList> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final state = controller.state;
     final query = state.query;
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -45,7 +47,7 @@ class _IngredientListState extends State<IngredientList> {
           MenuFailurePanel(
             failure: state.failure,
             onReload: controller.load,
-            reloadLabel: 'Thử lại',
+            reloadLabel: l10n.commonRetry,
           ),
           if (state.loading && !state.hasLoaded) const ListSkeleton(),
           if (state.hasLoaded &&
@@ -55,10 +57,10 @@ class _IngredientListState extends State<IngredientList> {
             EmptyState(
               icon: Icons.kitchen_outlined,
               message: query.hasFilters
-                  ? 'Không có kết quả phù hợp với bộ lọc.'
-                  : 'Chưa có nguyên liệu.',
+                  ? l10n.menuNoFilterResults
+                  : l10n.menuNoIngredients,
               hint: widget.canCreate && !query.hasFilters
-                  ? 'Dùng nút + ở góc dưới bên phải để bắt đầu.'
+                  ? l10n.menuAddFabHint
                   : null,
             ),
           if (state.rows.isNotEmpty) ...[
@@ -81,31 +83,42 @@ class _IngredientListState extends State<IngredientList> {
   bool _busy(Ingredient item) =>
       controller.isPending(item.id) || widget.opening.contains(item.id);
 
-  Widget _actions(Ingredient item) => PopupMenuButton<String>(
-    tooltip: 'Thao tác nguyên liệu',
-    enabled: !_busy(item),
-    onSelected: (action) => widget.onAction(item, action),
-    itemBuilder: (_) => [
-      const PopupMenuItem(value: 'view', child: Text('Chi tiết')),
-      if (widget.canUpdate) ...[
-        const PopupMenuItem(value: 'edit', child: Text('Sửa thông tin')),
-        PopupMenuItem(
-          value: 'status',
-          child: Text(item.active ? 'Ngừng sử dụng' : 'Bật sử dụng'),
-        ),
+  Widget _actions(Ingredient item) {
+    final l10n = context.l10n;
+    return PopupMenuButton<String>(
+      tooltip: l10n.menuIngredientActionsTooltip,
+      enabled: !_busy(item),
+      onSelected: (action) => widget.onAction(item, action),
+      itemBuilder: (_) => [
+        PopupMenuItem(value: 'view', child: Text(l10n.menuActionDetails)),
+        if (widget.canUpdate) ...[
+          PopupMenuItem(value: 'edit', child: Text(l10n.menuActionEditInfo)),
+          PopupMenuItem(
+            value: 'status',
+            child: Text(
+              item.active
+                  ? l10n.menuIngredientInactive
+                  : l10n.menuActionEnableIngredient,
+            ),
+          ),
+        ],
+        if (widget.canDelete)
+          PopupMenuItem(
+            value: 'delete',
+            child: Text(l10n.menuDeleteIngredientLabel),
+          ),
       ],
-      if (widget.canDelete)
-        const PopupMenuItem(value: 'delete', child: Text('Xóa nguyên liệu')),
-    ],
-    icon: _busy(item)
-        ? const SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : const Icon(Icons.more_vert),
-  );
+      icon: _busy(item)
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.more_vert),
+    );
+  }
 
   Widget _card(Ingredient item) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Card(
@@ -141,8 +154,11 @@ class _IngredientListState extends State<IngredientList> {
               ),
               Text(
                 item.costConfigured
-                    ? 'Giá vốn tham chiếu: ${menuMoney(item.costPrice)} / ${item.baseUnit}'
-                    : 'Chưa cấu hình giá vốn',
+                    ? l10n.menuIngredientRefCost(
+                        menuMoney(item.costPrice),
+                        item.baseUnit,
+                      )
+                    : l10n.menuCostNotConfigured,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: item.costConfigured
                       ? colors.primary
@@ -156,13 +172,15 @@ class _IngredientListState extends State<IngredientList> {
                 runSpacing: 6,
                 children: [
                   MenuBadge(
-                    label: item.active ? 'Đang sử dụng' : 'Ngừng sử dụng',
+                    label: item.active
+                        ? l10n.menuIngredientActive
+                        : l10n.menuIngredientInactive,
                     positive: item.active,
                   ),
                   MenuBadge(
                     label: item.trackInventory
-                        ? 'Theo dõi tồn kho'
-                        : 'Không theo dõi tồn kho',
+                        ? l10n.menuTrackInventory
+                        : l10n.menuNoTrackInventory,
                     positive: item.trackInventory,
                   ),
                 ],
@@ -174,54 +192,63 @@ class _IngredientListState extends State<IngredientList> {
     );
   }
 
-  Widget _table(double width, double textScale) => Card(
-    margin: EdgeInsets.zero,
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minWidth: width),
-        child: DataTable(
-          showCheckboxColumn: false,
-          headingRowHeight: 56 * textScale,
-          dataRowMinHeight: 64,
-          dataRowMaxHeight: double.infinity,
-          columns: const [
-            DataColumn(label: Text('Tên nguyên liệu')),
-            DataColumn(label: Text('SKU')),
-            DataColumn(label: Text('Đơn vị cơ sở')),
-            DataColumn(label: Text('Giá vốn / đơn vị'), numeric: true),
-            DataColumn(label: Text('Theo dõi tồn kho')),
-            DataColumn(label: Text('Trạng thái')),
-            DataColumn(label: Text('Thao tác')),
-          ],
-          rows: [
-            for (final item in controller.state.rows)
-              DataRow(
-                key: ValueKey(item.id),
-                onSelectChanged: _busy(item)
-                    ? null
-                    : (_) => widget.onAction(item, 'view'),
-                cells: [
-                  DataCell(Text(item.name)),
-                  DataCell(Text(item.sku ?? '—')),
-                  DataCell(Text(item.baseUnit)),
-                  DataCell(
-                    Text(
-                      item.costConfigured
-                          ? menuMoney(item.costPrice)
-                          : 'Chưa cấu hình giá vốn',
+  Widget _table(double width, double textScale) {
+    final l10n = context.l10n;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: width),
+          child: DataTable(
+            showCheckboxColumn: false,
+            headingRowHeight: 56 * textScale,
+            dataRowMinHeight: 64,
+            dataRowMaxHeight: double.infinity,
+            columns: [
+              DataColumn(label: Text(l10n.menuColIngredientName)),
+              DataColumn(label: Text(l10n.menuSkuLabel)),
+              DataColumn(label: Text(l10n.menuColBaseUnit)),
+              DataColumn(label: Text(l10n.menuColCostPerUnit), numeric: true),
+              DataColumn(label: Text(l10n.menuTrackInventory)),
+              DataColumn(label: Text(l10n.menuStatusLabel)),
+              DataColumn(label: Text(l10n.menuActionTooltip)),
+            ],
+            rows: [
+              for (final item in controller.state.rows)
+                DataRow(
+                  key: ValueKey(item.id),
+                  onSelectChanged: _busy(item)
+                      ? null
+                      : (_) => widget.onAction(item, 'view'),
+                  cells: [
+                    DataCell(Text(item.name)),
+                    DataCell(Text(item.sku ?? '—')),
+                    DataCell(Text(item.baseUnit)),
+                    DataCell(
+                      Text(
+                        item.costConfigured
+                            ? menuMoney(item.costPrice)
+                            : l10n.menuCostNotConfigured,
+                      ),
                     ),
-                  ),
-                  DataCell(Text(item.trackInventory ? 'Có' : 'Không')),
-                  DataCell(
-                    Text(item.active ? 'Đang sử dụng' : 'Ngừng sử dụng'),
-                  ),
-                  DataCell(_actions(item)),
-                ],
-              ),
-          ],
+                    DataCell(
+                      Text(item.trackInventory ? l10n.menuYes : l10n.menuNo),
+                    ),
+                    DataCell(
+                      Text(
+                        item.active
+                            ? l10n.menuIngredientActive
+                            : l10n.menuIngredientInactive,
+                      ),
+                    ),
+                    DataCell(_actions(item)),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

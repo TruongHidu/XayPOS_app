@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/paging/endless_pages.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/table_entities.dart';
@@ -35,7 +36,7 @@ abstract class TableListController<T> extends TableController {
     if (!value.valid(kind)) {
       loading = false;
       failure = TableController.validation({
-        'q': 'Bộ lọc không hợp lệ; từ khóa tối đa 100 ký tự.',
+        'q': currentL10n.tableErrInvalidFilter,
       });
       changed();
       return;

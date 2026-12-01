@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/cashbook_filters.dart';
 
@@ -62,10 +63,10 @@ abstract class CashbookBaseController extends ChangeNotifier {
     FailureType.restaurantInactive,
   };
 
-  static const _invalid = Failure(
+  static Failure get _invalid => Failure(
     type: FailureType.internal,
     code: 'INVALID_CASHBOOK_RESPONSE',
-    message: 'Chưa tải được sổ thu chi. Vui lòng thử lại.',
+    message: currentL10n.cashbookErrLoad,
   );
 
   @protected
@@ -112,7 +113,7 @@ abstract class CashbookBaseController extends ChangeNotifier {
     try {
       result = await fetch();
     } catch (_) {
-      result = const Error(_invalid);
+      result = Error(_invalid);
     }
     if (!current) return false;
     if (result case Error(

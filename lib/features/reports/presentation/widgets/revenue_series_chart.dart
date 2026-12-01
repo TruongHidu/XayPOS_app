@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/report_enums.dart';
 import '../../domain/entities/revenue_series_point.dart';
 import '../../../../app/theme/app_tokens.dart';
@@ -41,6 +42,7 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
 
     return Card(
@@ -74,7 +76,7 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        'Xu hướng doanh thu (${widget.currencyCode})',
+                        l10n.reportSeriesTitle(widget.currencyCode),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -89,14 +91,14 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
                   children: [
                     // Granularity Segmented Button
                     SegmentedButton<ReportGranularity>(
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: ReportGranularity.day,
-                          label: Text('Theo ngày'),
+                          label: Text(l10n.reportGranularityDay),
                         ),
                         ButtonSegment(
                           value: ReportGranularity.month,
-                          label: Text('Theo tháng'),
+                          label: Text(l10n.reportGranularityMonth),
                         ),
                       ],
                       selected: {widget.granularity},
@@ -111,8 +113,8 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
                     // Table / Chart View Switch
                     IconButton(
                       tooltip: widget.isTableView
-                          ? 'Xem biểu đồ'
-                          : 'Xem dạng bảng',
+                          ? l10n.marginSeriesViewChart
+                          : l10n.reportSeriesViewTableTooltip,
                       icon: Icon(
                         widget.isTableView
                             ? Icons.bar_chart
@@ -140,7 +142,7 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
                       shape: BoxShape.circle,
                     ),
                   ),
-                  label: const Text('Tiền đã thu'),
+                  label: Text(l10n.overviewCollectedAmount),
                   selected: widget.showCollected,
                   onSelected: (_) => widget.onToggleCollected(),
                 ),
@@ -153,7 +155,7 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
                       shape: BoxShape.circle,
                     ),
                   ),
-                  label: const Text('Doanh số hoàn tất'),
+                  label: Text(l10n.reportSeriesCompletedSales),
                   selected: widget.showCompleted,
                   onSelected: (_) => widget.onToggleCompleted(),
                 ),
@@ -163,22 +165,23 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
 
             // Chart or Table View
             if (widget.isTableView)
-              _buildTableView(theme)
+              _buildTableView(context, theme)
             else
-              _buildChartArea(theme),
+              _buildChartArea(context, theme),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildChartArea(ThemeData theme) {
+  Widget _buildChartArea(BuildContext context, ThemeData theme) {
+    final l10n = context.l10n;
     if (widget.points.isEmpty) {
       return Container(
         height: 280,
         alignment: Alignment.center,
         child: Text(
-          'Không có dữ liệu trong khoảng thời gian này.',
+          l10n.reportSeriesEmpty,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.outline,
           ),
@@ -226,6 +229,7 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
                     _hoveredIndex! >= 0 &&
                     _hoveredIndex! < widget.points.length)
                   _buildTooltipOverlay(
+                    context,
                     widget.points[_hoveredIndex!],
                     width,
                     height,
@@ -258,11 +262,13 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
   }
 
   Widget _buildTooltipOverlay(
+    BuildContext context,
     RevenueSeriesPoint point,
     double totalWidth,
     double totalHeight,
     ThemeData theme,
   ) {
+    final l10n = context.l10n;
     const leftPad = 65.0;
     const rightPad = 24.0;
     final chartWidth = totalWidth - leftPad - rightPad;
@@ -307,9 +313,9 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
                 children: [
                   const Icon(Icons.circle, size: 8, color: AppColors.info),
                   const SizedBox(width: 6),
-                  const Text(
-                    'Tiền đã thu: ',
-                    style: TextStyle(color: Colors.white70, fontSize: 12),
+                  Text(
+                    l10n.reportSeriesCollectedColon,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   Expanded(
                     child: Text(
@@ -327,7 +333,7 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
               Padding(
                 padding: const EdgeInsets.only(left: 14, top: 2),
                 child: Text(
-                  '${point.successfulPaymentCount} giao dịch thành công',
+                  l10n.overviewSuccessfulPayments(point.successfulPaymentCount),
                   style: const TextStyle(color: Colors.white54, fontSize: 11),
                 ),
               ),
@@ -342,9 +348,9 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
                     color: AppColors.accentOrange,
                   ),
                   const SizedBox(width: 6),
-                  const Text(
-                    'Doanh số hoàn tất: ',
-                    style: TextStyle(color: Colors.white70, fontSize: 12),
+                  Text(
+                    l10n.reportSeriesCompletedColon,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   Expanded(
                     child: Text(
@@ -362,7 +368,7 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
               Padding(
                 padding: const EdgeInsets.only(left: 14, top: 2),
                 child: Text(
-                  '${point.completedOrderCount} đơn hoàn tất',
+                  l10n.reportCompletedCountText(point.completedOrderCount),
                   style: const TextStyle(color: Colors.white54, fontSize: 11),
                 ),
               ),
@@ -373,16 +379,20 @@ class _RevenueSeriesChartState extends State<RevenueSeriesChart> {
     );
   }
 
-  Widget _buildTableView(ThemeData theme) {
+  Widget _buildTableView(BuildContext context, ThemeData theme) {
+    final l10n = context.l10n;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
-        columns: const [
-          DataColumn(label: Text('Mốc thời gian')),
-          DataColumn(label: Text('Tiền đã thu'), numeric: true),
-          DataColumn(label: Text('Giao dịch'), numeric: true),
-          DataColumn(label: Text('Doanh số hoàn tất'), numeric: true),
-          DataColumn(label: Text('Đơn hoàn tất'), numeric: true),
+        columns: [
+          DataColumn(label: Text(l10n.reportSeriesColTime)),
+          DataColumn(label: Text(l10n.overviewCollectedAmount), numeric: true),
+          DataColumn(label: Text(l10n.reportSeriesColPayments), numeric: true),
+          DataColumn(
+            label: Text(l10n.reportSeriesCompletedSales),
+            numeric: true,
+          ),
+          DataColumn(label: Text(l10n.overviewCompletedOrders), numeric: true),
         ],
         rows: widget.points.map((p) {
           return DataRow(

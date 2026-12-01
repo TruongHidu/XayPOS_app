@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/realtime_providers.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../l10n/app_l10n.dart';
 import '../../realtime/realtime_config.dart';
 import '../../realtime/realtime_connection_service.dart';
 
@@ -88,6 +89,7 @@ class _RealtimeConnectionBannerState
     final trouble = _trouble(connection, websocket);
     _track(trouble, connection.state == RealtimeConnectionState.connected);
 
+    final l10n = context.l10n;
     final Widget child;
     if (_visible && trouble != null) {
       final halted = trouble == _Trouble.halted;
@@ -97,24 +99,24 @@ class _RealtimeConnectionBannerState
         background: AppColors.warningSoft,
         foreground: AppColors.warning,
         message: halted
-            ? 'Cập nhật tự động đang dừng. Dữ liệu chỉ mới khi bạn tải lại màn hình.'
-            : 'Mất kết nối cập nhật tức thời. Đang thử kết nối lại…',
+            ? l10n.realtimeBannerHalted
+            : l10n.realtimeBannerReconnecting,
         action: halted
             ? null
             : TextButton(
                 key: const ValueKey('realtime-banner-retry'),
                 onPressed: connection.retry,
                 style: TextButton.styleFrom(foregroundColor: AppColors.warning),
-                child: const Text('Thử lại'),
+                child: Text(l10n.commonRetry),
               ),
       );
     } else if (_showRecovered) {
-      child = const _Strip(
-        key: ValueKey('realtime-banner-recovered'),
+      child = _Strip(
+        key: const ValueKey('realtime-banner-recovered'),
         icon: Icons.wifi_rounded,
         background: AppColors.successSoft,
         foreground: AppColors.success,
-        message: 'Đã kết nối lại.',
+        message: l10n.realtimeBannerRecovered,
       );
     } else {
       child = const SizedBox(width: double.infinity);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 
@@ -78,7 +79,7 @@ class _EditStaffDialogState extends State<EditStaffDialog> {
         newRoleCode == widget.staff.role.code) {
       setState(() {
         _isSubmitting = false;
-        _errorMessage = 'Chưa có thay đổi để lưu.';
+        _errorMessage = context.l10n.staffErrNoChanges;
       });
       return;
     }
@@ -104,6 +105,7 @@ class _EditStaffDialogState extends State<EditStaffDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
 
     return ResponsiveDialog(
@@ -133,7 +135,7 @@ class _EditStaffDialogState extends State<EditStaffDialog> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Cập nhật nhân viên',
+                      l10n.staffEditTitle,
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -142,7 +144,7 @@ class _EditStaffDialogState extends State<EditStaffDialog> {
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close),
-                    tooltip: 'Đóng',
+                    tooltip: l10n.commonClose,
                   ),
                 ],
               ),
@@ -180,14 +182,14 @@ class _EditStaffDialogState extends State<EditStaffDialog> {
                     forceErrorText: _errorMessage == null
                         ? null
                         : widget.fieldErrors?.call()['name'],
-                    decoration: const InputDecoration(
-                      labelText: 'Họ và tên *',
-                      prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l10n.staffFullNameRequiredLabel,
+                      prefixIcon: const Icon(Icons.person_outline),
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (v) {
                       if (v == null || v.trim().isEmpty) {
-                        return 'Họ và tên không được để trống';
+                        return l10n.staffFullNameEmptyError;
                       }
                       return null;
                     },
@@ -200,20 +202,20 @@ class _EditStaffDialogState extends State<EditStaffDialog> {
                         ? null
                         : widget.fieldErrors?.call()['email'],
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email *',
-                      prefixIcon: Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l10n.staffEmailRequiredLabel,
+                      prefixIcon: const Icon(Icons.email_outlined),
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (v) {
                       if (v == null || v.trim().isEmpty) {
-                        return 'Email không được để trống';
+                        return l10n.staffEmailEmptyError;
                       }
                       if (v.trim().length > 254 ||
                           !RegExp(
                             r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
                           ).hasMatch(v.trim())) {
-                        return 'Email không hợp lệ';
+                        return l10n.staffEmailInvalidError;
                       }
                       return null;
                     },
@@ -227,11 +229,11 @@ class _EditStaffDialogState extends State<EditStaffDialog> {
                         ? null
                         : widget.fieldErrors?.call()['phone'],
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Số điện thoại',
-                      hintText: 'Xóa để bỏ số điện thoại',
-                      prefixIcon: Icon(Icons.phone_outlined),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l10n.authPhoneLabel,
+                      hintText: l10n.staffPhoneClearHint,
+                      prefixIcon: const Icon(Icons.phone_outlined),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
 
@@ -244,14 +246,13 @@ class _EditStaffDialogState extends State<EditStaffDialog> {
                     value: widget.roles.any((r) => r.code == _selectedRoleCode)
                         ? _selectedRoleCode
                         : null,
-                    decoration: const InputDecoration(
-                      labelText: 'Vai trò *',
+                    decoration: InputDecoration(
+                      labelText: l10n.staffRoleRequiredLabel,
                       // The role decides what this person can do.
-                      helperText:
-                          'Quyền mặc định lấy theo vai trò; có thể chỉnh riêng trong Phân quyền.',
+                      helperText: l10n.staffRoleHelper,
                       helperMaxLines: 3,
-                      prefixIcon: Icon(Icons.badge_outlined),
-                      border: OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.badge_outlined),
+                      border: const OutlineInputBorder(),
                     ),
                     items: widget.roles.map((role) {
                       return DropdownMenuItem<String>(
@@ -265,18 +266,14 @@ class _EditStaffDialogState extends State<EditStaffDialog> {
                       }
                     },
                     validator: (v) =>
-                        v == null ? 'Vui lòng chọn vai trò' : null,
+                        v == null ? l10n.staffSelectRoleError : null,
                   ),
                 ],
               ),
               const SizedBox(height: 16),
               if (_selectedRoleCode != widget.staff.role.code)
-                const Text(
-                  'Đổi vai trò sẽ xóa các quyền đã chỉnh riêng cho nhân viên này.',
-                ),
-              const Text(
-                'Đổi email hoặc vai trò sẽ đăng xuất nhân viên khỏi các thiết bị.',
-              ),
+                Text(l10n.staffRoleChangeWarning),
+              Text(l10n.staffSessionLogoutWarning),
               const SizedBox(height: 24),
 
               Wrap(
@@ -288,7 +285,7 @@ class _EditStaffDialogState extends State<EditStaffDialog> {
                     onPressed: _isSubmitting
                         ? null
                         : () => Navigator.of(context).pop(),
-                    child: const Text('Hủy'),
+                    child: Text(l10n.commonCancel),
                   ),
                   const SizedBox(width: 12),
                   FilledButton(
@@ -302,7 +299,7 @@ class _EditStaffDialogState extends State<EditStaffDialog> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Lưu thay đổi'),
+                        : Text(l10n.staffSaveChangesBtn),
                   ),
                 ],
               ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_status_colors.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../../order/domain/entities/order_entities.dart';
@@ -86,14 +87,15 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
         ? actions.readyOrder(item.orderId)
         : actions.act(item, action));
     if (!mounted || !actions.current) return;
+    final l10n = context.l10n;
     final message = switch (response) {
       Success(value: final order) =>
         actions.state(item.orderId)?.failure?.message ??
             (order.summary.status == OrderStatus.ready
-                ? 'Đơn ${order.summary.orderCode} đã sẵn sàng.'
+                ? l10n.kitchenToastOrderReady(order.summary.orderCode)
                 : action == KitchenAction.markServed
-                ? 'Đã giao ${item.itemName}.'
-                : 'Đã cập nhật trạng thái món.'),
+                ? l10n.kitchenToastItemServed(item.itemName)
+                : l10n.kitchenToastItemUpdated),
       Error(failure: final failure) => failure.message,
     };
     ScaffoldMessenger.of(
@@ -108,11 +110,14 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
     unawaited(HapticFeedback.mediumImpact());
     final response = await actions.serveOrder(item.orderId);
     if (!mounted || !actions.current) return;
-    final where = item.seating.isEmpty ? item.orderCode : item.seating;
+    final l10n = context.l10n;
+    final where = item.serviceType == ServiceType.takeaway
+        ? l10n.orderLabelServiceTakeaway
+        : (item.seating.isEmpty ? item.orderCode : item.seating);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(switch (response) {
-          Success() => 'Đã giao món cho $where.',
+          Success() => l10n.kitchenToastOrderServed(where),
           Error(failure: final failure) => failure.message,
         }),
       ),
@@ -138,11 +143,10 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
       });
     }
     if (!display.can('KITCHEN_VIEW')) {
-      return const SingleChildScrollView(
+      return SingleChildScrollView(
         child: EmptyState(
           icon: Icons.lock_outline,
-          message:
-              'Bạn chưa có quyền xem màn hình bếp, hoặc gói đang dùng chưa có tính năng này. Liên hệ người quản lý để được hỗ trợ.',
+          message: context.l10n.kitchenNoPermission,
         ),
       );
     }
@@ -156,7 +160,9 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Có ${current.newItemCount} món mới vào bếp.'),
+            content: Text(
+              context.l10n.kitchenNewItemsToast(current.newItemCount),
+            ),
           ),
         );
       },
@@ -339,19 +345,20 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
 
   /// Status filters in order, each with its count; "–" until loaded.
   List<_StatusFilter> _filters(KitchenDisplayController display) {
+    final l10n = context.l10n;
     String count(int value) =>
         display.items.isEmpty && display.loading ? '–' : '$value';
     return [
       _StatusFilter(
         key: const ValueKey('kitchen-filter-todo'),
-        label: 'Cần làm',
+        label: l10n.kitchenFilterTodo,
         count: count(display.todoCount),
         selected: display.todoOnly,
         apply: display.showTodo,
       ),
       _StatusFilter(
         key: const ValueKey('kitchen-filter-all'),
-        label: 'Tất cả',
+        label: l10n.tableAll,
         count: count(display.items.length),
         selected: !display.todoOnly && display.filter == null,
         apply: () => display.setFilter(null),
@@ -359,7 +366,7 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
       for (final status in kitchenStatuses)
         _StatusFilter(
           key: ValueKey('kitchen-filter-${status.name}'),
-          label: KitchenStyle.label(status),
+          label: KitchenStyle.label(status, l10n),
           count: count(display.countOf(status)),
           selected: !display.todoOnly && display.filter == status,
           apply: () => display.setFilter(status),
@@ -368,6 +375,7 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
   }
 
   Widget _toolbar(KitchenDisplayController display, {required bool phone}) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final filters = _filters(display);
     final mode = _ModeSwitch(
@@ -381,12 +389,12 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
       maxLength: 100,
       autofocus: phone,
       decoration: InputDecoration(
-        hintText: 'Tìm món, mã đơn, tên bàn…',
+        hintText: l10n.kitchenSearchHint,
         prefixIcon: const Icon(Icons.search),
         counterText: '',
         suffixIcon: phone
             ? IconButton(
-                tooltip: 'Đóng tìm kiếm',
+                tooltip: l10n.kitchenCloseSearch,
                 icon: const Icon(Icons.close),
                 onPressed: () {
                   _search.clear();
@@ -397,6 +405,7 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
             : null,
       ),
     );
+    final soundState = display.soundEnabled ? l10n.kitchenOn : l10n.kitchenOff;
     final sound = TextButton.icon(
       onPressed: display.toggleSound,
       icon: Icon(
@@ -404,10 +413,10 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
             ? Icons.volume_up_outlined
             : Icons.volume_off_outlined,
       ),
-      label: Text('Âm báo: ${display.soundEnabled ? 'Bật' : 'Tắt'}'),
+      label: Text(l10n.kitchenSoundStatus(soundState)),
     );
     final refresh = IconButton(
-      tooltip: 'Tải lại hàng đợi',
+      tooltip: l10n.kitchenReloadQueueTooltip,
       onPressed: display.loading ? null : display.refresh,
       icon: display.loading && display.items.isNotEmpty
           ? const SizedBox.square(
@@ -425,7 +434,7 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
             if (showSearch) Expanded(child: search) else const Spacer(),
             if (!showSearch)
               IconButton(
-                tooltip: 'Tìm món, mã đơn, tên bàn',
+                tooltip: l10n.kitchenSearchTooltip,
                 onPressed: () => setState(() => _searchOpen = true),
                 icon: const Icon(Icons.search),
               ),
@@ -433,8 +442,8 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
             if (phone)
               IconButton(
                 tooltip: display.soundEnabled
-                    ? 'Tắt âm báo món mới'
-                    : 'Bật âm báo món mới',
+                    ? l10n.kitchenMuteTooltip
+                    : l10n.kitchenUnmuteTooltip,
                 onPressed: display.toggleSound,
                 icon: Icon(
                   display.soundEnabled
@@ -445,8 +454,8 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
             else
               Tooltip(
                 message: display.soundEnabled
-                    ? 'Tắt âm báo món mới'
-                    : 'Bật âm báo món mới',
+                    ? l10n.kitchenMuteTooltip
+                    : l10n.kitchenUnmuteTooltip,
                 child: sound,
               ),
             refresh,
@@ -488,13 +497,11 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
         const SizedBox(height: AppSpacing.sm),
         Text(
           (display.lastUpdated == null
-                  ? 'Đang tải hàng đợi'
+                  ? l10n.kitchenLoadingQueue
                   : (display.loading
-                        ? 'Đang đồng bộ...'
-                        : 'Cập nhật ${_time(display.lastUpdated!)}')) +
-              (phone
-                  ? ' · Âm báo: ${display.soundEnabled ? 'Bật' : 'Tắt'}'
-                  : ''),
+                        ? l10n.kitchenSyncing
+                        : l10n.kitchenUpdatedAt(_time(display.lastUpdated!)))) +
+              (phone ? ' · ${l10n.kitchenSoundStatus(soundState)}' : ''),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -512,7 +519,7 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
           const LinearProgressIndicator(),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Đang tải đủ hàng đợi · ${display.loadedPages} trang đã tải',
+            l10n.kitchenLoadingFullQueue(display.loadedPages),
             style: theme.textTheme.bodySmall,
           ),
         ],
@@ -551,66 +558,72 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
     KitchenDisplayController display,
     KitchenOrderActionController actions,
     List<MapEntry<String, KitchenOrderActionState>> trouble,
-  ) => [
-    if (!display.complete && !display.loading)
-      _Notice(
-        tone: AppTone.warning,
-        icon: Icons.cloud_off_outlined,
-        message:
-            'Dữ liệu chưa đầy đủ hoặc đã cũ. Tải lại trước khi thao tác cả đơn.',
-        action: TextButton(
-          onPressed: display.refresh,
-          child: const Text('Tải lại'),
+  ) {
+    final l10n = context.l10n;
+    return [
+      if (!display.complete && !display.loading)
+        _Notice(
+          tone: AppTone.warning,
+          icon: Icons.cloud_off_outlined,
+          message: l10n.kitchenIncompleteNotice,
+          action: TextButton(
+            onPressed: display.refresh,
+            child: Text(l10n.kitchenReload),
+          ),
         ),
-      ),
-    if (display.inconsistentOrders.isNotEmpty)
-      const _Notice(
-        tone: AppTone.info,
-        icon: Icons.sync_problem_outlined,
-        message:
-            'Một số đơn đang thay đổi giữa các trang. Vui lòng tải lại để đối chiếu.',
-      ),
-    for (final error in display.failures.entries)
-      _Notice(
-        tone: AppTone.danger,
-        icon: Icons.error_outline,
-        message: '${KitchenStyle.label(error.key)}: ${error.value.message}',
-        action: TextButton(
-          onPressed: display.loading ? null : display.refresh,
-          child: const Text('Thử tải lại'),
+      if (display.inconsistentOrders.isNotEmpty)
+        _Notice(
+          tone: AppTone.info,
+          icon: Icons.sync_problem_outlined,
+          message: l10n.kitchenInconsistentNotice,
         ),
-      ),
-    for (final e in trouble)
-      _Notice(
-        tone: AppTone.warning,
-        icon: e.value.busy ? Icons.sync : Icons.report_problem_outlined,
-        title:
-            'Đơn ${display.forOrder(e.key).firstOrNull?.orderCode ?? e.value.lastResponse?.summary.orderCode ?? e.key}',
-        message: e.value.busy
-            ? 'Đang cập nhật trạng thái…'
-            : e.value.uncertain
-            ? 'Chưa xác định kết quả. Cần kiểm tra lại đúng thao tác; tải hiện trạng không xác nhận lần gửi này.'
-            : e.value.failure?.message ?? 'Hãy xem lại dữ liệu mới.',
-        action: e.value.uncertain
-            ? TextButton(
-                onPressed: actions.canRetry(e.key)
-                    ? () => actions.retry(e.key)
-                    : null,
-                child: const Text('Kiểm tra lại đúng thao tác'),
-              )
-            : e.value.needsReview
-            ? TextButton(
-                onPressed: display.complete && !e.value.busy
-                    ? () => actions.review(e.key)
-                    : null,
-                child: const Text('Đã xem dữ liệu mới'),
-              )
-            : null,
-      ),
-  ];
+      for (final error in display.failures.entries)
+        _Notice(
+          tone: AppTone.danger,
+          icon: Icons.error_outline,
+          message:
+              '${KitchenStyle.label(error.key, l10n)}: ${error.value.message}',
+          action: TextButton(
+            onPressed: display.loading ? null : display.refresh,
+            child: Text(l10n.kitchenRetryLoad),
+          ),
+        ),
+      for (final e in trouble)
+        _Notice(
+          tone: AppTone.warning,
+          icon: e.value.busy ? Icons.sync : Icons.report_problem_outlined,
+          title: l10n.kitchenOrderPrefix(
+            display.forOrder(e.key).firstOrNull?.orderCode ??
+                e.value.lastResponse?.summary.orderCode ??
+                e.key,
+          ),
+          message: e.value.busy
+              ? l10n.kitchenUpdatingStatus
+              : e.value.uncertain
+              ? l10n.kitchenUncertainNotice
+              : e.value.failure?.message ?? l10n.kitchenReviewNewData,
+          action: e.value.uncertain
+              ? TextButton(
+                  onPressed: actions.canRetry(e.key)
+                      ? () => actions.retry(e.key)
+                      : null,
+                  child: Text(l10n.kitchenRecheckExactAction),
+                )
+              : e.value.needsReview
+              ? TextButton(
+                  onPressed: display.complete && !e.value.busy
+                      ? () => actions.review(e.key)
+                      : null,
+                  child: Text(l10n.kitchenReviewedNewData),
+                )
+              : null,
+        ),
+    ];
+  }
 
   /// Empty board or filter, with a shortcut to a status that has dishes.
   Widget _empty(KitchenDisplayController display) {
+    final l10n = context.l10n;
     final elsewhere = display.search.isNotEmpty
         ? null
         : kitchenStatuses
@@ -623,26 +636,29 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
     return EmptyState(
       icon: Icons.soup_kitchen_outlined,
       message: display.items.isEmpty && display.complete
-          ? 'Bếp đang trống. Chưa có món trong hàng đợi.'
+          ? l10n.kitchenEmptyBoard
           : display.todoOnly && display.search.isEmpty
-          ? 'Không còn món cần nấu.'
+          ? l10n.kitchenEmptyTodo
           : display.search.isNotEmpty
-          ? 'Không thấy món khớp “${display.search}”.'
-          : 'Không có món phù hợp trong dữ liệu đã tải.',
+          ? l10n.kitchenEmptySearch(display.search)
+          : l10n.kitchenEmptyFilter,
       action: display.search.isNotEmpty
           ? OutlinedButton(
               onPressed: () {
                 _search.clear();
                 display.setSearch('');
               },
-              child: const Text('Xoá tìm kiếm'),
+              child: Text(l10n.commonClearSearch),
             )
           : elsewhere == null
           ? null
           : TextButton(
               onPressed: () => display.setFilter(elsewhere),
               child: Text(
-                '${KitchenStyle.label(elsewhere)} có ${display.countOf(elsewhere)} món · Xem',
+                l10n.kitchenElsewhereShortcut(
+                  KitchenStyle.label(elsewhere, l10n),
+                  display.countOf(elsewhere),
+                ),
               ),
             ),
     );
@@ -653,6 +669,7 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
     KitchenOrderActionController actions,
     KitchenQueueItem row,
   ) {
+    final l10n = context.l10n;
     final next = row.itemStatus == OrderItemStatus.pending
         ? KitchenAction.startCooking
         : KitchenAction.markReady;
@@ -681,7 +698,9 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
         return false;
       },
       background: _swipeHint(
-        next == KitchenAction.startCooking ? 'Bắt đầu nấu' : 'Đã xong',
+        next == KitchenAction.startCooking
+            ? l10n.kitchenStartCooking
+            : l10n.kitchenMarkDone,
       ),
       child: card,
     );
@@ -815,11 +834,15 @@ class _ModeSwitch extends StatelessWidget {
             mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              half(KitchenViewMode.items, 'Theo món', Icons.view_list_outlined),
+              half(
+                KitchenViewMode.items,
+                context.l10n.kitchenModeItems,
+                Icons.view_list_outlined,
+              ),
               VerticalDivider(width: 1, thickness: 1, color: colors.outline),
               half(
                 KitchenViewMode.orders,
-                'Theo đơn',
+                context.l10n.kitchenModeOrders,
                 Icons.receipt_long_outlined,
               ),
             ],

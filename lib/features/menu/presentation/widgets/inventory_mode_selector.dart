@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/values/inventory_mode.dart';
 
 /// Drafts the final mode; the form sends it in the same request as other edits.
@@ -28,33 +29,33 @@ class InventoryModeSelector extends StatelessWidget {
     to: mode,
   );
 
-  String get _noneHint => baseline == InventoryMode.recipe
-      ? 'Tắt sử dụng vẫn giữ công thức và các phiên bản đã lưu.'
+  String _noneHint(AppLocalizations l10n) => baseline == InventoryMode.recipe
+      ? l10n.menuInventoryNoneFromRecipeHint
       : baseline == InventoryMode.direct
-      ? 'Chỉ đổi được khi món hết tồn, không còn giữ chỗ hoặc phiếu kho nháp.'
-      : 'Bán bình thường, không giữ hoặc trừ kho.';
+      ? l10n.menuInventoryNoneFromDirectHint
+      : l10n.menuInventoryNoneHint;
 
-  String get _directHint {
+  String _directHint(AppLocalizations l10n) {
     if (!_allowed(InventoryMode.direct)) {
-      return 'Cần tính năng quản lý kho để bật.';
+      return l10n.menuInventoryDirectFeatureRequired;
     }
     return baseline == InventoryMode.recipe
-        ? 'Công thức được giữ lại nhưng không áp dụng. Nhập tồn qua phiếu nhập kho.'
-        : 'Nhập tồn qua phiếu nhập kho; gửi món sẽ giữ rồi trừ tồn của chính món. Khả năng bán không tự đổi theo tồn.';
+        ? l10n.menuInventoryDirectFromRecipeHint
+        : l10n.menuInventoryDirectHint;
   }
 
-  String get _recipeHint {
+  String _recipeHint(AppLocalizations l10n) {
     if (creating) {
       return _allowed(InventoryMode.recipe)
-          ? 'Lưu món xong sẽ chuyển sang chọn nguyên liệu cho công thức.'
-          : 'Cần quyền tạo công thức và tính năng quản lý công thức.';
+          ? l10n.menuInventoryRecipeCreateHint
+          : l10n.menuInventoryRecipeCreatePermissionRequired;
     }
     if (!_allowed(InventoryMode.recipe)) {
-      return 'Cần tính năng quản lý công thức để bật sử dụng.';
+      return l10n.menuInventoryRecipeFeatureRequired;
     }
     return baseline == InventoryMode.direct
-        ? 'Cần công thức hiện hành hợp lệ. Món phải hết tồn, không còn giữ chỗ hoặc phiếu kho nháp.'
-        : 'Sẽ dùng công thức cho các lần gửi món tiếp theo.';
+        ? l10n.menuInventoryRecipeFromDirectHint
+        : l10n.menuInventoryRecipeHint;
   }
 
   Widget _option(InventoryMode mode, String title, String hint) =>
@@ -74,19 +75,28 @@ class InventoryModeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Theo dõi tồn kho', style: theme.textTheme.titleSmall),
-        _option(InventoryMode.none, 'Không theo dõi', _noneHint),
-        _option(InventoryMode.direct, 'Trừ tồn trực tiếp', _directHint),
-        _option(InventoryMode.recipe, 'Sử dụng công thức', _recipeHint),
+        Text(l10n.menuTrackInventory, style: theme.textTheme.titleSmall),
+        _option(InventoryMode.none, l10n.menuInventoryModeNone, _noneHint(l10n)),
+        _option(
+          InventoryMode.direct,
+          l10n.menuInventoryModeDirect,
+          _directHint(l10n),
+        ),
+        _option(
+          InventoryMode.recipe,
+          l10n.menuInventoryModeRecipe,
+          _recipeHint(l10n),
+        ),
         if (!AccessPolicy.canMenu(
           session,
           creating ? 'MENU_CREATE' : 'MENU_UPDATE',
         ))
-          const Text('Cần quyền cập nhật món để thay đổi lựa chọn này.'),
+          Text(l10n.menuUpdatePermissionRequired),
         if (errorText != null)
           Text(errorText!, style: TextStyle(color: theme.colorScheme.error)),
       ],

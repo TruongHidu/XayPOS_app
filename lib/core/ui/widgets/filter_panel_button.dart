@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/app_l10n.dart';
 import 'anchored_overlay.dart';
 
 /// The filter button shown beside a search box, with a count of active
@@ -47,7 +48,7 @@ class _FilterPanelButtonState extends State<FilterPanelButton> {
   Future<void> _open() async {
     await showAnchoredPanel<void>(
       anchorContext: context,
-      barrierLabel: 'Đóng bộ lọc',
+      barrierLabel: context.l10n.commonCloseFilter,
       child: OverlayPanel(
         title: widget.title,
         onRefresh: widget.onRefresh,
@@ -69,7 +70,7 @@ class _FilterPanelButtonState extends State<FilterPanelButton> {
                     alignment: AlignmentDirectional.centerEnd,
                     child: TextButton(
                       onPressed: widget.onClear,
-                      child: const Text('Xóa bộ lọc'),
+                      child: Text(context.l10n.commonClearFilter),
                     ),
                   ),
                 ],
@@ -86,7 +87,7 @@ class _FilterPanelButtonState extends State<FilterPanelButton> {
   Widget build(BuildContext context) {
     final count = widget.activeCount();
     return IconButton.outlined(
-      tooltip: 'Bộ lọc',
+      tooltip: context.l10n.commonFilter,
       onPressed: _open,
       icon: Badge(
         isLabelVisible: count > 0,

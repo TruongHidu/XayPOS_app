@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/menu_page.dart';
 import '../../domain/entities/recipe.dart';
@@ -86,27 +87,26 @@ class RecipeController extends ChangeNotifier {
   bool get busy => isCurrent && _busy;
   bool get baselineNeedsReload => isCurrent && _baselineNeedsReload;
 
-  static const expired = Failure(
+  static Failure get expired => Failure(
     type: FailureType.forbidden,
     code: 'RECIPE_SCOPE_CHANGED',
-    message: 'Phiên làm việc hoặc quyền truy cập công thức đã thay đổi.',
+    message: currentL10n.recipeScopeChanged,
   );
-  static const unchanged = Failure(
+  static Failure get unchanged => Failure(
     type: FailureType.validation,
     code: 'SAME_RECIPE_VERSION_NOT_ALLOWED',
-    message: 'Công thức chưa có thay đổi thực tế.',
+    message: currentL10n.recipeUnchanged,
   );
-  static const baselineChanged = Failure(
+  static Failure get baselineChanged => Failure(
     type: FailureType.conflict,
     code: 'CONCURRENT_RECIPE_UPDATE',
-    message:
-        'Phiên bản hiện hành đã thay đổi. Hãy tải lại để kiểm tra trước khi lưu; bản nháp vẫn được giữ.',
+    message: currentL10n.recipeBaselineChanged,
   );
 
   static Failure validation(Map<String, String> errors) => Failure(
     type: FailureType.validation,
     code: 'VALIDATION_ERROR',
-    message: 'Vui lòng kiểm tra thông tin công thức.',
+    message: currentL10n.recipeValidationError,
     fieldErrors: errors,
   );
 
@@ -142,7 +142,9 @@ class RecipeController extends ChangeNotifier {
     if (!can('RECIPE_VIEW')) return;
     final query = _query;
     if (!query.isValid) {
-      _historyFailure = validation({'query': 'Bộ lọc lịch sử không hợp lệ.'});
+      _historyFailure = validation({
+        'query': currentL10n.recipeInvalidHistoryFilter,
+      });
       _historyLoading = false;
       notifyListeners();
       return;
@@ -178,7 +180,9 @@ class RecipeController extends ChangeNotifier {
     if (!can('RECIPE_VIEW')) return;
     ++_historyGeneration;
     if (!query.isValid) {
-      _historyFailure = validation({'query': 'Bộ lọc lịch sử không hợp lệ.'});
+      _historyFailure = validation({
+        'query': currentL10n.recipeInvalidHistoryFilter,
+      });
       _historyLoading = false;
       notifyListeners();
       return;
@@ -192,30 +196,30 @@ class RecipeController extends ChangeNotifier {
   }
 
   Future<Result<Recipe>> detail(String recipeId) async {
-    if (!can('RECIPE_VIEW')) return const Error(expired);
+    if (!can('RECIPE_VIEW')) return Error(expired);
     final generation = (_detailGenerations[recipeId] ?? 0) + 1;
     _detailGenerations[recipeId] = generation;
     final result = await _getDetail(menuItemId, recipeId);
     if (!can('RECIPE_VIEW') || _detailGenerations[recipeId] != generation) {
-      return const Error(expired);
+      return Error(expired);
     }
     if (result case Error(failure: final failure)) await report(failure);
     return can('RECIPE_VIEW') && _detailGenerations[recipeId] == generation
         ? result
-        : const Error(expired);
+        : Error(expired);
   }
 
   Future<Result<Recipe>> create(RecipeInput input) async {
-    if (!can('RECIPE_CREATE')) return const Error(expired);
+    if (!can('RECIPE_CREATE')) return Error(expired);
     final errors = RecipeValidation.input(input);
     if (errors.isNotEmpty) return Error(validation(errors));
-    if (_baselineNeedsReload) return const Error(baselineChanged);
+    if (_baselineNeedsReload) return Error(baselineChanged);
     if (_active != null) {
-      return const Error(
+      return Error(
         Failure(
           type: FailureType.conflict,
           code: 'ACTIVE_RECIPE_ALREADY_EXISTS',
-          message: 'Món đã có phiên bản hiện hành. Hãy tải lại để kiểm tra.',
+          message: currentL10n.recipeActiveAlreadyExists,
         ),
       );
     }
@@ -226,7 +230,7 @@ class RecipeController extends ChangeNotifier {
     Recipe baseline,
     RecipeInput input,
   ) async {
-    if (!can('RECIPE_UPDATE')) return const Error(expired);
+    if (!can('RECIPE_UPDATE')) return Error(expired);
     final errors = RecipeValidation.input(input);
     if (errors.isNotEmpty) return Error(validation(errors));
     if (_baselineNeedsReload ||
@@ -235,9 +239,9 @@ class RecipeController extends ChangeNotifier {
         baseline.menuItemId != menuItemId ||
         _active?.id != baseline.id ||
         _active?.version != baseline.version) {
-      return const Error(baselineChanged);
+      return Error(baselineChanged);
     }
-    if (input.sameAs(baseline)) return const Error(unchanged);
+    if (input.sameAs(baseline)) return Error(unchanged);
     final versionInput = CreateRecipeVersionInput(
       expectedVersion: baseline.version,
       yieldQuantity: input.yieldQuantity,
@@ -250,9 +254,9 @@ class RecipeController extends ChangeNotifier {
   }
 
   Future<Result<void>> deactivate(Recipe baseline) async {
-    if (!can('RECIPE_DELETE')) return const Error(expired);
+    if (!can('RECIPE_DELETE')) return Error(expired);
     if (baseline.menuItemId != menuItemId || baseline.version < 0) {
-      return const Error(baselineChanged);
+      return Error(baselineChanged);
     }
     return _mutate<void>(
       'RECIPE_DELETE',
@@ -266,13 +270,13 @@ class RecipeController extends ChangeNotifier {
     Future<Result<T>> Function() operation, {
     bool reloadActive = false,
   }) async {
-    if (!can(permission)) return const Error(expired);
+    if (!can(permission)) return Error(expired);
     if (_busy) {
-      return const Error(
+      return Error(
         Failure(
           type: FailureType.conflict,
           code: 'RECIPE_BUSY',
-          message: 'Thao tác công thức đang được xử lý. Vui lòng chờ.',
+          message: currentL10n.recipeActionBusy,
         ),
       );
     }
@@ -280,7 +284,7 @@ class RecipeController extends ChangeNotifier {
     notifyListeners();
     try {
       final result = await operation();
-      if (!can(permission)) return const Error(expired);
+      if (!can(permission)) return Error(expired);
       switch (result) {
         case Success(value: final value):
           // Supersede reads started before this successful mutation.
@@ -319,20 +323,19 @@ class RecipeController extends ChangeNotifier {
             _activeLoading = false;
           }
           await report(failure);
-          if (!can(permission)) return const Error(expired);
+          if (!can(permission)) return Error(expired);
           if (failure.isNetwork) {
             return Error(
               Failure(
                 type: failure.type,
                 code: failure.code,
                 fieldErrors: failure.fieldErrors,
-                message:
-                    'Chưa xác định công thức đã được lưu hay chưa. Hãy kiểm tra phiên bản hiện hành và lịch sử trước khi gửi lại.',
+                message: currentL10n.recipeMutationOutcomeUnknown,
               ),
             );
           }
       }
-      return can(permission) ? result : const Error(expired);
+      return can(permission) ? result : Error(expired);
     } finally {
       _busy = false;
       if (isCurrent) notifyListeners();

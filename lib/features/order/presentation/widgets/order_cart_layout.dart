@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../controllers/order_draft_controller.dart' show OrderDraftLine;
 import '../../../../app/theme/app_tokens.dart';
 
@@ -90,7 +91,7 @@ class OrderCartCount extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final has = count > 0;
     return Semantics(
-      label: '$count món trong giỏ',
+      label: context.l10n.orderCartSemanticsCount(count),
       child: ExcludeSemantics(
         child: DecoratedBox(
           key: const ValueKey('cart-count'),
@@ -213,7 +214,7 @@ class OrderRemovedLineTile extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Đã bỏ $name',
+              context.l10n.orderRemovedItem(name),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: AppColors.grey700),
@@ -223,7 +224,7 @@ class OrderRemovedLineTile extends StatelessWidget {
             key: const ValueKey('cart-undo-remove'),
             onPressed: onUndo,
             icon: const Icon(Icons.undo, size: 18),
-            label: const Text('Hoàn tác'),
+            label: Text(context.l10n.orderUndo),
           ),
         ],
       ),

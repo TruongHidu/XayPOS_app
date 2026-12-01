@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/app_search_field.dart';
 import '../../../../core/ui/widgets/filter_panel_button.dart';
 import '../../../../core/ui/widgets/list_states.dart';
@@ -10,6 +11,7 @@ import '../../../../core/ui/widgets/responsive_dialog.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../domain/entities/staff_member.dart';
 import '../widgets/create_staff_dialog.dart';
+import '../widgets/delete_staff_dialog.dart';
 import '../widgets/staff_filter_panel.dart';
 import '../widgets/staff_member_card.dart';
 import '../widgets/edit_staff_dialog.dart';
@@ -25,6 +27,7 @@ Future<void> _dialog(
   String permission,
   Widget child, {
   StaffMember? target,
+  String? successMessage,
 }) async {
   final result = await showDialog<Object?>(
     context: context,
@@ -52,20 +55,23 @@ Future<void> _dialog(
     ),
   );
   if (result == true && context.mounted) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Đã lưu thay đổi nhân viên.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(successMessage ?? context.l10n.staffSaveSuccess),
+      ),
+    );
   }
 }
 
 /// What the signed-in user may do to [staff]: 'edit', 'status',
-/// 'permissions'. Owners, system admins, custom roles and one's own account
-/// get none.
+/// 'permissions', 'delete'. Owners, system admins, custom roles and one's own
+/// account get none.
 List<String> _staffActions(AppSession? session, StaffMember staff) => [
   for (final (action, permission) in const [
     ('edit', 'STAFF_UPDATE'),
     ('status', 'STAFF_DISABLE'),
     ('permissions', 'STAFF_PERMISSION_MANAGE'),
+    ('delete', 'STAFF_DELETE'),
   ])
     if (AccessPolicy.canManageStaff(
       session,
@@ -78,25 +84,28 @@ List<String> _staffActions(AppSession? session, StaffMember staff) => [
 
 /// Why a manager sees no actions on [staff], or null when there is nothing
 /// to explain (they have actions, or cannot manage anyone anyway).
-String? _protectedReason(AppSession? session, StaffMember staff) {
+String? _protectedReason(
+  AppLocalizations l10n,
+  AppSession? session,
+  StaffMember staff,
+) {
   if (session == null) return null;
   final manages = const [
     'STAFF_UPDATE',
     'STAFF_DISABLE',
     'STAFF_PERMISSION_MANAGE',
+    'STAFF_DELETE',
   ].any((p) => AccessPolicy.canStaff(session, p));
   if (!manages || _staffActions(session, staff).isNotEmpty) return null;
   if (staff.id == session.authenticatedUser.id) {
-    return 'Tài khoản của bạn: không tự đổi vai trò, trạng thái hay quyền.';
+    return l10n.staffProtectedSelf;
   }
   return switch (staff.role.code) {
-    'OWNER' => 'Chủ nhà hàng: tài khoản được bảo vệ.',
-    'SUPER_ADMIN' => 'Quản trị hệ thống: tài khoản được bảo vệ.',
-    'MANAGER' => 'Chỉ chủ nhà hàng mới quản lý được tài khoản quản lý.',
-    'WAITER' ||
-    'KITCHEN' ||
-    'CASHIER' => 'Bạn chưa được cấp quyền thao tác với tài khoản này.',
-    _ => 'Vai trò tùy chỉnh: không chỉnh sửa tại đây.',
+    'OWNER' => l10n.staffProtectedOwner,
+    'SUPER_ADMIN' => l10n.staffProtectedSuperAdmin,
+    'MANAGER' => l10n.staffProtectedManager,
+    'WAITER' || 'KITCHEN' || 'CASHIER' => l10n.staffProtectedNoRight,
+    _ => l10n.staffProtectedCustomRole,
   };
 }
 
@@ -116,12 +125,12 @@ Future<void> _open(
           )) {
     return;
   }
+  final l10n = context.l10n;
   if (staff == null) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          controller.lastFailure?.message ??
-              'Không thể tải chi tiết nhân viên.',
+          controller.lastFailure?.message ?? l10n.staffErrLoadDetail,
         ),
       ),
     );
@@ -131,6 +140,7 @@ Future<void> _open(
     'edit' => 'STAFF_UPDATE',
     'status' => 'STAFF_DISABLE',
     'permissions' => 'STAFF_PERMISSION_MANAGE',
+    'delete' => 'STAFF_DELETE',
     _ => 'STAFF_VIEW',
   };
   if (action != 'detail' &&
@@ -155,6 +165,11 @@ Future<void> _open(
       onSubmit: controller.toggleStatus,
     ),
     'permissions' => StaffPermissionDialog(staff: staff),
+    'delete' => DeleteStaffDialog(
+      staff: staff,
+      fieldErrors: () => controller.lastFailure?.fieldErrors ?? {},
+      onSubmit: controller.removeStaff,
+    ),
     _ => _StaffDetails(
       staff: staff,
       actions: _staffActions(session, staff),
@@ -169,6 +184,9 @@ Future<void> _open(
     permission,
     child,
     target: action == 'detail' ? null : staff,
+    successMessage: action == 'delete'
+        ? l10n.staffDeleteSuccess(staff.name)
+        : l10n.staffSaveSuccess,
   );
 }
 
@@ -188,7 +206,7 @@ class StaffRefreshAction extends ConsumerWidget {
       staffListControllerProvider.select((c) => c.state.isLoading),
     );
     return IconButton(
-      tooltip: 'Làm mới',
+      tooltip: context.l10n.commonRefresh,
       onPressed: loading
           ? null
           : () => ref.read(staffListControllerProvider).loadInitial(),
@@ -265,12 +283,13 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canStaff(session, 'STAFF_VIEW')) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.lock_outline,
-        message: 'Bạn không có quyền truy cập quản lý nhân viên.',
-        hint: 'Chỉ chủ quán hoặc người được cấp quyền mới xem được màn này.',
+        message: l10n.staffNoAccess,
+        hint: l10n.staffNoAccessHint,
       );
     }
     final controller = ref.watch(staffListControllerProvider);
@@ -288,7 +307,7 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
     return Scaffold(
       floatingActionButton: canCreate
           ? FloatingActionButton(
-              tooltip: 'Thêm nhân viên',
+              tooltip: l10n.staffAdd,
               backgroundColor: canAdd ? null : colors.surfaceContainerHighest,
               foregroundColor: canAdd ? null : colors.onSurfaceVariant,
               onPressed: canAdd ? () => _create(session!) : null,
@@ -315,7 +334,7 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
                   child: SearchFilterRow(
                     search: AppSearchField(
                       controller: _search,
-                      hintText: 'Tìm tên, email hoặc số điện thoại',
+                      hintText: l10n.staffSearchHint,
                       onChanged: controller.setSearchQuery,
                     ),
                     filter: StaffFilterButton(controller: controller),
@@ -344,9 +363,10 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
-                          'Giới hạn nhân viên hoạt động: '
-                          '${session!.maxStaff ?? "Không giới hạn"} '
-                          '(không tính chủ nhà hàng).',
+                          l10n.staffActiveLimitNotice(
+                            session!.maxStaff?.toString() ??
+                                l10n.staffLimitUnlimited,
+                          ),
                           style: muted,
                         ),
                       ),
@@ -358,7 +378,7 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
                       icon: Icons.error_outline_rounded,
                       message: state.rolesError!,
                       isError: true,
-                      actionLabel: 'Tải lại vai trò',
+                      actionLabel: l10n.staffReloadRoles,
                       onAction: controller.loadRoles,
                     ),
                   ],
@@ -368,7 +388,7 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
                       icon: Icons.error_outline_rounded,
                       message: state.errorMessage!,
                       isError: true,
-                      actionLabel: 'Thử lại',
+                      actionLabel: l10n.commonRetry,
                       onAction: controller.loadInitial,
                     ),
                   ],
@@ -377,13 +397,16 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Danh sách nhân viên',
+                          l10n.staffListTitle,
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
-                      Text('${state.totalElements} kết quả', style: muted),
+                      Text(
+                        l10n.staffResultsCount(state.totalElements),
+                        style: muted,
+                      ),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -395,24 +418,23 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
                         ? EmptyState(
                             icon: Icons.person_search_outlined,
                             message: state.query.isEmpty
-                                ? 'Không có nhân viên phù hợp bộ lọc.'
-                                : 'Không có nhân viên khớp “${state.query}”.',
-                            hint: 'Thử từ khóa khác, hoặc xóa bộ lọc.',
+                                ? l10n.staffEmptyFilter
+                                : l10n.staffEmptySearch(state.query),
+                            hint: l10n.staffEmptyFilterHint,
                             action: OutlinedButton(
                               onPressed: _clearAll,
-                              child: const Text('Xóa tìm kiếm và bộ lọc'),
+                              child: Text(l10n.staffClearSearchAndFilter),
                             ),
                           )
                         : EmptyState(
                             icon: Icons.group_outlined,
-                            message: 'Chưa có nhân viên nào.',
-                            hint:
-                                'Thêm nhân viên để họ đăng nhập và làm việc theo vai trò.',
+                            message: l10n.staffEmptyList,
+                            hint: l10n.staffEmptyListHint,
                             action: canCreate && canAdd
                                 ? FilledButton.icon(
                                     onPressed: () => _create(session),
                                     icon: const Icon(Icons.add),
-                                    label: const Text('Thêm nhân viên'),
+                                    label: Text(l10n.staffAdd),
                                   )
                                 : null,
                           )
@@ -442,8 +464,7 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
                     EndlessListFooter(
                       hasMore: state.page < state.totalPages - 1,
                       failureMessage: controller.endless.failure?.message,
-                      endLabel:
-                          'Đã hiển thị tất cả ${state.totalElements} nhân viên',
+                      endLabel: l10n.staffShowingAll(state.totalElements),
                       onLoadMore: controller.loadMore,
                     ),
                 ],
@@ -456,16 +477,17 @@ class _StaffManagementScreenState extends ConsumerState<StaffManagementScreen> {
   }
 
   Widget _row(AppSession session, StaffMember staff) {
+    final l10n = context.l10n;
     final actions = _staffActions(session, staff);
     return StaffMemberCard(
       key: ValueKey('staff-card-${staff.id}'),
       staff: staff,
       onTap: () => _open(context, ref, staff, 'detail'),
-      protectedReason: _protectedReason(session, staff),
+      protectedReason: _protectedReason(l10n, session, staff),
       trailing: actions.isEmpty
           ? null
           : IconButton(
-              tooltip: 'Thao tác cho ${staff.name}',
+              tooltip: l10n.staffActionsTooltip(staff.name),
               onPressed: () => _showActions(session, staff, actions),
               icon: const Icon(Icons.more_vert),
             ),
@@ -487,6 +509,7 @@ class _StaffActionSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     void pick(String action) => Navigator.of(context).pop(action);
@@ -507,39 +530,55 @@ class _StaffActionSheet extends StatelessWidget {
         const Divider(height: 1),
         ListTile(
           leading: const Icon(Icons.info_outline),
-          title: const Text('Chi tiết'),
+          title: Text(l10n.staffActionDetail),
           onTap: () => pick('detail'),
         ),
         if (actions.contains('edit'))
           ListTile(
             enabled: rolesReady,
             leading: const Icon(Icons.edit_outlined),
-            title: const Text('Sửa'),
-            subtitle: rolesReady ? null : const Text('Đang chờ tải vai trò'),
+            title: Text(l10n.commonEdit),
+            subtitle: rolesReady ? null : Text(l10n.staffWaitingRoles),
             onTap: () => pick('edit'),
           ),
         if (actions.contains('permissions'))
           ListTile(
             leading: const Icon(Icons.admin_panel_settings_outlined),
-            title: const Text('Phân quyền'),
+            title: Text(l10n.staffActionPermissions),
             onTap: () => pick('permissions'),
           ),
-        if (actions.contains('status')) ...[
+        if (actions.contains('status') || actions.contains('delete'))
           const Divider(),
+        if (actions.contains('status'))
           ListTile(
             leading: Icon(
               staff.active ? Icons.block_outlined : Icons.check_circle_outline,
               color: staff.active ? colors.error : colors.primary,
             ),
             title: Text(
-              staff.active ? 'Vô hiệu hóa' : 'Kích hoạt lại',
+              staff.active ? l10n.staffActionDisable : l10n.staffActionEnable,
               style: TextStyle(
                 color: staff.active ? colors.error : colors.primary,
               ),
             ),
             onTap: () => pick('status'),
           ),
-        ],
+        if (actions.contains('delete'))
+          ListTile(
+            key: const ValueKey('staff-action-delete'),
+            leading: Icon(Icons.delete_forever_outlined, color: colors.error),
+            title: Text(
+              l10n.staffActionDeletePermanent,
+              style: TextStyle(color: colors.error),
+            ),
+            subtitle: Text(
+              l10n.staffActionDeleteSubtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            onTap: () => pick('delete'),
+          ),
       ],
     );
   }
@@ -560,6 +599,7 @@ class _StaffDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     void next(String action) {
@@ -588,7 +628,7 @@ class _StaffDetails extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Thông tin nhân viên',
+                        l10n.staffInfoSubtitle,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colors.onSurfaceVariant,
                         ),
@@ -601,19 +641,25 @@ class _StaffDetails extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             StaffBadges(staff: staff),
             const SizedBox(height: AppSpacing.md),
-            _InfoRow(label: 'Email', value: staff.email),
+            _InfoRow(label: l10n.authEmailLabel, value: staff.email),
             _InfoRow(
-              label: 'Số điện thoại',
+              label: l10n.authPhoneLabel,
               value: staff.phone?.trim().isNotEmpty == true
                   ? staff.phone!
-                  : 'Chưa có số điện thoại',
+                  : l10n.staffNoPhone,
             ),
             _InfoRow(
-              label: 'Đăng nhập cuối',
-              value: staffDate(staff.lastLoginAt),
+              label: l10n.staffLastLoginLabel,
+              value: staffDate(staff.lastLoginAt, l10n),
             ),
-            _InfoRow(label: 'Ngày tạo', value: staffDate(staff.createdAt)),
-            _InfoRow(label: 'Cập nhật', value: staffDate(staff.updatedAt)),
+            _InfoRow(
+              label: l10n.staffCreatedAtLabel,
+              value: staffDate(staff.createdAt, l10n),
+            ),
+            _InfoRow(
+              label: l10n.staffUpdatedAtLabel,
+              value: staffDate(staff.updatedAt, l10n),
+            ),
             const SizedBox(height: AppSpacing.lg),
             OverflowBar(
               alignment: MainAxisAlignment.end,
@@ -624,19 +670,27 @@ class _StaffDetails extends StatelessWidget {
                 TextButton(
                   onPressed: () =>
                       Navigator.of(context, rootNavigator: true).pop(),
-                  child: const Text('Đóng'),
+                  child: Text(l10n.commonClose),
                 ),
+                if (actions.contains('delete'))
+                  TextButton.icon(
+                    key: const ValueKey('staff-detail-delete'),
+                    style: TextButton.styleFrom(foregroundColor: colors.error),
+                    onPressed: () => next('delete'),
+                    icon: const Icon(Icons.delete_forever_outlined),
+                    label: Text(l10n.staffActionDeletePermanent),
+                  ),
                 if (actions.contains('permissions'))
                   OutlinedButton.icon(
                     onPressed: () => next('permissions'),
                     icon: const Icon(Icons.admin_panel_settings_outlined),
-                    label: const Text('Phân quyền'),
+                    label: Text(l10n.staffActionPermissions),
                   ),
                 if (actions.contains('edit'))
                   FilledButton.icon(
                     onPressed: rolesReady ? () => next('edit') : null,
                     icon: const Icon(Icons.edit_outlined),
-                    label: const Text('Sửa'),
+                    label: Text(l10n.commonEdit),
                   ),
               ],
             ),

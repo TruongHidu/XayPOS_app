@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../app/providers.dart' show currentSessionProvider;
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/result/result.dart';
@@ -50,7 +51,7 @@ class _MenuItemFormState extends ConsumerState<MenuItemForm> {
   final _imageField = GlobalKey();
   PickedMenuImage? _pendingImage;
   bool _busy = false;
-  String _busyLabel = 'Đang lưu…';
+  String? _busyLabel;
   bool _costPriceEdited = false;
   bool? _costConfigured;
   InventoryMode _inventoryMode = InventoryMode.none;
@@ -151,8 +152,11 @@ class _MenuItemFormState extends ConsumerState<MenuItemForm> {
 
   Future<void> _save() async {
     if (_busy || !_form.currentState!.validate()) return;
-    final saving = _baseline == null ? 'Đang thêm món…' : 'Đang lưu thay đổi…';
-    _busyLabel = _pendingImage != null ? 'Đang tải ảnh lên…' : saving;
+    final l10n = context.l10n;
+    final saving = _baseline == null
+        ? l10n.menuCreatingItem
+        : l10n.menuSavingChanges;
+    _busyLabel = _pendingImage != null ? l10n.menuUploadingImage : saving;
     _setBusy(true);
     final controller = ref.read(menuItemControllerProvider);
     if (!await _uploadPendingImage(controller) || !mounted) return;
@@ -227,7 +231,7 @@ class _MenuItemFormState extends ConsumerState<MenuItemForm> {
         !mounted) {
       return;
     }
-    _busyLabel = 'Đang tải lại…';
+    _busyLabel = context.l10n.menuReloading;
     _setBusy(true);
     final result = await ref
         .read(menuItemControllerProvider)
@@ -267,6 +271,7 @@ class _MenuItemFormState extends ConsumerState<MenuItemForm> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final controller = ref.watch(menuItemControllerProvider);
     final creating = _baseline == null;
     final session = ref.watch(currentSessionProvider);
@@ -274,15 +279,15 @@ class _MenuItemFormState extends ConsumerState<MenuItemForm> {
     return Form(
       key: _form,
       child: MenuFormLayout(
-        title: creating ? 'Thêm món' : 'Sửa thông tin món',
+        title: creating ? l10n.menuAddItemTitle : l10n.menuEditItemTitle,
         header: widget.typeSelector,
         busy: _busy,
         busyLabel: _busyLabel,
         submitLabel: !creating
-            ? 'Lưu thay đổi'
+            ? l10n.menuSaveChanges
             : _inventoryMode == InventoryMode.recipe
-            ? 'Lưu & thêm công thức'
-            : 'Tạo món',
+            ? l10n.menuSaveAndAddRecipe
+            : l10n.menuCreateItemSubmit,
         onSubmit:
             (!creating && menuNeedsReload(_failure)) ||
                 !controller.can(creating ? 'MENU_CREATE' : 'MENU_UPDATE')
@@ -297,36 +302,37 @@ class _MenuItemFormState extends ConsumerState<MenuItemForm> {
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Text(
-                'Nhóm hiện tại: ${_baseline!.group?.name ?? "Chưa phân nhóm"}. Trạng thái và nhóm được thay đổi bằng thao tác riêng.',
+                l10n.menuEditItemGroupHint(
+                  _baseline!.group?.name ?? l10n.menuUngrouped,
+                ),
               ),
             ),
           ResponsiveColumns(
             children: [
               _field(
                 'name',
-                'Tên món *',
+                l10n.menuItemNameField,
                 (v) => MenuValidation.text(v ?? '', max: 150, required: true),
               ),
               _field(
                 'sku',
-                'SKU',
+                l10n.menuSkuLabel,
                 (v) => MenuValidation.text(v ?? '', max: 80),
               ),
               _field(
                 'baseUnit',
-                'Đơn vị *',
+                l10n.menuItemUnitField,
                 (v) => MenuValidation.text(v ?? '', max: 30, required: true),
                 helper: direct
-                    ? 'Đơn vị nhập và trừ kho, ví dụ: lon, chai. Không quy đổi thùng/lon.'
-                    : 'Ví dụ: ly, phần, đĩa.',
+                    ? l10n.menuItemUnitDirectHelper
+                    : l10n.menuItemUnitHelper,
               ),
               _field(
                 'salePrice',
-                'Giá bán *',
+                l10n.menuSalePriceField,
                 (v) => MenuValidation.price(v ?? ''),
                 keyboard: const TextInputType.numberWithOptions(decimal: true),
-                helper:
-                    'Dùng dấu chấm, ví dụ 35000.50. Tối đa 2 chữ số thập phân.',
+                helper: l10n.menuSalePriceHelper,
               ),
               ReferenceCostField(
                 controller: _fields['costPrice']!,
@@ -409,18 +415,18 @@ class _MenuItemFormState extends ConsumerState<MenuItemForm> {
           const SizedBox(height: 16),
           _field(
             'description',
-            'Mô tả',
+            l10n.menuDescriptionLabel,
             (v) => MenuValidation.text(v ?? '', max: 10000),
             lines: 3,
           ),
           if (creating) ...[
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Đang kinh doanh'),
+              title: Text(l10n.menuStatusActive),
               value: _active,
               onChanged: (value) => setState(() => _active = value),
             ),
-            const Text('Món mới được khởi tạo ở trạng thái có hàng.'),
+            Text(l10n.menuNewItemAvailableHint),
           ],
         ],
       ),

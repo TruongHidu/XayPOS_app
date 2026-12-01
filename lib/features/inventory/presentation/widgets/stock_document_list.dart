@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../screens/stock_document_detail_screen.dart';
 import '../../../../app/providers.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/create_speed_dial_fab.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../../core/ui/formatters/local_date.dart';
@@ -19,13 +20,14 @@ class StockDocumentList extends ConsumerWidget {
   const StockDocumentList({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(stockDocumentListProvider), q = c.query;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         StockFilterLayout(
           listenable: c,
-          title: 'Bộ lọc chứng từ',
+          title: l10n.invFilterDocuments,
           onRefresh: c.load,
           activeCount: () => [
             c.query.type,
@@ -39,7 +41,7 @@ class StockDocumentList extends ConsumerWidget {
             initialValue: q.q,
             maxLength: 100,
             decoration: inventoryField(
-              'Tìm mã hoặc ghi chú',
+              l10n.invSearchCodeOrNote,
             ).copyWith(prefixIcon: const Icon(Icons.search), counterText: ''),
             onChanged: c.search,
           ),
@@ -47,11 +49,12 @@ class StockDocumentList extends ConsumerWidget {
             final q = c.query;
             return [
               StockSelect(
-                label: 'Loại phiếu',
+                label: l10n.invDocTypeFilter,
                 value: q.type?.code ?? 'all',
                 items: {
-                  'all': 'Tất cả loại',
-                  for (final v in StockDocumentType.values) v.code: v.label,
+                  'all': l10n.invAllTypes,
+                  for (final v in StockDocumentType.values)
+                    v.code: stockDocumentTypeLabel(v, l10n),
                 },
                 changed: (v) => c.filter(
                   q.copyWith(
@@ -62,11 +65,12 @@ class StockDocumentList extends ConsumerWidget {
                 ),
               ),
               StockSelect(
-                label: 'Trạng thái phiếu',
+                label: l10n.invDocStatusFilter,
                 value: q.status?.code ?? 'all',
                 items: {
-                  'all': 'Tất cả trạng thái',
-                  for (final v in StockDocumentStatus.values) v.code: v.label,
+                  'all': l10n.invAllStatuses,
+                  for (final v in StockDocumentStatus.values)
+                    v.code: stockDocumentStatusLabel(v, l10n),
                 },
                 changed: (v) => c.filter(
                   q.copyWith(
@@ -77,22 +81,25 @@ class StockDocumentList extends ConsumerWidget {
                 ),
               ),
               StockSelect(
-                label: 'Sắp xếp',
+                label: l10n.invSort,
                 value: q.sortBy,
-                items: const {
-                  'createdAt': 'Ngày tạo',
-                  'updatedAt': 'Cập nhật',
-                  'documentCode': 'Mã phiếu',
-                  'documentType': 'Loại phiếu',
-                  'status': 'Trạng thái',
-                  'totalCost': 'Tổng giá trị',
+                items: {
+                  'createdAt': l10n.invSortCreatedAt,
+                  'updatedAt': l10n.invSortUpdatedAt,
+                  'documentCode': l10n.invSortDocCode,
+                  'documentType': l10n.invDocTypeFilter,
+                  'status': l10n.invStatus,
+                  'totalCost': l10n.invTotalValue,
                 },
                 changed: (v) => c.filter(q.copyWith(sortBy: v)),
               ),
               StockSelect(
-                label: 'Thứ tự',
+                label: l10n.commonOrder,
                 value: q.direction,
-                items: const {'desc': 'Mới/lớn trước', 'asc': 'Cũ/nhỏ trước'},
+                items: {
+                  'desc': l10n.invSortNewestLargest,
+                  'asc': l10n.invSortOldestSmallest,
+                },
                 changed: (v) => c.filter(q.copyWith(direction: v)),
               ),
               Wrap(
@@ -113,13 +120,13 @@ class StockDocumentList extends ConsumerWidget {
                     icon: const Icon(Icons.warehouse_outlined),
                     label: Text(
                       q.warehouseId == null
-                          ? 'Tất cả kho'
-                          : 'Kho: ${q.warehouseId}',
+                          ? l10n.invAllWarehouses
+                          : l10n.invWarehousePrefix(q.warehouseId!),
                     ),
                   ),
                   if (q.warehouseId != null)
                     IconButton(
-                      tooltip: 'Bỏ lọc kho',
+                      tooltip: l10n.invClearWarehouseFilter,
                       onPressed: () =>
                           c.filter(q.copyWith(warehouseId: () => null)),
                       icon: const Icon(Icons.close),
@@ -140,11 +147,11 @@ class StockDocumentList extends ConsumerWidget {
           retry: c.loading ? null : c.load,
         ),
         if (c.failure != null && c.hasLoaded)
-          const Text('Đang giữ kết quả lần tải trước.'),
+          Text(l10n.invKeepingPreviousResults),
         if (c.hasLoaded && c.rows.isEmpty && c.failure == null)
-          const EmptyState(
+          EmptyState(
             icon: Icons.receipt_long_outlined,
-            message: 'Chưa có chứng từ phù hợp.',
+            message: l10n.invEmptyDocuments,
           ),
         LayoutBuilder(
           builder: (context, box) {
@@ -160,14 +167,14 @@ class StockDocumentList extends ConsumerWidget {
                     ),
                     dataRowMinHeight: 80,
                     dataRowMaxHeight: 112,
-                    columns: const [
-                      DataColumn(label: Text('Chứng từ')),
-                      DataColumn(label: Text('Kho')),
-                      DataColumn(label: Text('Trạng thái')),
-                      DataColumn(label: Text('Số dòng')),
-                      DataColumn(label: Text('Tổng giá trị')),
-                      DataColumn(label: Text('Ngày tạo')),
-                      DataColumn(label: Text('Thao tác')),
+                    columns: [
+                      DataColumn(label: Text(l10n.invDocCol)),
+                      DataColumn(label: Text(l10n.invWarehouseCol)),
+                      DataColumn(label: Text(l10n.invStatus)),
+                      DataColumn(label: Text(l10n.invLineCountCol)),
+                      DataColumn(label: Text(l10n.invTotalValue)),
+                      DataColumn(label: Text(l10n.invSortCreatedAt)),
+                      DataColumn(label: Text(l10n.invActionsCol)),
                     ],
                     rows: [
                       for (final row in c.rows)
@@ -186,7 +193,7 @@ class StockDocumentList extends ConsumerWidget {
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
-                                    Text(row.type.label),
+                                    Text(stockDocumentTypeLabel(row.type, l10n)),
                                   ],
                                 ),
                               ),
@@ -215,7 +222,7 @@ class StockDocumentList extends ConsumerWidget {
                                   ref,
                                   documentId: row.id,
                                 ),
-                                child: const Text('Chi tiết'),
+                                child: Text(l10n.invDetail),
                               ),
                             ),
                           ],
@@ -248,7 +255,7 @@ class StockDocumentList extends ConsumerWidget {
           EndlessListFooter(
             hasMore: c.hasMore,
             failureMessage: c.endless.failure?.message,
-            endLabel: 'Đã hiển thị tất cả ${c.totalElements} chứng từ',
+            endLabel: l10n.invEndDocuments(c.totalElements),
             onLoadMore: c.loadMore,
           ),
       ],
@@ -265,6 +272,7 @@ class StockDocumentCreateFab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final create = ref.watch(stockDocumentCreateProvider);
     if (create.busy) return const SizedBox.shrink();
     final List<SpeedDialOption> options;
@@ -272,7 +280,7 @@ class StockDocumentCreateFab extends ConsumerWidget {
       // A pending request must be verified before any other document starts.
       options = [
         SpeedDialOption(
-          label: 'Khôi phục yêu cầu chưa xác minh',
+          label: l10n.invRecoverUnverifiedRequest,
           icon: Icons.pending_actions,
           onSelected: (context) async {
             await context.push(_newDocument);
@@ -283,7 +291,9 @@ class StockDocumentCreateFab extends ConsumerWidget {
       options = [
         for (final type in create.allowedTypes)
           SpeedDialOption(
-            label: 'Tạo phiếu ${type.label.toLowerCase()}',
+            label: l10n.invCreateDocTypeOption(
+              stockDocumentTypeLabel(type, l10n).toLowerCase(),
+            ),
             icon: switch (type) {
               StockDocumentType.receipt => Icons.move_to_inbox_outlined,
               StockDocumentType.issue => Icons.outbox_outlined,
@@ -296,10 +306,9 @@ class StockDocumentCreateFab extends ConsumerWidget {
                     context,
                     ref,
                     permission: type.permission,
-                    title: 'Bắt đầu phiếu khác?',
-                    message:
-                        'Bản đang soạn chưa lưu sẽ được bỏ. Có thể quay lại để tiếp tục phiếu hiện tại.',
-                    confirm: 'Tạo phiếu khác',
+                    title: l10n.invStartOtherDocTitle,
+                    message: l10n.invStartOtherDocMessage,
+                    confirm: l10n.invStartOtherDocConfirm,
                   )) {
                 return;
               }
@@ -310,7 +319,7 @@ class StockDocumentCreateFab extends ConsumerWidget {
           ),
         if (create.dirty && create.result == null)
           SpeedDialOption(
-            label: 'Tiếp tục phiếu đang soạn',
+            label: l10n.invContinueDraftDoc,
             icon: Icons.edit_note,
             onSelected: (context) async {
               await context.push(_newDocument);
@@ -319,7 +328,7 @@ class StockDocumentCreateFab extends ConsumerWidget {
       ];
     }
     return CreateSpeedDialFab(
-      tooltip: 'Tạo chứng từ',
+      tooltip: l10n.invCreateDocTitle,
       directWhenSingle: false,
       options: options,
     );
@@ -335,6 +344,7 @@ class _DocumentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(
@@ -386,19 +396,22 @@ class _DocumentRow extends StatelessWidget {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        InventoryBadge(row.type.label),
+                        InventoryBadge(stockDocumentTypeLabel(row.type, l10n)),
                         StockStatusBadge(row.status),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      '${row.warehouseName} · ${row.lineCount} dòng · '
-                      'Tạo ${formatLocalDate(row.createdAt)}',
+                      l10n.invDocRowSummary(
+                        row.warehouseName,
+                        row.lineCount,
+                        formatLocalDate(row.createdAt),
+                      ),
                       style: muted,
                     ),
                     if (row.note != null)
                       Text(
-                        'Ghi chú: ${row.note!}',
+                        l10n.invNotePrefix(row.note!),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: muted,

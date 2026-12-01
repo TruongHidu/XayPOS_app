@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../../order/domain/entities/order_entities.dart';
 import '../../domain/entities/report_enums.dart';
@@ -47,6 +48,7 @@ class ReportOrdersTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final isMobile = MediaQuery.sizeOf(context).width < 800;
 
@@ -80,7 +82,7 @@ class ReportOrdersTable extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Đơn đối chiếu ($currencyCode)',
+                      l10n.marginOrdersCardTitle(currencyCode),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -95,22 +97,22 @@ class ReportOrdersTable extends StatelessWidget {
                     // Date Basis Selector
                     DropdownButton<ReportDateBasis>(
                       value: dateBasis,
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: ReportDateBasis.created,
-                          child: Text('Cơ sở: Ngày tạo đơn'),
+                          child: Text(l10n.reportBasisCreated),
                         ),
                         DropdownMenuItem(
                           value: ReportDateBasis.completed,
-                          child: Text('Cơ sở: Ngày hoàn tất'),
+                          child: Text(l10n.reportBasisCompleted),
                         ),
                         DropdownMenuItem(
                           value: ReportDateBasis.cancelled,
-                          child: Text('Cơ sở: Ngày hủy đơn'),
+                          child: Text(l10n.reportBasisCancelled),
                         ),
                         DropdownMenuItem(
                           value: ReportDateBasis.paid,
-                          child: Text('Cơ sở: Ngày thu tiền'),
+                          child: Text(l10n.reportBasisPaid),
                         ),
                       ],
                       onChanged: (val) {
@@ -120,8 +122,8 @@ class ReportOrdersTable extends StatelessWidget {
                     // Status Filter (disabled/locked if dateBasis is completed or cancelled)
                     DropdownButton<OrderStatus?>(
                       value: status,
-                      hint: const Text('Trạng thái đơn: Tất cả'),
-                      items: _buildStatusDropdownItems(),
+                      hint: Text(l10n.reportOrderStatusAll),
+                      items: _buildStatusDropdownItems(l10n),
                       onChanged:
                           (dateBasis == ReportDateBasis.completed ||
                               dateBasis == ReportDateBasis.cancelled)
@@ -131,31 +133,31 @@ class ReportOrdersTable extends StatelessWidget {
                     // Payment Status Filter
                     DropdownButton<OrderPaymentStatus?>(
                       value: paymentStatus,
-                      hint: const Text('Thanh toán: Tất cả'),
-                      items: const [
+                      hint: Text(l10n.reportPaymentStatusAll),
+                      items: [
                         DropdownMenuItem(
                           value: null,
-                          child: Text('Thanh toán: Tất cả'),
+                          child: Text(l10n.reportPaymentStatusAll),
                         ),
                         DropdownMenuItem(
                           value: OrderPaymentStatus.unpaid,
-                          child: Text('Chưa thanh toán'),
+                          child: Text(l10n.reportPaymentUnpaid),
                         ),
                         DropdownMenuItem(
                           value: OrderPaymentStatus.partiallyPaid,
-                          child: Text('Thanh toán 1 phần'),
+                          child: Text(l10n.reportPaymentPartial),
                         ),
                         DropdownMenuItem(
                           value: OrderPaymentStatus.paid,
-                          child: Text('Đã thanh toán đủ'),
+                          child: Text(l10n.reportPaymentPaidFull),
                         ),
                         DropdownMenuItem(
                           value: OrderPaymentStatus.partiallyRefunded,
-                          child: Text('Hoàn tiền 1 phần'),
+                          child: Text(l10n.reportPaymentPartialRefund),
                         ),
                         DropdownMenuItem(
                           value: OrderPaymentStatus.refunded,
-                          child: Text('Đã hoàn tiền'),
+                          child: Text(l10n.reportPaymentRefunded),
                         ),
                       ],
                       onChanged: onPaymentStatusChanged,
@@ -163,14 +165,14 @@ class ReportOrdersTable extends StatelessWidget {
                     // Sort By Dropdown
                     DropdownButton<ReportOrderSortBy>(
                       value: sortBy,
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: ReportOrderSortBy.reportEventAt,
-                          child: Text('Sắp: Mốc sự kiện'),
+                          child: Text(l10n.reportSortEventAt),
                         ),
                         DropdownMenuItem(
                           value: ReportOrderSortBy.totalAmount,
-                          child: Text('Sắp: Tổng giá trị'),
+                          child: Text(l10n.reportSortTotalAmount),
                         ),
                       ],
                       onChanged: (val) {
@@ -180,8 +182,8 @@ class ReportOrdersTable extends StatelessWidget {
                     // Direction toggle
                     IconButton.outlined(
                       tooltip: direction == ReportSortDirection.desc
-                          ? 'Mới nhất / Lớn nhất trước'
-                          : 'Cũ nhất / Nhỏ nhất trước',
+                          ? l10n.reportSortDescTooltip
+                          : l10n.reportSortAscTooltip,
                       icon: Icon(
                         direction == ReportSortDirection.desc
                             ? Icons.arrow_downward
@@ -202,7 +204,7 @@ class ReportOrdersTable extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 40),
                 alignment: Alignment.center,
                 child: Text(
-                  'Không có đơn đối chiếu nào thỏa mãn điều kiện lọc.',
+                  l10n.reportOrdersEmpty,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.outline,
                   ),
@@ -217,7 +219,7 @@ class ReportOrdersTable extends StatelessWidget {
               EndlessListFooter(
                 hasMore: page.hasNextPage,
                 failureMessage: loadMoreFailure,
-                endLabel: 'Đã hiển thị tất cả ${page.totalElements} đơn',
+                endLabel: l10n.marginOrdersShowingAll(page.totalElements),
                 onLoadMore: onLoadMore,
               ),
           ],
@@ -226,51 +228,67 @@ class ReportOrdersTable extends StatelessWidget {
     );
   }
 
-  List<DropdownMenuItem<OrderStatus?>> _buildStatusDropdownItems() {
+  List<DropdownMenuItem<OrderStatus?>> _buildStatusDropdownItems(
+    AppLocalizations l10n,
+  ) {
     if (dateBasis == ReportDateBasis.completed) {
-      return const [
+      return [
         DropdownMenuItem(
           value: OrderStatus.completed,
-          child: Text('Trạng thái: Hoàn tất'),
+          child: Text(l10n.reportStatusOnlyCompleted),
         ),
       ];
     }
     if (dateBasis == ReportDateBasis.cancelled) {
-      return const [
+      return [
         DropdownMenuItem(
           value: OrderStatus.cancelled,
-          child: Text('Trạng thái: Đã hủy'),
+          child: Text(l10n.reportStatusOnlyCancelled),
         ),
       ];
     }
-    return const [
-      DropdownMenuItem(value: null, child: Text('Trạng thái đơn: Tất cả')),
-      DropdownMenuItem(value: OrderStatus.open, child: Text('Mới tạo (Open)')),
+    return [
+      DropdownMenuItem(value: null, child: Text(l10n.reportOrderStatusAll)),
+      DropdownMenuItem(
+        value: OrderStatus.open,
+        child: Text(l10n.reportStatusOpenFull),
+      ),
       DropdownMenuItem(
         value: OrderStatus.confirmed,
-        child: Text('Đã xác nhận'),
+        child: Text(l10n.reportStatusConfirmed),
       ),
-      DropdownMenuItem(value: OrderStatus.completed, child: Text('Hoàn tất')),
-      DropdownMenuItem(value: OrderStatus.cancelled, child: Text('Đã hủy')),
+      DropdownMenuItem(
+        value: OrderStatus.completed,
+        child: Text(l10n.reportStatusCompleted),
+      ),
+      DropdownMenuItem(
+        value: OrderStatus.cancelled,
+        child: Text(l10n.reportStatusCancelled),
+      ),
     ];
   }
 
   Widget _buildDesktopTable(BuildContext context) {
-    final eventLabel = _getEventLabel(dateBasis);
+    final l10n = context.l10n;
+    final eventLabel = _getEventLabel(l10n, dateBasis);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
         columns: [
-          const DataColumn(label: Text('Mã đơn')),
-          const DataColumn(label: Text('Loại')),
-          const DataColumn(label: Text('Kênh')),
-          const DataColumn(label: Text('Trạng thái')),
-          const DataColumn(label: Text('Thanh toán')),
-          const DataColumn(label: Text('Tổng giá trị'), numeric: true),
-          const DataColumn(label: Text('Tiền thu trong kỳ'), numeric: true),
+          DataColumn(label: Text(l10n.reportColOrderCode)),
+          DataColumn(label: Text(l10n.reportColType)),
+          DataColumn(label: Text(l10n.reportColChannel)),
+          DataColumn(label: Text(l10n.staffStatusLabel)),
+          DataColumn(label: Text(l10n.reportColPayment)),
+          DataColumn(label: Text(l10n.reportColTotalAmount), numeric: true),
+          DataColumn(
+            label: Text(l10n.reportColCollectedInRange),
+            numeric: true,
+          ),
           DataColumn(label: Text(eventLabel)),
-          if (canViewOrderDetail) const DataColumn(label: Text('Thao tác')),
+          if (canViewOrderDetail)
+            DataColumn(label: Text(l10n.reportColActions)),
         ],
         rows: page.content.map((row) {
           return DataRow(
@@ -282,10 +300,10 @@ class ReportOrdersTable extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
-              DataCell(Text(_formatServiceType(row.serviceType))),
-              DataCell(Text(_formatSourceChannel(row.sourceChannel))),
-              DataCell(_buildStatusBadge(row.status)),
-              DataCell(_buildPaymentStatusBadge(row.paymentStatus)),
+              DataCell(Text(_formatServiceType(l10n, row.serviceType))),
+              DataCell(Text(_formatSourceChannel(l10n, row.sourceChannel))),
+              DataCell(_buildStatusBadge(l10n, row.status)),
+              DataCell(_buildPaymentStatusBadge(l10n, row.paymentStatus)),
               DataCell(
                 Text(
                   row.totalAmount.formatted,
@@ -308,7 +326,7 @@ class ReportOrdersTable extends StatelessWidget {
                 DataCell(
                   IconButton(
                     icon: const Icon(Icons.open_in_new, size: 18),
-                    tooltip: 'Xem chi tiết đơn',
+                    tooltip: l10n.reportViewOrderDetailTooltip,
                     onPressed: () {
                       context.push('/app/orders/${row.orderId}');
                     },
@@ -322,8 +340,9 @@ class ReportOrdersTable extends StatelessWidget {
   }
 
   Widget _buildMobileList(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
-    final eventLabel = _getEventLabel(dateBasis);
+    final eventLabel = _getEventLabel(l10n, dateBasis);
 
     return ListView.separated(
       shrinkWrap: true,
@@ -353,7 +372,7 @@ class ReportOrdersTable extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '(${_formatServiceType(row.serviceType)} - ${_formatSourceChannel(row.sourceChannel)})',
+                        '(${_formatServiceType(l10n, row.serviceType)} - ${_formatSourceChannel(l10n, row.sourceChannel)})',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.outline,
                         ),
@@ -364,7 +383,7 @@ class ReportOrdersTable extends StatelessWidget {
                 if (canViewOrderDetail)
                   IconButton(
                     icon: const Icon(Icons.open_in_new, size: 18),
-                    tooltip: 'Xem chi tiết đơn',
+                    tooltip: l10n.reportViewOrderDetailTooltip,
                     onPressed: () {
                       context.push('/app/orders/${row.orderId}');
                     },
@@ -376,8 +395,8 @@ class ReportOrdersTable extends StatelessWidget {
               spacing: 8,
               runSpacing: 6,
               children: [
-                _buildStatusBadge(row.status),
-                _buildPaymentStatusBadge(row.paymentStatus),
+                _buildStatusBadge(l10n, row.status),
+                _buildPaymentStatusBadge(l10n, row.paymentStatus),
               ],
             ),
             const SizedBox(height: 8),
@@ -389,14 +408,16 @@ class ReportOrdersTable extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Tổng đơn: ${row.totalAmount.formatted}',
+                        l10n.reportMobileTotalOrder(row.totalAmount.formatted),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Thu trong kỳ: ${row.collectedAmountInRange.formatted}',
+                        l10n.reportMobileCollectedInRange(
+                          row.collectedAmountInRange.formatted,
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color:
                               row.collectedAmountInRange.minorUnits >
@@ -427,7 +448,7 @@ class ReportOrdersTable extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusBadge(OrderStatus status) {
+  Widget _buildStatusBadge(AppLocalizations l10n, OrderStatus status) {
     Color bg;
     Color fg;
     String text;
@@ -436,31 +457,31 @@ class ReportOrdersTable extends StatelessWidget {
       case OrderStatus.open:
         bg = AppColors.infoSoft;
         fg = AppColors.infoStrong;
-        text = 'Mới tạo';
+        text = l10n.reportStatusOpen;
       case OrderStatus.confirmed:
         bg = AppColors.warningSoft;
         fg = AppColors.warning;
-        text = 'Đã xác nhận';
+        text = l10n.reportStatusConfirmed;
       case OrderStatus.preparing:
         bg = AppColors.accentOrangeSoft;
         fg = AppColors.accentOrange;
-        text = 'Đang chế biến';
+        text = l10n.reportStatusPreparing;
       case OrderStatus.ready:
         bg = AppColors.accentCyanSoft;
         fg = AppColors.accentCyan;
-        text = 'Sẵn sàng';
+        text = l10n.reportStatusReady;
       case OrderStatus.served:
         bg = AppColors.accentIndigoSoft;
         fg = AppColors.accentIndigo;
-        text = 'Đã phục vụ';
+        text = l10n.reportStatusServed;
       case OrderStatus.completed:
         bg = AppColors.successTint;
         fg = AppColors.success;
-        text = 'Hoàn tất';
+        text = l10n.reportStatusCompleted;
       case OrderStatus.cancelled:
         bg = AppColors.dangerSoft;
         fg = AppColors.danger;
-        text = 'Đã hủy';
+        text = l10n.reportStatusCancelled;
     }
 
     return Container(
@@ -477,7 +498,10 @@ class ReportOrdersTable extends StatelessWidget {
     );
   }
 
-  Widget _buildPaymentStatusBadge(OrderPaymentStatus paymentStatus) {
+  Widget _buildPaymentStatusBadge(
+    AppLocalizations l10n,
+    OrderPaymentStatus paymentStatus,
+  ) {
     Color bg;
     Color fg;
     String text;
@@ -487,23 +511,23 @@ class ReportOrdersTable extends StatelessWidget {
       case OrderPaymentStatus.unpaid:
         bg = AppColors.warningSoft;
         fg = AppColors.warning;
-        text = 'Chưa thanh toán';
+        text = l10n.reportPaymentUnpaid;
       case OrderPaymentStatus.partiallyPaid:
         bg = AppColors.accentOrangeSoft;
         fg = AppColors.accentOrange;
-        text = 'Một phần';
+        text = l10n.reportPayBadgePartial;
       case OrderPaymentStatus.paid:
         bg = AppColors.success.withValues(alpha: 0.12);
         fg = AppColors.success;
-        text = 'Đã thanh toán';
+        text = l10n.reportPayBadgePaid;
       case OrderPaymentStatus.partiallyRefunded:
         bg = AppColors.accentVioletSoft;
         fg = AppColors.accentViolet;
-        text = 'Hoàn một phần';
+        text = l10n.reportPayBadgePartialRefund;
       case OrderPaymentStatus.refunded:
         bg = AppColors.accentVioletSoft;
         fg = AppColors.accentViolet;
-        text = 'Đã hoàn tiền';
+        text = l10n.reportPaymentRefunded;
     }
 
     return Container(
@@ -520,39 +544,42 @@ class ReportOrdersTable extends StatelessWidget {
     );
   }
 
-  String _getEventLabel(ReportDateBasis basis) {
+  String _getEventLabel(AppLocalizations l10n, ReportDateBasis basis) {
     switch (basis) {
       case ReportDateBasis.created:
-        return 'Thời điểm tạo';
+        return l10n.reportEventCreated;
       case ReportDateBasis.completed:
-        return 'Thời điểm hoàn tất';
+        return l10n.reportEventCompleted;
       case ReportDateBasis.cancelled:
-        return 'Thời điểm hủy';
+        return l10n.reportEventCancelled;
       case ReportDateBasis.paid:
-        return 'Thu tiền gần nhất';
+        return l10n.reportEventPaid;
     }
   }
 
-  String _formatServiceType(ServiceType type) {
+  String _formatServiceType(AppLocalizations l10n, ServiceType type) {
     switch (type) {
       case ServiceType.dineIn:
-        return 'Ăn tại bàn';
+        return l10n.reportServiceDineInFull;
       case ServiceType.takeaway:
-        return 'Mang đi';
+        return l10n.orderLabelServiceTakeaway;
     }
   }
 
-  String _formatSourceChannel(ReportSourceChannel? channel) {
+  String _formatSourceChannel(
+    AppLocalizations l10n,
+    ReportSourceChannel? channel,
+  ) {
     if (channel == null) return '-';
     switch (channel) {
       case ReportSourceChannel.cashier:
-        return 'Thu ngân';
+        return l10n.reportSourceCashier;
       case ReportSourceChannel.waiter:
-        return 'Phục vụ';
+        return l10n.reportSourceWaiterAlt;
       case ReportSourceChannel.qrStatic:
-        return 'QR tĩnh';
+        return l10n.reportSourceQrStatic;
       case ReportSourceChannel.qrTable:
-        return 'QR bàn';
+        return l10n.reportSourceQrTableAlt;
     }
   }
 

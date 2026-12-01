@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../widgets/stock_widgets.dart';
 import '../widgets/inventory_transaction_list.dart';
 
@@ -15,10 +16,10 @@ class InventoryTransactionRoute extends StatelessWidget {
         target: StockHistoryTarget.fromQuery(query),
       );
     } on FormatException {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('Bộ lọc giao dịch không hợp lệ. Hãy mở lại lịch sử kho.'),
+          padding: const EdgeInsets.all(24),
+          child: Text(context.l10n.invTxInvalidRoute),
         ),
       );
     }
@@ -31,7 +32,7 @@ class InventoryTransactionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => StockPageFrame(
     key: ValueKey((ref.watch(inventoryScopeProvider), target)),
-    title: 'Lịch sử biến động kho',
+    title: context.l10n.invTxHistoryTitle,
     showTitle: false,
     onRefresh: () => ref.read(inventoryTransactionsProvider(target)).load(),
     child: InventoryTransactionList(target: target),

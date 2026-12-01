@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../domain/entities/qr_request.dart';
 import '../providers/qr_request_providers.dart';
@@ -33,6 +34,7 @@ class _Strip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final inbox = ref.watch(qrTakeawayInboxProvider);
     final count = inbox.pending.length;
     final failed = inbox.failure != null;
@@ -84,8 +86,8 @@ class _Strip extends ConsumerWidget {
                           children: [
                             Text(
                               count > 0
-                                  ? '$count yêu cầu QR chờ duyệt'
-                                  : 'Yêu cầu QR mang đi',
+                                  ? l10n.qrTakeawayBannerCount(count)
+                                  : l10n.qrInboxTakeawayTitle,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                                 color: count > 0
@@ -94,14 +96,14 @@ class _Strip extends ConsumerWidget {
                               ),
                             ),
                             if (inbox.arrivals > 0 && !failed)
-                              const StatusBadge(
-                                label: 'Mới',
+                              StatusBadge(
+                                label: l10n.qrBadgeNew,
                                 tone: AppTone.info,
                                 dot: true,
                               ),
                             if (failed)
-                              const StatusBadge(
-                                label: 'QR chưa đồng bộ',
+                              StatusBadge(
+                                label: l10n.orderQrNotSynced,
                                 tone: AppTone.warning,
                                 icon: Icons.sync_problem,
                               ),
@@ -109,8 +111,8 @@ class _Strip extends ConsumerWidget {
                         ),
                         Text(
                           count > 0
-                              ? 'Khách đang chờ nhà hàng xác nhận'
-                              : 'Chưa tải được yêu cầu QR mang đi.',
+                              ? l10n.qrTakeawayWaitingConfirm
+                              : l10n.qrTakeawayLoadFailed,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: count > 0
                                 ? colors.onPrimaryContainer
@@ -124,11 +126,11 @@ class _Strip extends ConsumerWidget {
                   if (count > 0)
                     FilledButton.tonal(
                       onPressed: open,
-                      child: const Text('Xem'),
+                      child: Text(l10n.qrViewAction),
                     )
                   else
                     IconButton(
-                      tooltip: 'Tải lại yêu cầu QR mang đi',
+                      tooltip: l10n.qrTakeawayReloadTooltip,
                       onPressed: inbox.loading || inbox.coolingDown
                           ? null
                           : inbox.refresh,

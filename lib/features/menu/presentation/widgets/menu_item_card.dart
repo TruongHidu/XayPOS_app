@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../app/theme/app_status_colors.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../domain/entities/menu_item.dart';
 import 'menu_details.dart';
@@ -31,6 +32,7 @@ class MenuItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final nameStyle = theme.textTheme.titleSmall!.copyWith(
@@ -77,7 +79,7 @@ class MenuItemCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${item.group?.name ?? "Chưa phân nhóm"}${item.group?.active == false ? " · Nhóm ngừng" : ""}${item.trackInventory ? " · Trừ tồn" : ""}',
+                      '${item.group?.name ?? l10n.menuUngrouped}${item.group?.active == false ? ' · ${l10n.menuGroupInactiveShort}' : ''}${item.trackInventory ? ' · ${l10n.menuTrackInventoryShort}' : ''}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -125,7 +127,7 @@ class MenuItemCard extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(top: 4, right: 4, child: _menuButton(colors)),
+          Positioned(top: 4, right: 4, child: _menuButton(context, colors)),
         ],
       ),
     );
@@ -160,7 +162,7 @@ class MenuItemCard extends StatelessWidget {
     if (action != null) onAction(action);
   }
 
-  Widget _menuButton(ColorScheme colors) {
+  Widget _menuButton(BuildContext context, ColorScheme colors) {
     final background = colors.surface.withValues(alpha: 0.92);
     if (busy) {
       return Padding(
@@ -176,7 +178,7 @@ class MenuItemCard extends StatelessWidget {
     }
     if (actions.isEmpty) return const SizedBox.shrink();
     return PopupMenuButton<String>(
-      tooltip: 'Thao tác',
+      tooltip: context.l10n.menuActionTooltip,
       onSelected: onAction,
       itemBuilder: (_) => actions,
       padding: EdgeInsets.zero,
@@ -202,13 +204,22 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final (label, tone, icon) = item.sellable
-        ? ('Có thể bán', AppTone.success, Icons.check_circle_outline)
+        ? (l10n.menuSellableYes, AppTone.success, Icons.check_circle_outline)
         : !item.active
-        ? ('Ngừng bán', AppTone.neutral, Icons.pause_circle_outline)
+        ? (
+            l10n.menuStoppedSelling,
+            AppTone.neutral,
+            Icons.pause_circle_outline,
+          )
         : item.availabilityStatus == AvailabilityStatus.outOfStock
-        ? ('Hết hàng', AppTone.warning, Icons.remove_shopping_cart_outlined)
-        : ('Chưa thể bán', AppTone.warning, Icons.error_outline);
+        ? (
+            l10n.menuAvailabilityOutOfStock,
+            AppTone.warning,
+            Icons.remove_shopping_cart_outlined,
+          )
+        : (l10n.menuSellableNo, AppTone.warning, Icons.error_outline);
     return StatusBadge(label: label, tone: tone, icon: icon);
   }
 }

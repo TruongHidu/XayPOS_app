@@ -5,6 +5,7 @@ import '../../../../app/providers.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/inventory_entities.dart';
 import '../widgets/inventory_widgets.dart';
 import '../widgets/warehouse_picker.dart';
@@ -29,15 +30,14 @@ class InventorySectionScreen extends ConsumerWidget {
   final bool lowStockOnly;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final scope = ref.watch(inventoryScopeProvider);
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canInventory(session, 'INVENTORY_VIEW')) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Bạn cần quyền xem kho và tính năng quản lý tồn kho để mở màn hình này.',
-          ),
+          padding: const EdgeInsets.all(24),
+          child: Text(l10n.invNoAccessInventory),
         ),
       );
     }
@@ -47,10 +47,10 @@ class InventorySectionScreen extends ConsumerWidget {
       _ => !lowStockOnly || AccessPolicy.canViewInventoryAlerts(session),
     };
     if (!allowed) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('Bạn chưa có quyền hoặc tính năng cho mục kho này.'),
+          padding: const EdgeInsets.all(24),
+          child: Text(l10n.invNoAccessSection),
         ),
       );
     }
@@ -65,15 +65,21 @@ class InventorySectionScreen extends ConsumerWidget {
 /// The app bar already names the section, so the page only says what it is
 /// for.
 enum InventorySection {
-  balances('Theo dõi số lượng hàng hóa tại từng kho.'),
-  warehouses('Quản lý kho hàng và kho mặc định.'),
-  documents('Theo dõi phiếu nhập, xuất và điều chỉnh tồn kho.'),
-  transactions('Xem lại mọi lần nhập, xuất, điều chỉnh và tiêu thụ hàng hóa.'),
-  alerts('Theo dõi và xử lý các đợt cảnh báo tồn kho.'),
-  audits('Đối chiếu tồn thực tế và chốt kết quả kiểm kê.');
+  balances,
+  warehouses,
+  documents,
+  transactions,
+  alerts,
+  audits;
 
-  const InventorySection(this.description);
-  final String description;
+  String description(AppLocalizations l10n) => switch (this) {
+    InventorySection.balances => l10n.invSectionBalancesDesc,
+    InventorySection.warehouses => l10n.invSectionWarehousesDesc,
+    InventorySection.documents => l10n.invSectionDocumentsDesc,
+    InventorySection.transactions => l10n.invSectionTransactionsDesc,
+    InventorySection.alerts => l10n.invSectionAlertsDesc,
+    InventorySection.audits => l10n.invSectionAuditsDesc,
+  };
 }
 
 class _InventoryWorkspace extends ConsumerStatefulWidget {
@@ -144,6 +150,7 @@ class _InventoryWorkspaceState extends ConsumerState<_InventoryWorkspace> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final warehouseTab = _tab == InventorySection.balances;
     final selector = warehouseTab ? ref.watch(warehouseSelectorProvider) : null;
     final session = ref.watch(currentSessionProvider);
@@ -170,7 +177,7 @@ class _InventoryWorkspaceState extends ConsumerState<_InventoryWorkspace> {
                       children: [
                         Expanded(
                           child: Text(
-                            _tab.description,
+                            _tab.description(l10n),
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
                                   color: Theme.of(
@@ -186,7 +193,7 @@ class _InventoryWorkspaceState extends ConsumerState<_InventoryWorkspace> {
                         // These lists carry their own reload button.
                         else if (_tab != InventorySection.transactions)
                           IconButton(
-                            tooltip: 'Tải lại kho',
+                            tooltip: l10n.invReloadInventoryTooltip,
                             onPressed: _refresh,
                             icon: const Icon(Icons.refresh),
                           ),
@@ -212,13 +219,13 @@ class _InventoryWorkspaceState extends ConsumerState<_InventoryWorkspace> {
                                 Icons.warning_amber_outlined,
                                 size: 18,
                               ),
-                              label: const Text('Chỉ tồn thấp'),
+                              label: Text(l10n.invLowStockOnlyChip),
                               selected: _lowOnly,
                               onSelected: (v) => setState(() => _lowOnly = v),
                             ),
                             if (_low)
                               FilterChip(
-                                label: const Text('Tất cả kho'),
+                                label: Text(l10n.invAllWarehouses),
                                 selected: _allWarehouses,
                                 onSelected: (v) =>
                                     setState(() => _allWarehouses = v),
@@ -269,7 +276,7 @@ class _InventoryWorkspaceState extends ConsumerState<_InventoryWorkspace> {
                   : _tab == InventorySection.warehouses
                   ? const WarehouseList()
                   : _low && !lowAllowed
-                  ? const Text('Tính năng cảnh báo tồn thấp chưa khả dụng.')
+                  ? Text(l10n.invLowStockUnavailable)
                   : (_low && _allWarehouses || warehouse != null)
                   ? InventoryBalanceList(
                       key: ValueKey((warehouse?.id, _low, _allWarehouses)),
@@ -287,12 +294,12 @@ class _InventoryWorkspaceState extends ConsumerState<_InventoryWorkspace> {
                       padding: const EdgeInsets.symmetric(vertical: 32),
                       child: Text(
                         selector?.loading == true
-                            ? 'Đang tải danh sách kho…'
+                            ? l10n.invLoadingWarehouses
                             : selector?.initial == false &&
                                   selector?.totalElements == 0 &&
                                   selector?.query.q.isEmpty == true
-                            ? 'Chưa có kho nào. Bấm nút “Quản lý kho” ở trên để tạo kho đầu tiên.'
-                            : 'Bấm “Chọn kho” để xem tồn.',
+                            ? l10n.invNoWarehousesGuide
+                            : l10n.invSelectWarehousePrompt,
                       ),
                     ),
             ),
@@ -319,7 +326,7 @@ class _InventoryWorkspaceState extends ConsumerState<_InventoryWorkspace> {
       // Adding a warehouse is the corner "+", like every other list.
       return Scaffold(
         floatingActionButton: FloatingActionButton(
-          tooltip: 'Thêm kho',
+          tooltip: l10n.invAddWarehouse,
           onPressed: () async {
             final result = await showInventoryDialog<Warehouse>(
               context,
@@ -328,9 +335,9 @@ class _InventoryWorkspaceState extends ConsumerState<_InventoryWorkspace> {
               child: const WarehouseForm(),
             );
             if (context.mounted && result != null) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const SnackBar(content: Text('Đã tạo kho.')));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(l10n.invWarehouseCreated)),
+              );
             }
           },
           child: const Icon(Icons.add),
@@ -348,40 +355,46 @@ class _BalancesMenu extends StatelessWidget {
   final Future<void> Function() onRefresh;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<String>(
-    tooltip: 'Thao tác khác',
-    icon: const Icon(Icons.more_vert),
-    onSelected: (value) {
-      switch (value) {
-        case 'refresh':
-          onRefresh();
-        case 'transactions':
-          context.push(AppRoutes.inventoryTransactions);
-        case 'warehouses':
-          context.push(AppRoutes.inventoryWarehouses);
-      }
-    },
-    itemBuilder: (_) => const [
-      PopupMenuItem(
-        value: 'refresh',
-        child: ListTile(leading: Icon(Icons.refresh), title: Text('Làm mới')),
-      ),
-      PopupMenuItem(
-        value: 'transactions',
-        child: ListTile(
-          leading: Icon(Icons.history),
-          title: Text('Biến động kho'),
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return PopupMenuButton<String>(
+      tooltip: l10n.invMoreActions,
+      icon: const Icon(Icons.more_vert),
+      onSelected: (value) {
+        switch (value) {
+          case 'refresh':
+            onRefresh();
+          case 'transactions':
+            context.push(AppRoutes.inventoryTransactions);
+          case 'warehouses':
+            context.push(AppRoutes.inventoryWarehouses);
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'refresh',
+          child: ListTile(
+            leading: const Icon(Icons.refresh),
+            title: Text(l10n.commonRefresh),
+          ),
         ),
-      ),
-      PopupMenuItem(
-        value: 'warehouses',
-        child: ListTile(
-          leading: Icon(Icons.store_outlined),
-          title: Text('Quản lý kho'),
+        PopupMenuItem(
+          value: 'transactions',
+          child: ListTile(
+            leading: const Icon(Icons.history),
+            title: Text(l10n.invStockMovements),
+          ),
         ),
-      ),
-    ],
-  );
+        PopupMenuItem(
+          value: 'warehouses',
+          child: ListTile(
+            leading: const Icon(Icons.store_outlined),
+            title: Text(l10n.invManageWarehouses),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// The chosen warehouse as a full-width field that opens the old selector.
@@ -392,12 +405,15 @@ class _WarehouseField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final w = warehouse;
     return Semantics(
       button: true,
-      label: w == null ? 'Chọn kho' : 'Kho đang xem: ${w.name}. Đổi kho',
+      label: w == null
+          ? l10n.invSelectWarehouse
+          : l10n.invViewingWarehouseSemantics(w.name),
       excludeSemantics: true,
       child: InkWell(
         key: const ValueKey('inventory-warehouse-field'),
@@ -419,14 +435,14 @@ class _WarehouseField extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                w == null ? 'Chọn kho' : '${w.name} · ${w.code}',
+                w == null ? l10n.invSelectWarehouse : '${w.name} · ${w.code}',
                 style: theme.textTheme.bodyLarge?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: w == null ? colors.onSurfaceVariant : null,
                 ),
               ),
               if (w?.isDefault == true)
-                const InventoryBadge('Mặc định', positive: true),
+                InventoryBadge(l10n.invDefaultBadge, positive: true),
             ],
           ),
         ),

@@ -5,6 +5,7 @@ import '../../../../app/providers.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
@@ -66,6 +67,7 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
   ) async {
     final theme = Theme.of(context);
     final tone = context.tone(AppTone.warning);
+    final l10n = context.l10n;
     final purgeDate = formatLocalDate(receipt.scheduledPurgeAt);
     final isRestaurantScope =
         receipt.scope == AccountDeletionScope.restaurantAndAllUsers;
@@ -99,7 +101,7 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Text(
-                        'Đã tiếp nhận yêu cầu xóa tài khoản',
+                        l10n.authDeletionScheduledTitle,
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
@@ -108,8 +110,8 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
                 const SizedBox(height: AppSpacing.lg),
                 Text(
                   isRestaurantScope
-                      ? 'Tài khoản của bạn cùng toàn bộ nhà hàng và các tài khoản nhân viên đã bị khóa truy cập và được lên lịch xóa vĩnh viễn vào ngày $purgeDate.'
-                      : 'Tài khoản của bạn đã bị khóa truy cập và được lên lịch xóa vĩnh viễn vào ngày $purgeDate.',
+                      ? l10n.authDeletionScheduledRestaurantBody(purgeDate)
+                      : l10n.authDeletionScheduledUserBody(purgeDate),
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -122,7 +124,7 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpacing.md),
                     child: Text(
-                      'Bạn vẫn có thể hủy yêu cầu và khôi phục tài khoản bằng cách đăng nhập lại trước thời điểm $purgeDate.',
+                      l10n.authDeletionScheduledRestoreHint(purgeDate),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: tone.foreground,
                       ),
@@ -141,7 +143,7 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
                         .read(authControllerProvider)
                         .completeAccountDeletionSignOut();
                   },
-                  child: const Text('Về màn hình đăng nhập'),
+                  child: Text(l10n.authDeletionGoLogin),
                 ),
               ],
             ),
@@ -165,8 +167,9 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
       return const SizedBox.shrink();
     }
 
+    final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: const Text('Xóa tài khoản')),
+      appBar: AppBar(title: Text(l10n.authDeletionTitle)),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -175,8 +178,8 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
             listenable: _controller,
             builder: (context, _) {
               if (_controller.loadingPreview && _controller.preview == null) {
-                return const LoadingState(
-                  message: 'Đang kiểm tra ảnh hưởng xóa tài khoản…',
+                return LoadingState(
+                  message: l10n.authDeletionLoadingPreview,
                 );
               }
               if (_controller.previewFailure != null &&
@@ -233,6 +236,7 @@ class _AccountDeletionBody extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final infoTone = context.tone(AppTone.info);
+    final l10n = context.l10n;
     final purgeDate = formatLocalDate(preview.scheduledPurgeAtPreview);
     final canSubmit = controller.canSubmit(passwordController.text);
     final generalError = controller.generalSubmitError;
@@ -255,28 +259,28 @@ class _AccountDeletionBody extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SectionHeader(
-                    'Thông tin thời gian chờ và dữ liệu',
+                  SectionHeader(
+                    l10n.authDeletionInfoHeader,
                     icon: Icons.info_outline,
                     padding: EdgeInsets.zero,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   _InfoLine(
                     icon: Icons.schedule_outlined,
-                    text:
-                        'Tài khoản sẽ bị khóa truy cập ngay lập tức, toàn bộ phiên đăng nhập bị thu hồi và xóa vĩnh viễn sau ${preview.gracePeriodDays} ngày (dự kiến: $purgeDate).',
+                    text: l10n.authDeletionInfoGracePeriod(
+                      preview.gracePeriodDays,
+                      purgeDate,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  const _InfoLine(
+                  _InfoLine(
                     icon: Icons.person_off_outlined,
-                    text:
-                        'Thông tin tài khoản cá nhân và quyền đăng nhập sẽ bị xóa khi hết thời hạn chờ.',
+                    text: l10n.authDeletionInfoPersonalData,
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  const _InfoLine(
+                  _InfoLine(
                     icon: Icons.receipt_long_outlined,
-                    text:
-                        'Các chứng từ kế toán, đơn hàng và số liệu thu chi lịch sử (nếu có) sẽ được lưu giữ ở dạng ẩn danh theo quy định.',
+                    text: l10n.authDeletionInfoAccountingData,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   DecoratedBox(
@@ -288,7 +292,9 @@ class _AccountDeletionBody extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpacing.md),
                       child: Text(
-                        'Trong vòng ${preview.gracePeriodDays} ngày chờ, bạn vẫn có thể đăng nhập lại bằng email và mật khẩu để hủy yêu cầu và khôi phục tài khoản.',
+                        l10n.authDeletionInfoRestoreNote(
+                          preview.gracePeriodDays,
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: infoTone.foreground,
                         ),
@@ -316,8 +322,8 @@ class _AccountDeletionBody extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SectionHeader(
-                    'Xác thực yêu cầu',
+                  SectionHeader(
+                    l10n.authDeletionVerifyHeader,
                     icon: Icons.lock_outline,
                     padding: EdgeInsets.zero,
                   ),
@@ -339,8 +345,8 @@ class _AccountDeletionBody extends StatelessWidget {
                     enableSuggestions: false,
                     textInputAction: TextInputAction.next,
                     decoration: InputDecoration(
-                      labelText: 'Mật khẩu hiện tại *',
-                      hintText: 'Nhập mật khẩu để xác nhận',
+                      labelText: l10n.authDeletionCurrentPasswordLabel,
+                      hintText: l10n.authDeletionCurrentPasswordHint,
                       errorText: controller.passwordFieldError,
                       counterText: '',
                       prefixIcon: const Icon(Icons.lock_outline),
@@ -350,8 +356,8 @@ class _AccountDeletionBody extends StatelessWidget {
                             ? null
                             : controller.togglePasswordVisibility,
                         tooltip: controller.obscurePassword
-                            ? 'Hiện mật khẩu'
-                            : 'Ẩn mật khẩu',
+                            ? l10n.authShowPassword
+                            : l10n.authHidePassword,
                         icon: Icon(
                           controller.obscurePassword
                               ? Icons.visibility_outlined
@@ -370,8 +376,8 @@ class _AccountDeletionBody extends StatelessWidget {
                     maxLength: 500,
                     textInputAction: TextInputAction.done,
                     decoration: InputDecoration(
-                      labelText: 'Lý do xóa tài khoản (không bắt buộc)',
-                      hintText: 'Ví dụ: Ngưng kinh doanh hoặc chuyển công việc',
+                      labelText: l10n.authDeletionReasonLabel,
+                      hintText: l10n.authDeletionReasonHint,
                       errorText: controller.reasonFieldError,
                     ),
                   ),
@@ -384,7 +390,7 @@ class _AccountDeletionBody extends StatelessWidget {
                       OutlinedButton(
                         key: const Key('deletion-back-button'),
                         onPressed: controller.submitting ? null : onBack,
-                        child: const Text('Quay lại'),
+                        child: Text(l10n.authDeletionBack),
                       ),
                       FilledButton(
                         key: const Key('deletion-submit-button'),
@@ -405,10 +411,12 @@ class _AccountDeletionBody extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(width: AppSpacing.sm),
-                                  const Flexible(child: Text('Đang gửi yêu cầu…')),
+                                  Flexible(
+                                    child: Text(l10n.authDeletionSubmitting),
+                                  ),
                                 ],
                               )
-                            : const Text('Xác nhận xóa tài khoản'),
+                            : Text(l10n.authDeletionConfirmSubmit),
                       ),
                     ],
                   ),
@@ -439,6 +447,7 @@ class _RestaurantDeletionWarningCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final danger = context.tone(AppTone.danger);
+    final l10n = context.l10n;
     final subEnd = preview.subscriptionEndAt;
 
     return DecoratedBox(
@@ -463,7 +472,7 @@ class _RestaurantDeletionWarningCard extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'Cảnh báo: Xóa toàn bộ nhà hàng và mọi nhân viên',
+                    l10n.authDeletionRestaurantWarningTitle,
                     style: theme.textTheme.titleSmall?.copyWith(
                       color: danger.foreground,
                     ),
@@ -473,35 +482,37 @@ class _RestaurantDeletionWarningCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Bạn là chủ nhà hàng duy nhất. Hành động này sẽ xóa toàn bộ nhà hàng và tất cả tài khoản nhân viên thuộc nhà hàng.',
+              l10n.authDeletionRestaurantWarningBody,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: danger.foreground,
               ),
             ),
             const SizedBox(height: AppSpacing.md),
             _ImpactMetricRow(
-              label: 'Nhân viên đang hoạt động bị ảnh hưởng',
+              label: l10n.authDeletionImpactActiveStaff,
               value: '${preview.activeStaffCount}',
               color: danger.foreground,
             ),
             _ImpactMetricRow(
-              label: 'Gói dịch vụ đang hiệu lực',
+              label: l10n.authDeletionImpactActiveSubscription,
               value: preview.hasActiveSubscription
                   ? (subEnd != null
-                        ? 'Có (hết hạn ${formatLocalDate(subEnd)})'
-                        : 'Có')
-                  : 'Không',
+                        ? l10n.authDeletionImpactYesWithDate(
+                            formatLocalDate(subEnd),
+                          )
+                        : l10n.authDeletionImpactYes)
+                  : l10n.authDeletionImpactNo,
               color: danger.foreground,
             ),
             if (preview.pendingPurchaseCount > 0)
               _ImpactMetricRow(
-                label: 'Đơn mua gói chờ thanh toán sẽ bị hủy',
+                label: l10n.authDeletionImpactPendingPurchases,
                 value: '${preview.pendingPurchaseCount}',
                 color: danger.foreground,
               ),
             if (preview.openTableSessionCount > 0)
               _ImpactMetricRow(
-                label: 'Phiên bàn đang mở hiện tại',
+                label: l10n.authDeletionImpactOpenSessions,
                 value: '${preview.openTableSessionCount}',
                 color: danger.foreground,
               ),
@@ -515,7 +526,7 @@ class _RestaurantDeletionWarningCard extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 onChanged: (value) => onConfirmedChanged(value ?? false),
                 title: Text(
-                  'Tôi hiểu và xác nhận xóa toàn bộ nhà hàng cùng tất cả tài khoản nhân viên liên quan.',
+                  l10n.authDeletionConfirmRestaurantCheckbox,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: danger.foreground,
                     fontWeight: FontWeight.w600,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/inventory_entities.dart';
 import '../../domain/entities/inventory_inputs.dart';
@@ -140,8 +141,9 @@ class _WarehouseFormState extends ConsumerState<WarehouseForm> {
         verification = events.verification(_key);
     final unknown = InventoryController.unknown(verification);
     final disabled = pending || _loading || verification != null;
+    final l10n = context.l10n;
     return InventoryDialogFrame(
-      title: _creating ? 'Thêm kho' : 'Sửa kho',
+      title: _creating ? l10n.invAddWarehouse : l10n.invEditWarehouse,
       busy: pending || _loading,
       canClose: !unknown,
       actions: [
@@ -156,7 +158,7 @@ class _WarehouseFormState extends ConsumerState<WarehouseForm> {
                       await _load();
                     }
                   },
-            child: const Text('Tải lại để đối chiếu'),
+            child: Text(l10n.invReloadToReconcile),
           ),
         FilledButton(
           onPressed:
@@ -165,7 +167,7 @@ class _WarehouseFormState extends ConsumerState<WarehouseForm> {
                   !c.can(_creating ? 'WAREHOUSE_CREATE' : 'WAREHOUSE_UPDATE')
               ? null
               : _save,
-          child: Text(_creating ? 'Tạo kho' : 'Lưu thay đổi'),
+          child: Text(_creating ? l10n.invCreateWarehouse : l10n.invSaveChanges),
         ),
       ],
       children: [
@@ -175,8 +177,8 @@ class _WarehouseFormState extends ConsumerState<WarehouseForm> {
           maxLength: 50,
           textCapitalization: TextCapitalization.characters,
           decoration: inventoryField(
-            'Mã kho',
-            hint: 'Ví dụ: KHO-CHINH',
+            l10n.invWarehouseCodeField,
+            hint: l10n.invWarehouseCodeHint,
             error: _errors['code'],
           ),
         ),
@@ -186,32 +188,28 @@ class _WarehouseFormState extends ConsumerState<WarehouseForm> {
           enabled: !disabled,
           maxLength: 100,
           decoration: inventoryField(
-            'Tên kho',
-            hint: 'Ví dụ: Kho chính',
+            l10n.invWarehouseNameField,
+            hint: l10n.invWarehouseNameHint,
             error: _errors['name'],
           ),
         ),
-        if (_creating)
-          const Text('Kho đầu tiên sẽ được hệ thống đặt làm kho mặc định.'),
+        if (_creating) Text(l10n.invFirstWarehouseDefaultHint),
         if (_baseline != null)
           InventoryBadge(
-            _baseline!.active ? 'Đang hoạt động' : 'Ngừng hoạt động',
+            _baseline!.active ? l10n.invActiveBadge : l10n.invInactiveBadge,
           ),
         InventoryFailurePanel(failure: _failure ?? verification),
-        if (unknown)
-          const Text(
-            'Chưa rõ kho đã được lưu hay chưa. Hãy tải lại danh sách kho trước khi gửi lại.',
-          ),
+        if (unknown) Text(l10n.invWarehouseCreateUncertain),
         if (verification != null && _creating) ...[
           OutlinedButton(
             onPressed: _loading || pending ? null : _inspect,
-            child: const Text('Kiểm tra kho theo mã'),
+            child: Text(l10n.invCheckWarehouseByCode),
           ),
           if (_inspected) ...[
             Text(
               _matches.isEmpty
-                  ? 'Chưa tìm thấy kho có đúng mã này. Hãy kiểm tra lại trước khi gửi mới.'
-                  : 'Máy chủ đã có kho cùng mã. Hãy đối chiếu, không tạo thêm kho trùng.',
+                  ? l10n.invWarehouseCodeNotFoundOnServer
+                  : l10n.invWarehouseCodeExistsOnServer,
             ),
             for (final row in _matches) Text('${row.code} · ${row.name}'),
             TextButton(
@@ -219,7 +217,7 @@ class _WarehouseFormState extends ConsumerState<WarehouseForm> {
                 c.acknowledgeCreation();
                 setState(() => _failure = null);
               },
-              child: const Text('Đã đối chiếu dữ liệu'),
+              child: Text(l10n.invDataReconciled),
             ),
           ],
         ],

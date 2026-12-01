@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/paging/endless_pages.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/order_entities.dart';
@@ -94,7 +95,7 @@ class OrderListController extends OrderController {
     if (!can('ORDER_VIEW')) return;
     if (!query.valid) {
       loading = false;
-      failure = OrderController.invalid({'query': 'Bộ lọc không hợp lệ.'});
+      failure = OrderController.invalid({'query': currentL10n.orderErrInvalidFilter});
       changed();
       return;
     }

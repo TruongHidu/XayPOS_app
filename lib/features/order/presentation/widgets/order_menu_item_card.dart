@@ -3,6 +3,7 @@ import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/formatters/money_format.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/app_network_image.dart';
 import '../../../menu/domain/entities/menu_item.dart';
 import '../../domain/entities/order_quantity.dart';
@@ -46,6 +47,7 @@ class OrderMenuItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final primary = context.tone(AppTone.primary);
@@ -54,12 +56,12 @@ class OrderMenuItemCard extends StatelessWidget {
     final canSell = item.active && item.sellable && !outOfStock;
     final canInteract = enabled && canSell;
     final statusLabel = outOfStock
-        ? 'Hết hàng'
+        ? l10n.orderItemStatusOutOfStock
         : !item.active
-        ? 'Ngừng bán'
+        ? l10n.orderItemStatusInactive
         : canSell
-        ? 'Còn món'
-        : 'Chưa thể bán';
+        ? l10n.orderItemStatusAvailable
+        : l10n.orderItemStatusUnavailable;
     final status = context.tone(canSell ? AppTone.success : AppTone.danger);
     final warning = context.tone(AppTone.warning);
     final showLowStock = canSell && lowStock;
@@ -90,7 +92,7 @@ class OrderMenuItemCard extends StatelessWidget {
       // Advisory only: the item stays sellable.
       availability = _Pill(
         key: const ValueKey('menu-item-low-stock'),
-        label: 'Sắp hết',
+        label: l10n.orderItemStatusLowStock,
         colors: warning,
         icon: Icons.warning_amber_rounded,
       );
@@ -156,7 +158,10 @@ class OrderMenuItemCard extends StatelessWidget {
               InkWell(
                 onTap: onOpen,
                 borderRadius: AppRadius.xsAll,
-                child: _Pill(label: 'Nhiều ghi chú', colors: warning),
+                child: _Pill(
+                  label: l10n.orderItemMultipleNotes,
+                  colors: warning,
+                ),
               ),
           ],
         ),
@@ -231,8 +236,9 @@ class OrderMenuItemCard extends StatelessWidget {
     required bool isSelected,
     required bool canInteract,
   }) {
+    final l10n = context.l10n;
     final add = OrderStepButton(
-      tooltip: 'Thêm ${item.name}',
+      tooltip: l10n.orderItemAddTooltip(item.name),
       icon: Icons.add,
       filled: true,
       onPressed: canInteract
@@ -246,7 +252,7 @@ class OrderMenuItemCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         OrderStepButton(
-          tooltip: 'Bớt ${item.name}',
+          tooltip: l10n.orderItemRemoveTooltip(item.name),
           icon: Icons.remove,
           onPressed: canInteract
               ? (hasMultipleConfigurations ? onOpen : onDecrement)

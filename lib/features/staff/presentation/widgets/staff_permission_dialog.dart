@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/providers.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../domain/entities/permission_catalog_item.dart';
@@ -51,21 +52,20 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
       navigator.pop();
       return;
     }
+    final l10n = context.l10n;
     final discard = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Bỏ thay đổi chưa lưu?'),
-        content: const Text(
-          'Các quyền vừa bật hoặc tắt sẽ không được áp dụng.',
-        ),
+        title: Text(l10n.staffPermDiscardTitle),
+        content: Text(l10n.staffPermDiscardBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Tiếp tục sửa'),
+            child: Text(l10n.staffPermKeepEditing),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Bỏ thay đổi'),
+            child: Text(l10n.commonDiscardChanges),
           ),
         ],
       ),
@@ -73,10 +73,10 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
     if (discard == true && mounted) navigator.pop();
   }
 
-  bool _matches(PermissionCatalogItem item) {
+  bool _matches(PermissionCatalogItem item, AppLocalizations l10n) {
     final query = _search.trim().toLowerCase();
     if (query.isEmpty) return true;
-    return '${staffPermissionName(item)} ${item.description ?? ''}'
+    return '${staffPermissionName(item, l10n)} ${item.description ?? ''}'
         .toLowerCase()
         .contains(query);
   }
@@ -121,6 +121,7 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
     bool valid,
     bool dirty,
   ) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final state = controller.state;
@@ -153,7 +154,11 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
                 ),
                 Text(
                   valid
-                      ? '$role · Đang có $enabled/${state.catalog.length} quyền'
+                      ? l10n.staffPermHeaderCount(
+                          role,
+                          enabled,
+                          state.catalog.length,
+                        )
                       : role,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
@@ -163,7 +168,7 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
             ),
           ),
           IconButton(
-            tooltip: 'Đóng',
+            tooltip: l10n.commonClose,
             onPressed: state.isSaving ? null : () => _close(dirty),
             icon: const Icon(Icons.close),
           ),
@@ -177,6 +182,7 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
     StaffPermissionController controller,
     bool valid,
   ) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final state = controller.state;
     if (state.isLoading) {
@@ -190,14 +196,14 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                state.errorMessage ?? 'Chưa tải được danh sách quyền.',
+                state.errorMessage ?? l10n.staffPermLoadError,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: theme.colorScheme.error),
               ),
               const SizedBox(height: 8),
               TextButton(
                 onPressed: () => controller.load(widget.staff.id),
-                child: const Text('Thử lại'),
+                child: Text(l10n.commonRetry),
               ),
             ],
           ),
@@ -207,12 +213,15 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
     final colors = theme.colorScheme;
     final muted = colors.onSurfaceVariant;
     final searching = _search.trim().isNotEmpty;
-    final groups = groupStaffPermissions(state.catalog.where(_matches));
+    final groups = groupStaffPermissions(
+      state.catalog.where((item) => _matches(item, l10n)),
+      l10n,
+    );
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
         Text(
-          'Quyền mặc định lấy theo vai trò ${widget.staff.role.name}. Bật hoặc tắt bên dưới để điều chỉnh riêng cho nhân viên này.',
+          l10n.staffPermDefaultNotice(widget.staff.role.name),
           style: theme.textTheme.bodySmall?.copyWith(color: muted),
         ),
         const SizedBox(height: 10),
@@ -220,7 +229,7 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
           key: const ValueKey('staff-permission-search'),
           onChanged: (value) => setState(() => _search = value),
           decoration: InputDecoration(
-            hintText: 'Tìm quyền, ví dụ: hủy đơn',
+            hintText: l10n.staffPermSearchHint,
             prefixIcon: const Icon(Icons.search),
             isDense: true,
             filled: true,
@@ -236,7 +245,7 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 32),
             child: Text(
-              'Không tìm thấy quyền phù hợp.',
+              l10n.staffPermSearchEmpty,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: muted),
             ),
@@ -266,6 +275,7 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
     bool valid,
     bool dirty,
   ) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final state = controller.state;
@@ -295,7 +305,9 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text(
-                  dirty ? '$count thay đổi chưa lưu' : state.successMessage!,
+                  dirty
+                      ? l10n.staffPermUnsavedCount(count)
+                      : state.successMessage!,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: dirty
                         ? colors.primary
@@ -314,7 +326,7 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
                   onPressed: canEdit && hasOverrides
                       ? controller.resetAllOverrides
                       : null,
-                  child: const Text('Khôi phục theo vai trò'),
+                  child: Text(l10n.staffPermResetToRole),
                 ),
                 FilledButton(
                   onPressed: canEdit && dirty
@@ -323,10 +335,10 @@ class _StaffPermissionDialogState extends ConsumerState<StaffPermissionDialog> {
                   // Says how much will be saved.
                   child: Text(
                     state.isSaving
-                        ? 'Đang lưu…'
+                        ? l10n.staffPermSaving
                         : dirty
-                        ? 'Lưu $count thay đổi'
-                        : 'Lưu thay đổi',
+                        ? l10n.staffPermSaveCount(count)
+                        : l10n.staffSaveChangesBtn,
                   ),
                 ),
               ],
@@ -352,6 +364,7 @@ class _PermissionGroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final codes = [for (final item in group.items) item.code];
@@ -388,10 +401,10 @@ class _PermissionGroupCard extends StatelessWidget {
           children: [
             Text(
               enabled == codes.length
-                  ? 'Có tất cả ${codes.length} quyền'
+                  ? l10n.staffPermGroupAll(codes.length)
                   : enabled == 0
-                  ? 'Chưa có quyền nào trong ${codes.length} quyền'
-                  : 'Có $enabled/${codes.length} quyền',
+                  ? l10n.staffPermGroupNone(codes.length)
+                  : l10n.staffPermGroupSome(enabled, codes.length),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -423,13 +436,13 @@ class _PermissionGroupCard extends StatelessWidget {
                     onPressed: canAllOn
                         ? () => controller.setGroupEnabled(codes, true)
                         : null,
-                    child: const Text('Bật cả nhóm'),
+                    child: Text(l10n.staffPermEnableGroup),
                   ),
                   TextButton(
                     onPressed: canAllOff
                         ? () => controller.setGroupEnabled(codes, false)
                         : null,
-                    child: const Text('Tắt cả nhóm'),
+                    child: Text(l10n.staffPermDisableGroup),
                   ),
                 ],
               ),
@@ -450,6 +463,7 @@ class _PermissionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final enabled = controller.isEnabled(item.code);
@@ -463,8 +477,8 @@ class _PermissionTile extends StatelessWidget {
     final note = enabled == inRole
         ? null
         : enabled
-        ? 'Thêm riêng cho nhân viên này'
-        : 'Đã tắt riêng cho nhân viên này';
+        ? l10n.staffPermCustomGrant
+        : l10n.staffPermCustomDeny;
     return SwitchListTile(
       key: ValueKey('staff-permission-${item.code}'),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -474,8 +488,12 @@ class _PermissionTile extends StatelessWidget {
         runSpacing: 2,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(staffPermissionName(item), style: theme.textTheme.bodyMedium),
-          if (unsaved) const StatusBadge(label: 'Chưa lưu', tone: AppTone.info),
+          Text(
+            staffPermissionName(item, l10n),
+            style: theme.textTheme.bodyMedium,
+          ),
+          if (unsaved)
+            StatusBadge(label: l10n.staffPermUnsavedBadge, tone: AppTone.info),
         ],
       ),
       subtitle: Column(
@@ -494,10 +512,7 @@ class _PermissionTile extends StatelessWidget {
               ),
             ),
           if (!canToggle && controller.canSave)
-            Text(
-              'Bạn chưa có quyền này nên không thể cấp cho người khác.',
-              style: muted,
-            ),
+            Text(l10n.staffPermCannotGrant, style: muted),
         ],
       ),
       value: enabled,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../reports/domain/entities/report_page.dart';
 import '../../domain/entities/cashbook_records.dart';
 import 'cashbook_common.dart';
@@ -32,9 +33,9 @@ class StockReceiptPickList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (page.isEmpty) {
-      return const CashbookEmptyState(
+      return CashbookEmptyState(
         icon: Icons.inventory_2_outlined,
-        message: 'Không có phiếu nhập đã xác nhận nào trong kỳ này.',
+        message: context.l10n.cashbookReceiptsEmpty,
       );
     }
     return Column(
@@ -65,6 +66,7 @@ class _ReceiptRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -88,12 +90,15 @@ class _ReceiptRow extends StatelessWidget {
                       ),
                     ),
                     if (receipt.currencyUnknown)
-                      CashbookBadge.unknownCurrency(theme.colorScheme),
+                      CashbookBadge.unknownCurrency(theme.colorScheme, l10n),
                     const Icon(Icons.chevron_right),
                   ],
                 ),
                 Text(
-                  '${receipt.warehouseName} · Xác nhận ${cashbookDate(receipt.confirmedAt, timezone)}',
+                  l10n.cashbookReceiptConfirmedLine(
+                    receipt.warehouseName,
+                    cashbookDate(receipt.confirmedAt, timezone),
+                  ),
                   style: muted,
                 ),
                 const SizedBox(height: 6),
@@ -101,10 +106,12 @@ class _ReceiptRow extends StatelessWidget {
                   spacing: 16,
                   runSpacing: 4,
                   children: [
-                    Text('Giá trị phiếu: ${receiptMoney(receipt)}'),
+                    Text(l10n.cashbookReceiptValuePrefix(receiptMoney(receipt))),
                     Text(
-                      'Đã ghi chi: ${receiptRecorded(receipt)} '
-                      '(${receipt.linkedPostedExpenseCount} phiếu)',
+                      l10n.cashbookReceiptRecordedPrefix(
+                        receiptRecorded(receipt),
+                        receipt.linkedPostedExpenseCount,
+                      ),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ],

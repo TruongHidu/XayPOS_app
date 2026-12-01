@@ -149,7 +149,7 @@ class InventoryAlertDetailController extends InventoryController {
         _applying = false;
       },
     );
-    if (!allowed) return const Error(InventoryController.denied);
+    if (!allowed) return Error(InventoryController.denied);
     if (result case Error(failure: final error)) {
       failure = error;
       if (InventoryController.unknown(error) ||

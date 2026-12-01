@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/order_entities.dart';
 import '../../domain/policies/order_access_policy.dart';
+import 'order_labels.dart';
 import 'order_payment_dialog.dart';
 import 'order_widgets.dart';
 
@@ -22,6 +24,7 @@ class TakeawaySubmittedView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     // Seeded with the created order, so this only re-reads after a change
     // such as recording the payment.
     final c = ref.watch(orderDetailProvider(order.id));
@@ -58,7 +61,7 @@ class TakeawaySubmittedView extends ConsumerWidget {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Quay lại',
+                    tooltip: l10n.commonBack,
                     icon: const Icon(Icons.chevron_left),
                     onPressed: router == null
                         ? null
@@ -66,10 +69,10 @@ class TakeawaySubmittedView extends ConsumerWidget {
                             toBoard ? '/app/takeaway' : '/app/order-create',
                           ),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Mang đi',
-                      style: TextStyle(
+                      l10n.orderLabelServiceTakeaway,
+                      style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: AppColors.grey900,
@@ -100,10 +103,10 @@ class TakeawaySubmittedView extends ConsumerWidget {
                         const SizedBox(height: 8),
                         Text(
                           draft
-                              ? 'Đã tạo đơn nháp'
+                              ? l10n.orderTakeawayDraftCreated
                               : done
-                              ? 'Đơn đã hoàn tất'
-                              : 'Đã gửi đơn xuống bếp',
+                              ? l10n.orderTakeawayOrderCompleted
+                              : l10n.orderTakeawaySentToKitchen,
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.w700),
@@ -118,7 +121,10 @@ class TakeawaySubmittedView extends ConsumerWidget {
                           ),
                         ),
                         if (name != null && name.isNotEmpty)
-                          Text('Khách: $name', textAlign: TextAlign.center),
+                          Text(
+                            l10n.orderCustomerPrefix(name),
+                            textAlign: TextAlign.center,
+                          ),
                         const SizedBox(height: 8),
                         Wrap(
                           alignment: WrapAlignment.center,
@@ -126,9 +132,11 @@ class TakeawaySubmittedView extends ConsumerWidget {
                           runSpacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Chip(label: Text(s.status.label)),
+                            Chip(label: Text(orderStatusLabel(l10n, s.status))),
                             Chip(
-                              label: Text(s.paymentStatus.label),
+                              label: Text(
+                                orderPaymentStatusLabel(l10n, s.paymentStatus),
+                              ),
                               backgroundColor: paid
                                   ? AppColors.successSoft
                                   : AppColors.warningSoft,
@@ -147,10 +155,10 @@ class TakeawaySubmittedView extends ConsumerWidget {
                           ],
                         ),
                         if (draft)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 8),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
                             child: Text(
-                              'Đơn nháp chưa xuống bếp. Mở đơn để xác nhận khi sẵn sàng.',
+                              l10n.orderTakeawayDraftNotice,
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -159,7 +167,7 @@ class TakeawaySubmittedView extends ConsumerWidget {
                           _Action(
                             primary: true,
                             icon: Icons.payments_outlined,
-                            label: 'Thanh toán ngay',
+                            label: l10n.orderTakeawayPayNow,
                             onPressed: () =>
                                 showOrderPaymentDialog(context, ref, live),
                           ),
@@ -167,7 +175,7 @@ class TakeawaySubmittedView extends ConsumerWidget {
                           _Action(
                             primary: true,
                             icon: Icons.task_alt,
-                            label: 'Giao khách & hoàn tất',
+                            label: l10n.orderTakeawayActionComplete,
                             onPressed: () =>
                                 showOrderCompletionDialog(context, ref, live),
                           ),
@@ -175,25 +183,25 @@ class TakeawaySubmittedView extends ConsumerWidget {
                           _Action(
                             primary: true,
                             icon: Icons.open_in_new,
-                            label: 'Mở đơn để xác nhận',
+                            label: l10n.orderTakeawayOpenToConfirm,
                             onPressed: openDetail,
                           ),
                         if (onCreateAnother != null)
                           _Action(
                             icon: Icons.add,
-                            label: 'Tạo đơn khác',
+                            label: l10n.orderTakeawayCreateAnother,
                             onPressed: onCreateAnother!,
                           ),
                         if (toBoard && router != null)
                           _Action(
                             icon: Icons.shopping_bag_outlined,
-                            label: 'Về danh sách mang đi',
+                            label: l10n.orderTakeawayBackToBoard,
                             onPressed: () => router.go('/app/takeaway'),
                           ),
                         if (router != null && !draft)
                           TextButton(
                             onPressed: openDetail,
-                            child: const Text('Xem chi tiết đơn'),
+                            child: Text(l10n.orderViewDetail),
                           ),
                       ],
                     ),

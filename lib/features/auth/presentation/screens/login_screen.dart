@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../../app/providers.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/config/environment.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/platform/external_link_opener.dart';
 import '../controllers/auth_state.dart';
 import '../controllers/login_form_controller.dart';
@@ -24,8 +25,6 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  static const _greeting = 'Đăng nhập để bắt đầu ca làm việc';
-
   late final LoginFormController _formController;
 
   @override
@@ -41,9 +40,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _register() async {
+    final l10n = context.l10n;
     final uri = Uri.tryParse(Environment.registerUrl);
     if (uri == null || !uri.hasScheme) {
-      _showMessage('Chưa có trang đăng ký.');
+      _showMessage(l10n.authRegisterUnavailable);
       return;
     }
     var opened = false;
@@ -53,7 +53,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       opened = false;
     }
     if (!opened && mounted) {
-      _showMessage('Không mở được trang đăng ký ${uri.host}.');
+      _showMessage(l10n.authRegisterOpenFailed(uri.host));
     }
   }
 
@@ -88,7 +88,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (restored == true) {
         _formController.clearPassword();
         TextInput.finishAutofillContext();
-        _showMessage('Đã khôi phục tài khoản thành công.');
+        _showMessage(context.l10n.authRestoreSuccess);
       } else {
         controller.clearAccountDeletionPending();
       }
@@ -116,6 +116,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
     );
 
+    final greeting = context.l10n.authLoginGreeting;
     // Read above the Scaffold, which hides the keyboard from its body.
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
@@ -126,10 +127,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 constraints.maxWidth >= 840 &&
                 constraints.maxWidth > constraints.maxHeight;
             return wide
-                ? _WideLayout(form: form, greeting: _greeting)
+                ? _WideLayout(form: form, greeting: greeting)
                 : _PhoneLayout(
                     form: form,
-                    greeting: _greeting,
+                    greeting: greeting,
                     minHeight: constraints.maxHeight,
                     keyboard: keyboard,
                     stackSupport: SupportLinks.shouldStack(

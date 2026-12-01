@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import 'inventory_events.dart';
 
@@ -31,25 +32,25 @@ class InventoryController extends ChangeNotifier {
     if (current) notifyListeners();
   }
 
-  static const denied = Failure(
+  static Failure get denied => Failure(
     type: FailureType.forbidden,
     code: 'INVENTORY_SCOPE_CHANGED',
-    message: 'Phiên làm việc hoặc quyền quản lý kho đã thay đổi.',
+    message: currentL10n.invErrScopeChanged,
   );
-  static const busy = Failure(
+  static Failure get busy => Failure(
     type: FailureType.conflict,
     code: 'INVENTORY_BUSY',
-    message: 'Thao tác trên dữ liệu này đang được xử lý.',
+    message: currentL10n.invErrBusy,
   );
-  static const invalidResponse = Failure(
+  static Failure get invalidResponse => Failure(
     type: FailureType.internal,
     code: 'INVALID_INVENTORY_RESPONSE',
-    message: 'Chưa xác minh được dữ liệu kho. Hãy tải lại để kiểm tra.',
+    message: currentL10n.invErrInvalidResponse,
   );
   static Failure invalid(Map<String, String> errors) => Failure(
     type: FailureType.validation,
     code: 'VALIDATION_ERROR',
-    message: 'Vui lòng kiểm tra thông tin đã nhập.',
+    message: currentL10n.invErrValidation,
     fieldErrors: errors,
   );
   static bool needsVerification(Failure failure) =>
@@ -88,16 +89,16 @@ class InventoryController extends ChangeNotifier {
     bool lowStock = false,
   }) async {
     if (!can('INVENTORY_VIEW') || lowStock && !canLowStock) {
-      return const Error(denied);
+      return Error(denied);
     }
     final generation = (_reads[key] ?? 0) + 1;
     _reads[key] = generation;
     final result = await call();
     if (!current || _reads[key] != generation || lowStock && !canLowStock) {
-      return const Error(denied);
+      return Error(denied);
     }
     if (result case Error(failure: final f)) await report(f);
-    return current ? result : const Error(denied);
+    return current ? result : Error(denied);
   }
 
   Future<Result<T>> mutate<T>(
@@ -106,25 +107,25 @@ class InventoryController extends ChangeNotifier {
     Future<Result<T>> Function() call, {
     required void Function(T) applied,
   }) async {
-    if (!can(permission)) return const Error(denied);
+    if (!can(permission)) return Error(denied);
     final verification = events.verification(key);
     if (verification != null) return Error(verification);
-    if (!events.lock(key)) return const Error(busy);
+    if (!events.lock(key)) return Error(busy);
     try {
       final result = await call();
-      if (!can(permission)) return const Error(denied);
+      if (!can(permission)) return Error(denied);
       switch (result) {
         case Success(value: final value):
           applied(value);
         case Error(failure: final f):
           await report(f);
-          if (!current) return const Error(denied);
+          if (!current) return Error(denied);
           if (needsVerification(f)) events.requireVerification(key, f);
       }
       return result;
     } catch (_) {
       if (current) events.requireVerification(key, invalidResponse);
-      return const Error(invalidResponse);
+      return Error(invalidResponse);
     } finally {
       if (current) events.unlock(key);
     }

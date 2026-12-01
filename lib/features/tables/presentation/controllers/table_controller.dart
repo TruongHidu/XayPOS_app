@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/auth/app_session.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/validation/table_validation.dart';
 import 'table_events.dart';
@@ -29,25 +30,25 @@ class TableController extends ChangeNotifier {
       AccessPolicy.canTables(_session(), 'TABLE_VIEW') &&
       AccessPolicy.canTables(_session(), permission);
   bool pending(String key) => events.pending(key);
-  static const expired = Failure(
+  static Failure get expired => Failure(
     type: FailureType.forbidden,
     code: 'TABLE_SCOPE_CHANGED',
-    message: 'Phiên làm việc hoặc quyền quản lý bàn đã thay đổi.',
+    message: currentL10n.tableErrScopeChanged,
   );
-  static const empty = Failure(
+  static Failure get empty => Failure(
     type: FailureType.validation,
     code: 'EMPTY_UPDATE_REQUEST',
-    message: 'Chưa có thay đổi để lưu.',
+    message: currentL10n.errEmptyUpdateRequest,
   );
-  static const occupied = Failure(
+  static Failure get occupied => Failure(
     type: FailureType.conflict,
     code: 'TABLE_HAS_OPEN_SESSION',
-    message: 'Bàn đang có khách, không thể thực hiện thao tác này.',
+    message: currentL10n.tableErrOccupied,
   );
-  static const terminal = Failure(
+  static Failure get terminal => Failure(
     type: FailureType.conflict,
     code: 'INVALID_TABLE_SESSION_TRANSITION',
-    message: 'Chỉ phiên đang mở mới được thay đổi.',
+    message: currentL10n.tableErrTerminalSession,
   );
   static Failure? validate(Object input) {
     final errors = TableValidation.input(input);
@@ -57,15 +58,12 @@ class TableController extends ChangeNotifier {
   static Failure? snapshotVersion(int expected, int baseline) =>
       expected == baseline
       ? null
-      : validation({
-          'expectedVersion':
-              'Version không khớp bản đang sửa. Hãy tải lại dữ liệu.',
-        });
+      : validation({'expectedVersion': currentL10n.tableErrVersionMismatch});
 
   static Failure validation(Map<String, String> errors) => Failure(
     type: FailureType.validation,
     code: 'VALIDATION_ERROR',
-    message: 'Vui lòng kiểm tra thông tin đã nhập.',
+    message: currentL10n.tableErrCheckInput,
     fieldErrors: errors,
   );
   void changed() {
@@ -90,15 +88,15 @@ class TableController extends ChangeNotifier {
     Future<Result<T>> Function() operation, {
     String permission = 'TABLE_VIEW',
   }) async {
-    if (!can(permission)) return const Error(expired);
+    if (!can(permission)) return Error(expired);
     final generation = (_reads[key] ?? 0) + 1;
     _reads[key] = generation;
     final result = await operation();
     if (!can(permission) || _reads[key] != generation) {
-      return const Error(expired);
+      return Error(expired);
     }
     if (result case Error(failure: final f)) await report(f);
-    return can(permission) ? result : const Error(expired);
+    return can(permission) ? result : Error(expired);
   }
 
   Future<Result<T>> mutate<T>(
@@ -108,21 +106,21 @@ class TableController extends ChangeNotifier {
     Failure? invalid,
     required TableChange Function(T) change,
   }) async {
-    if (!can(permission)) return const Error(expired);
+    if (!can(permission)) return Error(expired);
     if (invalid != null) return Error(invalid);
     if (!events.lock(key)) {
-      return const Error(
+      return Error(
         Failure(
           type: FailureType.conflict,
           code: 'TABLE_BUSY',
-          message: 'Thao tác đang xử lý. Vui lòng chờ.',
+          message: currentL10n.tableErrBusy,
         ),
       );
     }
     changed();
     try {
       final result = await operation();
-      if (!can(permission)) return const Error(expired);
+      if (!can(permission)) return Error(expired);
       if (result case Success(value: final value)) {
         events.emit(change(value));
       }
@@ -135,13 +133,12 @@ class TableController extends ChangeNotifier {
               type: f.type,
               code: f.code,
               fieldErrors: f.fieldErrors,
-              message:
-                  'Chưa xác định thao tác đã được lưu hay chưa. Hãy tải lại xác minh trước khi gửi lại.',
+              message: currentL10n.tableErrNetworkUncertain,
             ),
           );
         }
       }
-      return can(permission) ? result : const Error(expired);
+      return can(permission) ? result : Error(expired);
     } finally {
       events.unlock(key);
       changed();

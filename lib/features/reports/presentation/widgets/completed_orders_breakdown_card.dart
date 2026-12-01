@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/report_money.dart';
 import '../../domain/entities/report_overview.dart';
 
@@ -20,6 +21,7 @@ class CompletedOrdersBreakdownCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final discount = ordersSummary.completedDiscountAmount;
 
@@ -36,7 +38,7 @@ class CompletedOrdersBreakdownCard extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'Cấu thành doanh số đơn hoàn tất',
+                    l10n.reportBreakdownTitle,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -47,12 +49,12 @@ class CompletedOrdersBreakdownCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             _row(
               context,
-              'Tiền hàng',
+              l10n.marginBreakdownSubtotal,
               ordersSummary.completedSubtotalAmount.formatted,
             ),
             _row(
               context,
-              'Giảm giá',
+              l10n.reportBreakdownDiscount,
               _signed(discount, '-'),
               valueColor: discount.minorUnits == BigInt.zero
                   ? null
@@ -60,28 +62,29 @@ class CompletedOrdersBreakdownCard extends StatelessWidget {
             ),
             _row(
               context,
-              'Thuế',
+              l10n.reportBreakdownTax,
               _signed(ordersSummary.completedTaxAmount, '+'),
             ),
             _row(
               context,
-              'Phí dịch vụ',
+              l10n.reportBreakdownServiceCharge,
               _signed(ordersSummary.completedServiceChargeAmount, '+'),
             ),
             const Divider(height: AppSpacing.xl, thickness: 1.5),
             _row(
               context,
-              'Doanh số đơn hoàn tất',
+              l10n.reportCompletedSalesTitle,
               ordersSummary.completedOrderSalesAmount.formatted,
               isBold: true,
             ),
             const SizedBox(height: AppSpacing.sm),
             _row(
               context,
-              'Giá trị trung bình / đơn hoàn tất',
+              l10n.reportBreakdownAvgTitle,
               ordersSummary.averageCompletedOrderValue.formatted,
-              subtitle:
-                  '= Doanh số đơn hoàn tất ÷ ${ordersSummary.completedOrderCount} đơn',
+              subtitle: l10n.reportBreakdownAvgFormula(
+                ordersSummary.completedOrderCount,
+              ),
             ),
           ],
         ),

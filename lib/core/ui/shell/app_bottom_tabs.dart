@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../l10n/app_l10n.dart';
+import '../sidebar/app_sidebar_registry.dart';
 import '../sidebar/sidebar_menu_item.dart';
 
 /// One-tap switching between a role's main sections. Everything else stays in
@@ -79,15 +81,15 @@ class AppBottomTabs extends StatelessWidget {
               NavigationDestination(
                 key: ValueKey('bottom-tab-${tab.id}'),
                 icon: _icon(tab.icon, badges[tab.id] ?? 0),
-                label: tab.compactLabel,
+                label: AppSidebarRegistry.itemCompactLabel(context.l10n, tab),
               ),
             if (hasMore)
               NavigationDestination(
                 key: const ValueKey('bottom-tab-more'),
                 icon: _icon(Icons.menu, moreCount),
-                label: 'Khác',
+                label: context.l10n.commonMore,
                 // Long press says what it opens; also what tests look for.
-                tooltip: 'Menu',
+                tooltip: context.l10n.commonMenu,
               ),
           ],
         ),

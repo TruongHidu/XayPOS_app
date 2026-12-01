@@ -1,5 +1,6 @@
 import '../errors/account_deletion_pending.dart';
 import '../errors/stock_shortage.dart';
+import '../l10n/app_l10n.dart';
 
 class ApiErrorDto {
   const ApiErrorDto({
@@ -36,7 +37,7 @@ class ApiErrorDto {
       accountDeletionPending: code == 'ACCOUNT_DELETION_PENDING'
           ? AccountDeletionPendingDetails.tryParse(json['details'])
           : null,
-      message: json['message'] as String? ?? 'Đã xảy ra lỗi.',
+      message: json['message'] as String? ?? currentL10n.errGenericShort,
       fieldErrors: rawFieldErrors is Map
           ? rawFieldErrors.map(
               (key, value) => MapEntry(key.toString(), value.toString()),

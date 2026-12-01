@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/ingredient.dart';
 import 'menu_dialogs.dart';
@@ -66,20 +67,21 @@ Future<bool> confirmIngredientDraftReload(
   BuildContext context,
   WidgetRef ref,
   String permission,
-) async =>
-    await showIngredientDialog<bool>(
-      context,
-      ref,
-      permission: permission,
-      child: const AppConfirmDialog(
-        title: 'Thay thế bản đang sửa?',
-        message:
-            'Tải lại sẽ thay nội dung bạn đang sửa bằng dữ liệu mới nhất từ máy chủ.',
-        cancelLabel: 'Giữ bản nháp',
-        confirmLabel: 'Thay thế bản nháp',
-      ),
-    ) ??
-    false;
+) async {
+  final l10n = context.l10n;
+  return await showIngredientDialog<bool>(
+        context,
+        ref,
+        permission: permission,
+        child: AppConfirmDialog(
+          title: l10n.menuReplaceDraftTitle,
+          message: l10n.menuReplaceDraftMessage,
+          cancelLabel: l10n.menuKeepDraft,
+          confirmLabel: l10n.menuReplaceDraftConfirm,
+        ),
+      ) ??
+      false;
+}
 
 Future<Result<Object?>> ingredientDeleteResult(
   Future<Result<void>> future,
@@ -97,11 +99,12 @@ class IngredientConfirmDialog extends ConsumerStatefulWidget {
     required this.reload,
     required this.submit,
     required this.permission,
-    this.label = 'Xác nhận',
+    this.label,
   });
 
   final Ingredient initial;
-  final String title, permission, label;
+  final String title, permission;
+  final String? label;
   final String Function(Ingredient) describe;
   final Future<Result<Ingredient>> Function() reload;
   final Future<Result<Object?>> Function(Ingredient) submit;
@@ -158,7 +161,7 @@ class _IngredientConfirmDialogState
   Widget build(BuildContext context) => MenuFormLayout(
     title: widget.title,
     busy: _busy,
-    submitLabel: widget.label,
+    submitLabel: widget.label ?? context.l10n.commonConfirm,
     onSubmit: ingredientNeedsReload(_failure) ? null : _submit,
     children: [
       MenuFailurePanel(failure: _failure, onReload: _reload),

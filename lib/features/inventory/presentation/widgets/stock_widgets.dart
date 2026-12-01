@@ -3,11 +3,73 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/formatters/money_format.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/filter_panel_button.dart';
 import '../../domain/entities/stock_document.dart';
 import '../../domain/entities/stock_queries.dart';
 import '../../domain/entities/stock_numbers.dart';
 import 'inventory_widgets.dart';
+
+String stockDocumentTypeLabel(
+  StockDocumentType type, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
+  return switch (type) {
+    StockDocumentType.receipt => t.invDocTypeReceipt,
+    StockDocumentType.issue => t.invDocTypeIssue,
+    StockDocumentType.adjustment => t.invDocTypeAdjustment,
+  };
+}
+
+String stockDocumentStatusLabel(
+  StockDocumentStatus status, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
+  return switch (status) {
+    StockDocumentStatus.draft => t.invDocStatusDraft,
+    StockDocumentStatus.confirmed => t.invDocStatusConfirmed,
+    StockDocumentStatus.cancelled => t.invDocStatusCancelled,
+  };
+}
+
+String adjustmentDirectionLabel(
+  AdjustmentDirection direction, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
+  return switch (direction) {
+    AdjustmentDirection.increase => t.invAdjIncrease,
+    AdjustmentDirection.decrease => t.invAdjDecrease,
+  };
+}
+
+String inventoryTransactionTypeLabel(
+  InventoryTransactionType type, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
+  return switch (type) {
+    InventoryTransactionType.recipeUse => t.invTxTypeRecipeUse,
+    InventoryTransactionType.directUse => t.invTxTypeDirectUse,
+    InventoryTransactionType.receipt => t.invTxTypeReceipt,
+    InventoryTransactionType.issue => t.invTxTypeIssue,
+    InventoryTransactionType.adjustmentIncrease => t.invTxTypeAdjIncrease,
+    InventoryTransactionType.adjustmentDecrease => t.invTxTypeAdjDecrease,
+  };
+}
+
+String inventoryTransactionSourceLabel(
+  InventoryTransactionSource source, [
+  AppLocalizations? l10n,
+]) {
+  final t = l10n ?? currentL10n;
+  return switch (source) {
+    InventoryTransactionSource.stockDocument => t.invTxSourceDocument,
+    InventoryTransactionSource.orderItem => t.invTxSourceOrderItem,
+  };
+}
 
 String stockDisplay(Object value) => value is StockMoney
     ? formatMoney(value.toString())
@@ -47,7 +109,7 @@ class StockStatusBadge extends StatelessWidget {
   final StockDocumentStatus status;
   @override
   Widget build(BuildContext context) => InventoryBadge(
-    status.label,
+    stockDocumentStatusLabel(status, context.l10n),
     warning: status == StockDocumentStatus.draft,
     positive: status == StockDocumentStatus.confirmed,
   );
@@ -125,56 +187,59 @@ class StockDateFilter extends ConsumerWidget {
   final StockDateRange? range;
   final ValueChanged<StockDateRange?> changed;
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Wrap(
-    spacing: 4,
-    runSpacing: 4,
-    children: [
-      OutlinedButton.icon(
-        icon: const Icon(Icons.date_range_outlined),
-        label: Text(
-          range?.from == null && range?.to == null
-              ? 'Khoảng ngày tạo'
-              : range?.from == null
-              ? 'Đến ${stockDay(range!.to!)}'
-              : range?.to == null
-              ? 'Từ ${stockDay(range!.from!)}'
-              : '${stockDay(range!.from!)} – ${stockDay(range!.to!)}',
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        OutlinedButton.icon(
+          icon: const Icon(Icons.date_range_outlined),
+          label: Text(
+            range?.from == null && range?.to == null
+                ? l10n.invDateRangeCreated
+                : range?.from == null
+                ? l10n.invDateTo(stockDay(range!.to!))
+                : range?.to == null
+                ? l10n.invDateFrom(stockDay(range!.from!))
+                : '${stockDay(range!.from!)} – ${stockDay(range!.to!)}',
+          ),
+          onPressed: () async {
+            final scope = ref.read(inventoryScopeProvider);
+            final picked = await showDateRangePicker(
+              context: context,
+              firstDate: DateTime(1),
+              lastDate: DateTime(9999, 12, 31),
+              initialDateRange: range?.from == null || range?.to == null
+                  ? null
+                  : DateTimeRange(
+                      start: range!.from!.toLocal(),
+                      end: range!.to!.toLocal(),
+                    ),
+              helpText: l10n.invPickCreatedDateRange,
+              saveText: l10n.commonApply,
+              builder: (context, child) => InventoryScopeGuard(
+                scope: scope,
+                permission: 'INVENTORY_VIEW',
+                child: child!,
+              ),
+            );
+            if (context.mounted &&
+                picked != null &&
+                scope == ref.read(inventoryScopeProvider)) {
+              changed(StockDateRange.days(picked.start, picked.end));
+            }
+          },
         ),
-        onPressed: () async {
-          final scope = ref.read(inventoryScopeProvider);
-          final picked = await showDateRangePicker(
-            context: context,
-            firstDate: DateTime(1),
-            lastDate: DateTime(9999, 12, 31),
-            initialDateRange: range?.from == null || range?.to == null
-                ? null
-                : DateTimeRange(
-                    start: range!.from!.toLocal(),
-                    end: range!.to!.toLocal(),
-                  ),
-            helpText: 'Chọn khoảng ngày tạo',
-            saveText: 'Áp dụng',
-            builder: (context, child) => InventoryScopeGuard(
-              scope: scope,
-              permission: 'INVENTORY_VIEW',
-              child: child!,
-            ),
-          );
-          if (context.mounted &&
-              picked != null &&
-              scope == ref.read(inventoryScopeProvider)) {
-            changed(StockDateRange.days(picked.start, picked.end));
-          }
-        },
-      ),
-      if (range != null)
-        IconButton(
-          tooltip: 'Bỏ lọc ngày',
-          onPressed: () => changed(null),
-          icon: const Icon(Icons.close),
-        ),
-    ],
-  );
+        if (range != null)
+          IconButton(
+            tooltip: l10n.invClearDateFilter,
+            onPressed: () => changed(null),
+            icon: const Icon(Icons.close),
+          ),
+      ],
+    );
+  }
 }
 
 class StockPageFrame extends ConsumerWidget {
@@ -199,7 +264,7 @@ class StockPageFrame extends ConsumerWidget {
     final session = ref.watch(currentSessionProvider);
     if (!AccessPolicy.canInventory(session, 'INVENTORY_VIEW') ||
         !AccessPolicy.canInventory(session, permission)) {
-      return const Center(child: Text('Bạn chưa có quyền mở chức năng này.'));
+      return Center(child: Text(context.l10n.invNoAccessFeature));
     }
     final scroll = CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -257,7 +322,7 @@ Future<bool> confirmStockAction(
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Quay lại'),
+              child: Text(dialogContext.l10n.commonBack),
             ),
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),

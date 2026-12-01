@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../menu/domain/entities/menu_item.dart';
 import '../../domain/entities/order_entities.dart';
@@ -185,13 +186,14 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
       _leave();
       return;
     }
+    final l10n = context.l10n;
     if (cart.dirty &&
         !await confirmOrderAction(
           context,
           ref,
           'ORDER_UPDATE',
-          'Bỏ giỏ gọi thêm?',
-          'Các món đang chọn chưa được gửi và sẽ bị bỏ.',
+          l10n.orderAppendDiscardTitle,
+          l10n.orderAppendDiscardBody,
         )) {
       return;
     }
@@ -203,6 +205,7 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final detail = ref.watch(orderDetailProvider(widget.orderId));
     final cart = ref.watch(orderAppendProvider(widget.orderId));
     if (detail.order != null && cart.baselineVersion == null) {
@@ -212,7 +215,7 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
     final order = detail.order;
     final currency = order?.summary.currencyCode;
     final title =
-        widget.tableName ?? order?.summary.orderCode ?? 'Gọi thêm món';
+        widget.tableName ?? order?.summary.orderCode ?? l10n.orderAppendTitle;
 
     return PopScope(
       canPop: !cart.busy && !cart.uncertain && !cart.dirty,
@@ -246,9 +249,9 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
               children: [
                 if (cart.lines.isEmpty && removedLine == null)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: Text('Chưa chọn món gọi thêm nào.')),
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Center(child: Text(l10n.orderAppendEmpty)),
                   ),
                 ...withUndoTile(
                   enabled: cart.canPick,
@@ -312,7 +315,7 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                                     borderRadius: AppRadius.xsAll,
                                   ),
                                   child: Text(
-                                    'Ghi chú: ${line.note}',
+                                    l10n.orderNotePrefix(line.note!),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.warning,
@@ -335,7 +338,7 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                                         Icons.edit_note,
                                         size: 16,
                                       ),
-                                      label: const Text('Sửa'),
+                                      label: Text(l10n.commonEdit),
                                     ),
                                     TextButton.icon(
                                       onPressed: cart.canPick
@@ -345,7 +348,7 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                                         Icons.delete_outline,
                                         size: 16,
                                       ),
-                                      label: const Text('Bỏ món'),
+                                      label: Text(l10n.orderRemoveItem),
                                       style: TextButton.styleFrom(
                                         foregroundColor: AppColors.danger,
                                       ),
@@ -364,16 +367,21 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
-                      'Tổng phần mới dự kiến: ${orderMoney(cart.previewMinor, currency: currency)}',
+                      l10n.orderAppendPreviewTotal(
+                        orderMoney(cart.previewMinor, currency: currency),
+                      ),
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
-                  const Text(
-                    'Giá và tổng chính thức lấy từ backend. Các món đã lưu không đổi.',
-                    style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                  Text(
+                    l10n.orderAppendBackendPriceNote,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.grey600,
+                    ),
                   ),
                 ],
               ],
@@ -399,7 +407,7 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                   children: [
                     IconButton(
                       icon: const Icon(Icons.arrow_back),
-                      tooltip: 'Quay lại',
+                      tooltip: l10n.commonBack,
                       onPressed: () => _back(cart),
                     ),
                     const SizedBox(width: AppSpacing.xs),
@@ -427,7 +435,7 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                                   vertical: 2,
                                 ),
                                 child: Text(
-                                  'Gọi thêm món',
+                                  l10n.orderAppendTitle,
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: colors.primary,
                                     fontWeight: FontWeight.w600,
@@ -440,7 +448,7 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                     ),
                     IconButton(
                       icon: const Icon(Icons.search),
-                      tooltip: 'Tìm kiếm',
+                      tooltip: l10n.commonSearch,
                       onPressed: _focusSearch,
                     ),
                   ],
@@ -454,8 +462,8 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
               labelColor: colors.primary,
               unselectedLabelColor: colors.onSurfaceVariant,
               tabs: [
-                const Tab(text: 'Chọn món'),
-                Tab(text: 'Giỏ gọi thêm (${cart.lines.length})'),
+                Tab(text: l10n.orderPickItems),
+                Tab(text: l10n.orderAppendCartCount(cart.lines.length)),
               ],
             );
 
@@ -463,23 +471,19 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
               OrderFailurePanel(
                 failure: cart.failure,
                 retry: cart.canRetry ? () => _send(cart, retry: true) : null,
-                label: 'Kiểm tra lại lần gọi thêm',
+                label: l10n.orderRecheckAppend,
                 cart: shortageCartOf(cart.lines),
                 onEditCart: _showCart,
               ),
               if (cart.uncertain)
-                const Padding(
-                  padding: EdgeInsets.all(AppSpacing.sm),
-                  child: Text(
-                    'Chưa xác định kết quả. Giỏ đã khóa; kiểm tra lại đúng yêu cầu ban đầu.',
-                  ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Text(l10n.orderAppendUncertainNotice),
                 ),
               if (cart.keyConflict)
-                const Padding(
-                  padding: EdgeInsets.all(AppSpacing.sm),
-                  child: Text(
-                    'Lần gửi này trùng với một lần gửi trước nhưng nội dung khác. Đừng gửi lại, hãy nhờ người quản lý kiểm tra đơn.',
-                  ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Text(l10n.orderKeyConflictNotice),
                 ),
               if (cart.needsReview)
                 Padding(
@@ -494,7 +498,7 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                           onPressed: detail.loading || cart.busy
                               ? null
                               : detail.load,
-                          child: const Text('Tải hiện trạng đơn'),
+                          child: Text(l10n.orderLoadCurrentState),
                         ),
                       TextButton(
                         onPressed: cart.busy
@@ -502,15 +506,15 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                             : () {
                                 if (!cart.reviewCurrent()) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
+                                    SnackBar(
                                       content: Text(
-                                        'Cần dữ liệu mới và đơn còn cho phép gọi thêm.',
+                                        l10n.orderAppendReviewRequiredSnack,
                                       ),
                                     ),
                                   );
                                 }
                               },
-                        child: const Text('Đã đối chiếu, dùng dữ liệu mới'),
+                        child: Text(l10n.orderReconciledUseLatest),
                       ),
                     ],
                   ),
@@ -553,13 +557,18 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              'Giỏ gọi thêm (${cart.lines.length})',
+                              l10n.orderAppendCartCount(cart.lines.length),
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
-                              'Tạm tính: ${orderMoney(cart.previewMinor, currency: currency)}',
+                              l10n.orderSubtotalPrefix(
+                                orderMoney(
+                                  cart.previewMinor,
+                                  currency: currency,
+                                ),
+                              ),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colors.onSurfaceVariant,
                               ),
@@ -582,12 +591,17 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                                   vertical: AppSpacing.sm,
                                 ),
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text('Xem món gọi thêm'),
-                                  SizedBox(width: AppSpacing.xs),
-                                  Icon(Icons.arrow_upward, size: 15),
+                                  Flexible(
+                                    child: Text(
+                                      l10n.orderViewAppendItems,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  const Icon(Icons.arrow_upward, size: 15),
                                 ],
                               ),
                             ),
@@ -603,8 +617,8 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                             ),
                             child: Text(
                               cart.busy
-                                  ? 'Đang xử lý...'
-                                  : 'Gửi món gọi thêm',
+                                  ? l10n.orderProcessingEllipsis
+                                  : l10n.orderSendAppendItems,
                             ),
                           ),
                         ],
@@ -639,8 +653,9 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
                             child: Column(
                               children: [
                                 OrderCartPaneHeader(
-                                  title:
-                                      'Giỏ gọi thêm (${cart.lines.length})',
+                                  title: l10n.orderAppendCartCount(
+                                    cart.lines.length,
+                                  ),
                                 ),
                                 Divider(
                                   height: 1,

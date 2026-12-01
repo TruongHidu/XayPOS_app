@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/values/vietnam_banks.dart';
 import '../../domain/entities/order_transfer_qr.dart';
 import '../providers/order_transfer_qr_providers.dart';
@@ -29,6 +30,7 @@ class TransferQrPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final qr = ref.watch(orderTransferQrProvider(qrKey));
     final theme = Theme.of(context);
     return switch (qr) {
@@ -36,28 +38,24 @@ class TransferQrPanel extends ConsumerWidget {
         key: const ValueKey('transfer-qr-error'),
         icon: Icons.error_outline,
         color: theme.colorScheme.error,
-        text: error is Failure
-            ? error.message
-            : 'Chưa tải được mã QR chuyển khoản.',
+        text: error is Failure ? error.message : l10n.orderQrLoadError,
         action: TextButton(
           onPressed: () => ref.invalidate(orderTransferQrProvider(qrKey)),
-          child: const Text('Thử lại'),
+          child: Text(l10n.commonRetry),
         ),
       ),
       AsyncValue(hasValue: true, value: null) => _Notice(
         key: const ValueKey('transfer-qr-not-configured'),
         icon: Icons.info_outline,
         color: theme.colorScheme.onSurfaceVariant,
-        text:
-            'Nhà hàng chưa cài tài khoản nhận chuyển khoản nên chưa có mã QR. '
-            'Vẫn nhận chuyển khoản và ghi mã tham chiếu như bình thường.',
+        text: l10n.orderQrNotConfigured,
       ),
       AsyncValue(hasValue: true, value: final OrderTransferQrCode code) =>
         _QrContent(code: code, dueMinor: dueMinor),
-      _ => const _Notice(
-        key: ValueKey('transfer-qr-loading'),
+      _ => _Notice(
+        key: const ValueKey('transfer-qr-loading'),
         icon: null,
-        text: 'Đang tạo mã QR chuyển khoản…',
+        text: l10n.orderQrGenerating,
       ),
     };
   }
@@ -125,6 +123,7 @@ class _QrContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final qr = code.details;
     final amount = orderMoney(
@@ -135,11 +134,16 @@ class _QrContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _Line('Ngân hàng', bankLabel(qr.bankBin)),
-        _Line('Số tài khoản', qr.accountNumber, copyable: true),
-        _Line('Chủ tài khoản', qr.accountName),
-        _Line('Số tiền', amount, strong: true),
-        _Line('Nội dung', qr.transferContent, copyable: true, strong: true),
+        _Line(l10n.orderQrBankLabel, bankLabel(qr.bankBin)),
+        _Line(l10n.orderQrAccountNumberLabel, qr.accountNumber, copyable: true),
+        _Line(l10n.orderQrAccountNameLabel, qr.accountName),
+        _Line(l10n.orderQrAmountLabel, amount, strong: true),
+        _Line(
+          l10n.orderQrContentLabel,
+          qr.transferContent,
+          copyable: true,
+          strong: true,
+        ),
       ],
     );
     return Container(
@@ -163,7 +167,7 @@ class _QrContent extends StatelessWidget {
                 children: [
                   Semantics(
                     button: true,
-                    label: 'Phóng to mã QR cho khách quét',
+                    label: l10n.orderQrZoomSemantics,
                     child: InkWell(
                       key: const ValueKey('transfer-qr-image'),
                       onTap: () => showTransferQrFullScreen(context, code),
@@ -175,7 +179,7 @@ class _QrContent extends StatelessWidget {
                   SizedBox(
                     width: size,
                     child: Text(
-                      'Chạm vào mã để phóng to cho khách quét.',
+                      l10n.orderQrZoomHint,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: AppColors.grey600,
@@ -209,8 +213,7 @@ class _QrContent extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Số tiền trong mã QR khác số cần thu. Hãy tải lại đơn trước '
-                'khi cho khách quét.',
+                l10n.orderQrAmountMismatch,
                 style: TextStyle(color: theme.colorScheme.error),
               ),
             ),
@@ -241,7 +244,7 @@ class _QrPicture extends StatelessWidget {
       fit: BoxFit.contain,
       gaplessPlayback: true,
       filterQuality: FilterQuality.none,
-      semanticLabel: 'Mã VietQR chuyển khoản',
+      semanticLabel: context.l10n.orderQrSemanticLabel,
     ),
   );
 }
@@ -265,7 +268,9 @@ class _Line extends StatelessWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('Đã sao chép $label.')));
+      ..showSnackBar(
+        SnackBar(content: Text(context.l10n.orderQrCopied(label))),
+      );
   }
 
   @override
@@ -296,7 +301,7 @@ class _Line extends StatelessWidget {
           ),
           if (copyable)
             IconButton(
-              tooltip: 'Sao chép $label',
+              tooltip: context.l10n.orderQrCopyTooltip(label),
               visualDensity: VisualDensity.compact,
               iconSize: 18,
               onPressed: () => _copy(context),
@@ -316,6 +321,7 @@ Future<void> showTransferQrFullScreen(
 ) => showDialog<void>(
   context: context,
   builder: (context) {
+    final l10n = context.l10n;
     final qr = code.details;
     const ink = TextStyle(color: AppColors.grey900);
     return Dialog.fullscreen(
@@ -362,7 +368,7 @@ Future<void> showTransferQrFullScreen(
                   style: ink,
                 ),
                 Text(
-                  'Nội dung: ${qr.transferContent}',
+                  l10n.orderQrContentPrefix(qr.transferContent),
                   textAlign: TextAlign.center,
                   style: ink,
                 ),
@@ -370,7 +376,7 @@ Future<void> showTransferQrFullScreen(
                 Center(
                   child: TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Đóng'),
+                    child: Text(l10n.commonClose),
                   ),
                 ),
               ],

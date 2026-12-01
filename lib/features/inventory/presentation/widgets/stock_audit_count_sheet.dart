@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/stock_audit.dart';
 import '../controllers/stock_audit_detail_controller.dart';
 import '../providers/stock_audit_providers.dart';
@@ -16,19 +17,20 @@ class StockAuditCountSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final c = ref.watch(stockAuditDetailProvider(auditId)), q = c.query;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Bảng số đếm',
+          l10n.invCountSheetTitle,
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 4),
         Text(
-          'Nhập đúng số lượng đếm được trên kệ, gồm cả hàng đang giữ cho đơn. Tên, đơn vị, tồn hệ thống và giá được lấy tại lúc bắt đầu kiểm kê.',
+          l10n.invCountSheetSubtitle,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -36,7 +38,7 @@ class StockAuditCountSheet extends ConsumerWidget {
         const SizedBox(height: 16),
         StockFilterLayout(
           listenable: c,
-          title: 'Bộ lọc dòng kiểm kê',
+          title: l10n.invFilterAuditItems,
           activeCount: () =>
               (c.query.counted == null ? 0 : 1) +
               (c.query.differenceOnly ? 1 : 0),
@@ -45,7 +47,7 @@ class StockAuditCountSheet extends ConsumerWidget {
             initialValue: q.q,
             maxLength: 100,
             decoration: inventoryField(
-              'Tìm hàng hóa hoặc SKU trong phiên',
+              l10n.invSearchAuditItems,
             ).copyWith(prefixIcon: const Icon(Icons.search), counterText: ''),
             onChanged: c.search,
           ),
@@ -53,52 +55,55 @@ class StockAuditCountSheet extends ConsumerWidget {
             final q = c.query;
             return [
               StockSelect(
-                label: 'Số đếm',
+                label: l10n.invCountFilterLabel,
                 value: q.counted?.toString() ?? 'all',
-                items: const {
-                  'all': 'Tất cả',
-                  'true': 'Đã đếm',
-                  'false': 'Chưa đếm',
+                items: {
+                  'all': l10n.commonAll,
+                  'true': l10n.invCounted,
+                  'false': l10n.invUncounted,
                 },
                 changed: (v) => c.filter(
                   q.copyWith(counted: () => v == 'all' ? null : v == 'true'),
                 ),
               ),
               StockSelect(
-                label: 'Chênh lệch',
+                label: l10n.invDiffCol,
                 value: q.differenceOnly.toString(),
-                items: const {
-                  'false': 'Tất cả dòng',
-                  'true': 'Chỉ có chênh lệch',
+                items: {
+                  'false': l10n.invAllLines,
+                  'true': l10n.invOnlyDifferences,
                 },
                 changed: (v) =>
                     c.filter(q.copyWith(differenceOnly: v == 'true')),
               ),
               StockSelect(
-                label: 'Sắp xếp',
+                label: l10n.invSort,
                 value: q.sortBy,
-                items: const {
-                  'name': 'Tên hàng hóa',
-                  'sku': 'SKU',
-                  'systemQuantity': 'Tồn lúc bắt đầu',
-                  'countedQuantity': 'Số đếm đã lưu',
-                  'differenceQuantity': 'Chênh lệch đã lưu',
+                items: {
+                  'name': l10n.invSortItemName,
+                  'sku': l10n.invSku,
+                  'systemQuantity': l10n.invSystemQtyAtStart,
+                  'countedQuantity': l10n.invSavedCount,
+                  'differenceQuantity': l10n.invSavedDifference,
                 },
                 changed: (v) => c.filter(q.copyWith(sortBy: v)),
               ),
               StockSelect(
-                label: 'Thứ tự',
+                label: l10n.commonOrder,
                 value: q.direction,
-                items: const {'asc': 'Tăng dần', 'desc': 'Giảm dần'},
+                items: {
+                  'asc': l10n.commonAscending,
+                  'desc': l10n.commonDescending,
+                },
                 changed: (v) => c.filter(q.copyWith(direction: v)),
               ),
               StockSelect(
-                label: 'Mỗi trang',
+                label: l10n.invPerPage,
                 value: '${q.size}',
-                items: const {
-                  '20': '20 dòng',
-                  '50': '50 dòng',
-                  '100': '100 dòng',
+                items: {
+                  '20': l10n.invLinesCount(20),
+                  '50': l10n.invLinesCount(50),
+                  '100': l10n.invLinesCount(100),
                 },
                 changed: (v) => c.filter(q.copyWith(size: int.parse(v))),
               ),
@@ -110,10 +115,10 @@ class StockAuditCountSheet extends ConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final (label, counted, difference) in const [
-              ('Tất cả', null, false),
-              ('Chưa đếm', false, false),
-              ('Có chênh lệch', null, true),
+            for (final (label, counted, difference) in [
+              (l10n.commonAll, null, false),
+              (l10n.invUncounted, false, false),
+              (l10n.invHasDifferences, null, true),
             ])
               ChoiceChip(
                 key: ValueKey('audit-quick-$label'),
@@ -136,7 +141,7 @@ class StockAuditCountSheet extends ConsumerWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: InventoryBadge(
-                '${c.dirtyCount} dòng chưa lưu · trên mọi trang',
+                l10n.invUnsavedAcrossPages(c.dirtyCount),
                 warning: true,
               ),
             ),
@@ -149,14 +154,14 @@ class StockAuditCountSheet extends ConsumerWidget {
         if (c.itemsLoaded && c.rows.isEmpty && c.itemFailure == null)
           // An empty session is not a filter that hides rows.
           (c.audit?.itemCount ?? 0) == 0
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.inventory_2_outlined,
-                  message: 'Phiên này không có dòng hàng hóa',
-                  hint: 'Bảng số đếm trống (0 dòng).',
+                  message: l10n.invAuditNoItems,
+                  hint: l10n.invAuditEmptySheetHint,
                 )
-              : const EmptyState(
+              : EmptyState(
                   icon: Icons.search_off,
-                  message: 'Không có hàng hóa nào khớp bộ lọc.',
+                  message: l10n.invAuditNoMatchingItems,
                 ),
         LayoutBuilder(
           builder: (context, box) {
@@ -172,13 +177,13 @@ class StockAuditCountSheet extends ConsumerWidget {
                     ),
                     dataRowMinHeight: 190,
                     dataRowMaxHeight: 260,
-                    columns: const [
-                      DataColumn(label: Text('Hàng hóa / Đơn vị')),
-                      DataColumn(label: Text('Tồn lúc bắt đầu')),
-                      DataColumn(label: Text('Số đếm thực tế')),
-                      DataColumn(label: Text('Chênh lệch')),
-                      DataColumn(label: Text('Giá tham chiếu\nlúc bắt đầu')),
-                      DataColumn(label: Text('Ghi chú')),
+                    columns: [
+                      DataColumn(label: Text(l10n.invItemUnitCol)),
+                      DataColumn(label: Text(l10n.invSystemQtyAtStart)),
+                      DataColumn(label: Text(l10n.invActualCountCol)),
+                      DataColumn(label: Text(l10n.invDiffCol)),
+                      DataColumn(label: Text(l10n.invRefCostAtStartCol)),
+                      DataColumn(label: Text(l10n.invNoteCol)),
                     ],
                     rows: [
                       for (final row in c.rows)
@@ -204,7 +209,7 @@ class StockAuditCountSheet extends ConsumerWidget {
                                         ),
                                       ),
                                       Text(
-                                        'Đơn vị: ${row.unit}',
+                                        l10n.invUnitPrefix(row.unit),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -281,6 +286,7 @@ class _QuantityField extends StatelessWidget {
   final StockAuditItem row;
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final draft = controller.draft(row.id);
     if (!controller.canManage ||
         controller.audit?.status != StockAuditStatus.counting) {
@@ -289,11 +295,10 @@ class _QuantityField extends StatelessWidget {
         children: [
           Text(
             row.countedQuantity == null
-                ? 'Chưa đếm'
+                ? l10n.invUncounted
                 : inventoryAmount(row.countedQuantity!, row.unit),
           ),
-          if (draft != null)
-            const Text('Còn bản nhập chưa lưu trong phiên làm việc.'),
+          if (draft != null) Text(l10n.invUnsavedDraftInSession),
         ],
       );
     }
@@ -311,8 +316,8 @@ class _QuantityField extends StatelessWidget {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration:
               inventoryField(
-                'Số đếm thực tế',
-                hint: 'Nhập số',
+                l10n.invActualCountCol,
+                hint: l10n.invEnterNumberHint,
                 error: draft?.error,
               ).copyWith(
                 suffixText: row.unit,
@@ -330,15 +335,19 @@ class _QuantityField extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           draft != null
-              ? 'Đã nhập · chưa lưu'
+              ? l10n.invEnteredUnsaved
               : row.countedQuantity == null
-              ? 'Chưa đếm'
-              : 'Đã lưu',
+              ? l10n.invUncounted
+              : l10n.invSaved,
           style: Theme.of(context).textTheme.bodySmall,
         ),
         if (draft != null)
           Text(
-            'Đã lưu trên máy chủ: ${row.countedQuantity == null ? 'Chưa đếm' : inventoryAmount(row.countedQuantity!, row.unit)}',
+            l10n.invSavedOnServer(
+              row.countedQuantity == null
+                  ? l10n.invUncounted
+                  : inventoryAmount(row.countedQuantity!, row.unit),
+            ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         if (draft != null)
@@ -346,7 +355,7 @@ class _QuantityField extends StatelessWidget {
             onPressed: controller.busy
                 ? null
                 : () => controller.restore(row.id),
-            child: const Text('Khôi phục số đã lưu'),
+            child: Text(l10n.invRestoreSavedCount),
           ),
       ],
     );
@@ -367,13 +376,14 @@ class _NoteFieldState extends State<_NoteField> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final controller = widget.controller, row = widget.row;
     if (!controller.canManage ||
         controller.audit?.status != StockAuditStatus.counting) {
       return Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Text(
-          row.note ?? 'Không có ghi chú',
+          row.note ?? l10n.invNoNote,
           style: Theme.of(context).textTheme.bodySmall,
         ),
       );
@@ -387,7 +397,7 @@ class _NoteFieldState extends State<_NoteField> {
               ? () => setState(() => _open = true)
               : null,
           icon: const Icon(Icons.notes, size: 18),
-          label: const Text('Ghi chú dòng'),
+          label: Text(l10n.invLineNoteField),
         ),
       );
     }
@@ -401,7 +411,9 @@ class _NoteFieldState extends State<_NoteField> {
         minLines: 1,
         maxLines: 3,
         maxLength: 1000,
-        decoration: inventoryField('Ghi chú dòng').copyWith(counterText: ''),
+        decoration: inventoryField(
+          l10n.invLineNoteField,
+        ).copyWith(counterText: ''),
         onChanged: (v) => controller.edit(row, note: v),
       ),
     );
@@ -414,11 +426,12 @@ class _Difference extends StatelessWidget {
   final StockAuditItem row;
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final draft = controller.draft(row.id);
     final quantity = draft == null ? row.countedQuantity : draft.quantity;
     final theme = Theme.of(context);
     final label = Text(
-      'Chênh lệch',
+      l10n.invDiffCol,
       style: theme.textTheme.bodySmall?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,
       ),
@@ -437,10 +450,16 @@ class _Difference extends StatelessWidget {
       row.systemQuantity,
     );
     final text = difference.isZero
-        ? 'Khớp hệ thống'
+        ? l10n.invMatchesSystem
         : difference.negative
-        ? 'Thiếu ${difference.toString().substring(1).replaceAll('.', ',')} ${row.unit}'
-        : 'Thừa +${difference.toString().replaceAll('.', ',')} ${row.unit}';
+        ? l10n.invShortage(
+            difference.toString().substring(1).replaceAll('.', ','),
+            row.unit,
+          )
+        : l10n.invSurplus(
+            difference.toString().replaceAll('.', ','),
+            row.unit,
+          );
     final color = context
         .tone(difference.isZero ? AppTone.success : AppTone.warning)
         .foreground;
@@ -456,9 +475,9 @@ class _Difference extends StatelessWidget {
           ),
         ),
         if (draft != null)
-          const Padding(
-            padding: EdgeInsets.only(top: 4),
-            child: Text('Chênh lệch dự kiến · chưa lưu'),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(l10n.invProjectedDifference),
           ),
       ],
     );
@@ -474,6 +493,7 @@ class _CountRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final c = controller;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -508,7 +528,7 @@ class _CountRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 StatusBadge(
-                  label: counted ? 'Đã đếm' : 'Chưa đếm',
+                  label: counted ? l10n.invCounted : l10n.invUncounted,
                   tone: counted ? AppTone.success : AppTone.neutral,
                   icon: counted
                       ? Icons.check_circle_outline
@@ -517,8 +537,11 @@ class _CountRow extends StatelessWidget {
               ],
             ),
             Text(
-              'Tồn lúc bắt đầu ${inventoryAmount(row.systemQuantity, row.unit)}'
-              ' · Giá tham chiếu ${stockDisplay(row.referenceUnitCostSnapshot)} / ${row.unit}',
+              l10n.invAuditRowMeta(
+                inventoryAmount(row.systemQuantity, row.unit),
+                stockDisplay(row.referenceUnitCostSnapshot),
+                row.unit,
+              ),
               style: muted,
             ),
             const SizedBox(height: 10),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/payment_method_report_row.dart';
 import '../../domain/entities/report_enums.dart';
 import '../../../../app/theme/app_tokens.dart';
@@ -17,6 +18,7 @@ class PaymentMethodsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
 
     final cashRow = rows
@@ -47,7 +49,7 @@ class PaymentMethodsCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Tiền đã thu theo phương thức',
+                    l10n.reportPaymentsTitle,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -70,7 +72,7 @@ class PaymentMethodsCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Chưa có phát sinh thu tiền',
+                      l10n.reportPaymentsEmpty,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.outline,
                       ),
@@ -116,14 +118,14 @@ class PaymentMethodsCard extends StatelessWidget {
               _buildMethodRow(
                 context: context,
                 color: AppColors.success,
-                title: 'Tiền mặt',
+                title: l10n.reportPaymentCash,
                 row: cashRow,
               ),
               const Divider(height: 20),
               _buildMethodRow(
                 context: context,
                 color: AppColors.accentIndigo,
-                title: 'Chuyển khoản',
+                title: l10n.reportPaymentTransfer,
                 row: transferRow,
               ),
             ],
@@ -139,6 +141,7 @@ class PaymentMethodsCard extends StatelessWidget {
     required String title,
     required PaymentMethodReportRow? row,
   }) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final amountText = row?.collectedAmount.formatted ?? '0 $currencyCode';
     final count = row?.successfulPaymentCount ?? 0;
@@ -165,7 +168,7 @@ class PaymentMethodsCard extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                '$count giao dịch thành công',
+                l10n.overviewSuccessfulPayments(count),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.outline,
                 ),

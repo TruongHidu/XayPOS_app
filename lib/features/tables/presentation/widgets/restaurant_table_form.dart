@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/table_entities.dart';
 import '../../domain/entities/table_inputs.dart';
@@ -139,127 +140,132 @@ class _RestaurantTableFormState extends ConsumerState<RestaurantTableForm> {
   }
 
   @override
-  Widget build(BuildContext context) => TableFormLayout(
-    title: _baseline == null ? 'Thêm bàn' : 'Sửa thông tin bàn',
-    busy: _busy,
-    onSubmit: tableNeedsReload(_failure) ? null : _save,
-    // Says what the button does: a new table is added, not "saved".
-    submitLabel: _baseline == null ? 'Thêm bàn' : 'Lưu thay đổi',
-    children: [
-      TableFailurePanel(failure: _failure, onReload: _reload),
-      if (_baseline?.occupied == true)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 16),
-          child: Text('Bàn đang có khách: chỉ sửa tên và thứ tự hiển thị.'),
-        ),
-      Form(
-        key: _form,
-        child: Column(
-          children: [
-            _field(
-              _code,
-              'code',
-              'Mã bàn',
-              (v) => TableValidation.text(v, 50, required: true),
-              enabled: _baseline?.occupied != true,
-            ),
-            _field(
-              _name,
-              'name',
-              'Tên bàn',
-              (v) => TableValidation.text(v, 100, required: true),
-            ),
-            _field(
-              _capacity,
-              'capacity',
-              'Sức chứa',
-              (v) => TableValidation.number(
-                int.tryParse(v ?? ''),
-                min: 1,
-                max: 32767,
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return TableFormLayout(
+      title: _baseline == null ? l10n.tableAddTable : l10n.tableEditTableTitle,
+      busy: _busy,
+      onSubmit: tableNeedsReload(_failure) ? null : _save,
+      // Says what the button does: a new table is added, not "saved".
+      submitLabel: _baseline == null
+          ? l10n.tableAddTable
+          : l10n.tableSaveChanges,
+      children: [
+        TableFailurePanel(failure: _failure, onReload: _reload),
+        if (_baseline?.occupied == true)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(l10n.tableOccupiedEditHint),
+          ),
+        Form(
+          key: _form,
+          child: Column(
+            children: [
+              _field(
+                _code,
+                'code',
+                l10n.tableCodeLabel,
+                (v) => TableValidation.text(v, 50, required: true),
+                enabled: _baseline?.occupied != true,
               ),
-              number: true,
-              enabled: _baseline?.occupied != true,
-            ),
-            _field(
-              _order,
-              'displayOrder',
-              'Thứ tự hiển thị',
-              (v) => TableValidation.number(int.tryParse(v ?? '')),
-              number: true,
-            ),
-            // A field that opens the area picker, instead of a loose link.
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: InkWell(
-                key: const ValueKey('table-form-area'),
-                borderRadius: AppRadius.smAll,
-                onTap: _baseline != null
-                    ? null
-                    : () async {
-                        final result = await pickTableArea(
-                          context,
-                          ref,
-                          activeOnly: true,
-                        );
-                        if (mounted && result != null) {
-                          setState(() {
-                            _area = result.area;
-                            _errors.remove('areaId');
-                          });
-                        }
-                      },
-                child: InputDecorator(
-                  decoration: tableField(
-                    'Khu vực',
-                    error: _errors['areaId'],
-                    helper: _baseline == null
-                        ? null
-                        : 'Gán khu vực và đổi trạng thái là các thao tác riêng.',
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${_area?.name ?? 'Chưa gán khu vực'}${_area?.active == false ? ' (ngừng hoạt động)' : ''}',
-                        ),
-                      ),
-                      if (_baseline == null)
-                        Text(
-                          'Chọn',
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.w600,
+              _field(
+                _name,
+                'name',
+                l10n.tableNameLabel,
+                (v) => TableValidation.text(v, 100, required: true),
+              ),
+              _field(
+                _capacity,
+                'capacity',
+                l10n.tableCapacityLabel,
+                (v) => TableValidation.number(
+                  int.tryParse(v ?? ''),
+                  min: 1,
+                  max: 32767,
+                ),
+                number: true,
+                enabled: _baseline?.occupied != true,
+              ),
+              _field(
+                _order,
+                'displayOrder',
+                l10n.tableDisplayOrder,
+                (v) => TableValidation.number(int.tryParse(v ?? '')),
+                number: true,
+              ),
+              // A field that opens the area picker, instead of a loose link.
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: InkWell(
+                  key: const ValueKey('table-form-area'),
+                  borderRadius: AppRadius.smAll,
+                  onTap: _baseline != null
+                      ? null
+                      : () async {
+                          final result = await pickTableArea(
+                            context,
+                            ref,
+                            activeOnly: true,
+                          );
+                          if (mounted && result != null) {
+                            setState(() {
+                              _area = result.area;
+                              _errors.remove('areaId');
+                            });
+                          }
+                        },
+                  child: InputDecorator(
+                    decoration: tableField(
+                      l10n.tableAreaLabel,
+                      error: _errors['areaId'],
+                      helper: _baseline == null
+                          ? null
+                          : l10n.tableAreaAndStatusSeparateHint,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${_area?.name ?? l10n.tableUnassignedArea}${_area?.active == false ? l10n.tableInactiveSuffix : ''}',
                           ),
                         ),
-                    ],
+                        if (_baseline == null)
+                          Text(
+                            l10n.tableChoose,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (_baseline == null) ...[
-              DropdownButtonFormField<TableStatus>(
-                isExpanded: true,
-                value: _status,
-                decoration: tableField('Trạng thái cấu hình'),
-                items: const [
-                  DropdownMenuItem(
-                    value: TableStatus.available,
-                    child: Text('Hoạt động'),
-                  ),
-                  DropdownMenuItem(
-                    value: TableStatus.inactive,
-                    child: Text('Ngừng hoạt động'),
-                  ),
-                ],
-                onChanged: (v) => setState(() => _status = v!),
-              ),
+              if (_baseline == null) ...[
+                DropdownButtonFormField<TableStatus>(
+                  isExpanded: true,
+                  value: _status,
+                  decoration: tableField(l10n.tableConfigStatusLabel),
+                  items: [
+                    DropdownMenuItem(
+                      value: TableStatus.available,
+                      child: Text(l10n.tableStatusActiveShort),
+                    ),
+                    DropdownMenuItem(
+                      value: TableStatus.inactive,
+                      child: Text(l10n.settingsStatusInactive),
+                    ),
+                  ],
+                  onChanged: (v) => setState(() => _status = v!),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
   Widget _field(
     TextEditingController c,
     String key,
