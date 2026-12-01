@@ -6,6 +6,7 @@ import 'package:pos_saas_app/core/storage/token_storage.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/auth_session.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/auth_tokens.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/authenticated_user.dart';
+import 'package:pos_saas_app/features/auth/domain/entities/change_password_input.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/login_credentials.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/user_role.dart';
 import 'package:pos_saas_app/features/auth/domain/repositories/auth_repository.dart';
@@ -105,11 +106,13 @@ class FakeAuthRepository implements AuthRepository {
   Result<AuthSession> refreshResult = Success(makeAuthSession());
   Result<AuthenticatedUser> meResult = Success(makeUser());
   Result<void> logoutResult = const Success(null);
+  Result<void> changePasswordResult = const Success(null);
 
   int loginCalls = 0;
   int restoreCalls = 0;
   int refreshCalls = 0;
   int logoutCalls = 0;
+  final List<ChangePasswordInput> changePasswordCalls = [];
 
   @override
   Future<Result<AuthenticatedUser>> getCurrentUser() async => meResult;
@@ -139,6 +142,12 @@ class FakeAuthRepository implements AuthRepository {
   Future<Result<AuthSession?>> restoreSession() async {
     restoreCalls++;
     return restoreResult;
+  }
+
+  @override
+  Future<Result<void>> changePassword(ChangePasswordInput input) async {
+    changePasswordCalls.add(input);
+    return changePasswordResult;
   }
 }
 

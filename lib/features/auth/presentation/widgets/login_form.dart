@@ -15,6 +15,7 @@ class LoginForm extends StatelessWidget {
     this.emailError,
     this.passwordError,
     this.generalError,
+    this.notice,
   });
 
   final LoginFormController controller;
@@ -26,6 +27,7 @@ class LoginForm extends StatelessWidget {
   final String? emailError;
   final String? passwordError;
   final String? generalError;
+  final String? notice;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +41,10 @@ class LoginForm extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Above the fields, where it is read before trying again.
+            if (notice != null) ...[
+              _NoticeBanner(message: notice!),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             if (generalError != null) ...[
               _ErrorBanner(message: generalError!),
               const SizedBox(height: AppSpacing.lg),
@@ -145,6 +151,49 @@ class LoginForm extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Non-error informational or success notice (e.g. after password change).
+class _NoticeBanner extends StatelessWidget {
+  const _NoticeBanner({required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = context.tone(AppTone.success);
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: t.background,
+          border: Border.all(color: t.border),
+          borderRadius: AppRadius.smAll,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.check_circle_outline, size: 20, color: t.foreground),
+              const SizedBox(width: AppSpacing.sm + 2),
+              Expanded(
+                child: Text(
+                  message,
+                  key: const Key('login-notice'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: t.foreground,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

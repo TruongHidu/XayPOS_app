@@ -34,6 +34,7 @@ import '../features/auth/data/repositories/auth_repository_impl.dart';
 import '../features/auth/domain/repositories/account_deletion_repository.dart';
 import '../features/auth/domain/repositories/auth_repository.dart';
 import '../features/auth/domain/use_cases/cancel_account_deletion.dart';
+import '../features/auth/domain/use_cases/change_password.dart';
 import '../features/auth/domain/use_cases/get_account_deletion_preview.dart';
 import '../features/auth/domain/use_cases/login_use_case.dart';
 import '../features/auth/domain/use_cases/logout.dart';
@@ -106,6 +107,10 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
     refreshCoordinator: ref.watch(apiClientsProvider).refreshCoordinator,
     sessionEvents: ref.watch(sessionEventsProvider),
   );
+});
+
+final changePasswordUseCaseProvider = Provider<ChangePassword>((ref) {
+  return ChangePassword(ref.watch(authRepositoryProvider));
 });
 
 final accountDeletionRemoteDataSourceProvider =

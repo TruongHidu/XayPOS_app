@@ -173,6 +173,46 @@ void main() {
       expect(mainAdapter.calls, 2);
     },
   );
+
+  test(
+    '401 INVALID_CREDENTIALS on change-password does not refresh or invalidate session',
+    () async {
+      final storage = FakeTokenStorage(makeTokens(accessToken: 'valid-access'));
+      final events = SessionEvents();
+      addTearDown(events.dispose);
+      var requestCalls = 0;
+      final client = Dio()
+        ..httpClientAdapter = _FnAdapter((options) async {
+          requestCalls++;
+          return _jsonBody({'code': 'INVALID_CREDENTIALS'}, 401);
+        });
+      final refreshAdapter = RefreshAdapter();
+      client.interceptors.add(
+        AuthInterceptor(
+          client: client,
+          refreshClient: Dio()..httpClientAdapter = refreshAdapter,
+          tokenStorage: storage,
+          sessionEvents: events,
+        ),
+      );
+
+      await expectLater(
+        client.post<void>(
+          '/api/v1/auth/me/change-password',
+          data: {
+            'currentPassword': 'wrong',
+            'newPassword': 'NewStrongPassword456!',
+            'confirmNewPassword': 'NewStrongPassword456!',
+          },
+        ),
+        throwsA(isA<DioException>()),
+      );
+      expect(requestCalls, 1);
+      expect(refreshAdapter.calls, 0);
+      expect(events.invalidated, isFalse);
+      expect(storage.tokens, isNotNull);
+    },
+  );
 }
 
 class _FnAdapter implements HttpClientAdapter {

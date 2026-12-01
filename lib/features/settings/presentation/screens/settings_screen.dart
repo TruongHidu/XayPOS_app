@@ -10,6 +10,7 @@ import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/confirm_dialog.dart';
 import '../../../../core/ui/widgets/qr_preview.dart';
 import '../../../auth/presentation/screens/account_deletion_screen.dart';
+import '../../../auth/presentation/screens/change_password_page.dart';
 import '../../../auth/presentation/widgets/user_role_label.dart';
 import '../../../subscription/domain/entities/entitlement.dart';
 import '../../../../core/values/vietnam_banks.dart';
@@ -1057,6 +1058,19 @@ class _AccountSection extends ConsumerWidget {
         _Field(l10n.settingsRestaurantPhone, user.phone),
         _Field(l10n.settingsAccountRole, userRoleLabel(l10n, user.role)),
         const Divider(height: 24),
+        ListTile(
+          key: const Key('change-password-tile'),
+          leading: const Icon(Icons.lock_outline),
+          title: Text(l10n.authChangePasswordTitle),
+          subtitle: Text(l10n.settingsAccountChangePasswordSubtitle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const ChangePasswordPage(),
+            ),
+          ),
+        ),
+        const Divider(height: 1),
         if (AccessPolicy.canRequestAccountDeletion(session)) ...[
           ListTile(
             key: const Key('delete-account-tile'),

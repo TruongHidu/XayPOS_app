@@ -575,6 +575,26 @@ abstract final class ApiErrorMapper {
         fieldErrors: apiError.fieldErrors,
         message: l10n.errInvalidCredentials,
       ),
+      'PASSWORD_CONFIRMATION_MISMATCH' => Failure(
+        type: FailureType.validation,
+        code: apiError.code,
+        fieldErrors: {
+          ...apiError.fieldErrors,
+          if (!apiError.fieldErrors.containsKey('confirmNewPassword'))
+            'confirmNewPassword': l10n.errPasswordConfirmationMismatch,
+        },
+        message: l10n.errPasswordConfirmationMismatch,
+      ),
+      'PASSWORD_UNCHANGED' => Failure(
+        type: FailureType.validation,
+        code: apiError.code,
+        fieldErrors: {
+          ...apiError.fieldErrors,
+          if (!apiError.fieldErrors.containsKey('newPassword'))
+            'newPassword': l10n.errPasswordUnchanged,
+        },
+        message: l10n.errPasswordUnchanged,
+      ),
       // Kept as internal, like before they were mapped, so callers that treat
       // internal failures as transient keep doing so; only the text changes.
       'LOGIN_TEMPORARILY_LOCKED' || 'TOO_MANY_REQUESTS' => Failure(

@@ -171,6 +171,22 @@ class AuthController extends ChangeNotifier {
     _emit(AuthState(status: AuthStatus.unauthenticated, message: notice));
   }
 
+  /// Transitions local auth state to unauthenticated after a 204 No Content
+  /// password change (tokens were already cleared by the repository) or an
+  /// unauthenticated/inactive account error during password change.
+  void completePasswordChangeSignOut({String? notice, String? errorMessage}) {
+    ++_generation;
+    _sessionEvents.beginScope();
+    _emit(
+      AuthState(
+        status: AuthStatus.unauthenticated,
+        notice: notice,
+        message: errorMessage,
+        failureStage: errorMessage != null ? AuthFailureStage.login : null,
+      ),
+    );
+  }
+
   Future<void> retry() async {
     switch (_state.failureStage) {
       case AuthFailureStage.restore:

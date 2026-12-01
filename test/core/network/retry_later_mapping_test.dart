@@ -67,4 +67,52 @@ void main() {
       );
     }
   });
+
+  test('maps PASSWORD_CONFIRMATION_MISMATCH and PASSWORD_UNCHANGED', () {
+    final mismatch = ApiErrorMapper.fromException(
+      DioException(
+        requestOptions: RequestOptions(path: '/api/v1/auth/me/change-password'),
+        response: Response(
+          requestOptions: RequestOptions(),
+          statusCode: 400,
+          data: {
+            'code': 'PASSWORD_CONFIRMATION_MISMATCH',
+            'message': 'Mismatch',
+            'fieldErrors': <String, dynamic>{},
+          },
+        ),
+        type: DioExceptionType.badResponse,
+      ),
+    );
+    expect(mismatch.type, FailureType.validation);
+    expect(mismatch.code, 'PASSWORD_CONFIRMATION_MISMATCH');
+    expect(mismatch.message, 'Mật khẩu xác nhận không khớp.');
+    expect(
+      mismatch.fieldErrors['confirmNewPassword'],
+      'Mật khẩu xác nhận không khớp.',
+    );
+
+    final unchanged = ApiErrorMapper.fromException(
+      DioException(
+        requestOptions: RequestOptions(path: '/api/v1/auth/me/change-password'),
+        response: Response(
+          requestOptions: RequestOptions(),
+          statusCode: 400,
+          data: {
+            'code': 'PASSWORD_UNCHANGED',
+            'message': 'Unchanged',
+            'fieldErrors': <String, dynamic>{},
+          },
+        ),
+        type: DioExceptionType.badResponse,
+      ),
+    );
+    expect(unchanged.type, FailureType.validation);
+    expect(unchanged.code, 'PASSWORD_UNCHANGED');
+    expect(unchanged.message, 'Mật khẩu mới phải khác mật khẩu hiện tại.');
+    expect(
+      unchanged.fieldErrors['newPassword'],
+      'Mật khẩu mới phải khác mật khẩu hiện tại.',
+    );
+  });
 }

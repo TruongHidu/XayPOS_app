@@ -338,6 +338,8 @@ void main() {
 
     await _open(tester, 'Nguyễn Văn A');
     expect(find.text('Chủ nhà hàng'), findsWidgets);
+    expect(find.byKey(const Key('change-password-tile')), findsOneWidget);
+    expect(find.text('Đổi mật khẩu'), findsOneWidget);
     await _back(tester);
 
     expect(find.text('Điều khoản sử dụng'), findsNothing);
@@ -384,6 +386,8 @@ void main() {
     expect(_inSettings('Ứng dụng'), findsOneWidget);
     await _open(tester, 'Nguyễn Văn A');
     expect(find.text('Phục vụ'), findsWidgets);
+    expect(find.byKey(const Key('change-password-tile')), findsOneWidget);
+    expect(find.text('Đổi mật khẩu'), findsOneWidget);
     expect(find.text('Xóa tài khoản'), findsOneWidget);
   });
 

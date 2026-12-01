@@ -16224,6 +16224,138 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'SKU {sku}'**
   String invSkuSpacePrefix(String sku);
+
+  /// No description provided for @errPasswordConfirmationMismatch.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu xác nhận không khớp.'**
+  String get errPasswordConfirmationMismatch;
+
+  /// No description provided for @errPasswordUnchanged.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu mới phải khác mật khẩu hiện tại.'**
+  String get errPasswordUnchanged;
+
+  /// No description provided for @settingsAccountChangePasswordSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cập nhật mật khẩu đăng nhập cho tài khoản này'**
+  String get settingsAccountChangePasswordSubtitle;
+
+  /// No description provided for @authChangePasswordTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi mật khẩu'**
+  String get authChangePasswordTitle;
+
+  /// No description provided for @authChangePasswordNotice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sau khi đổi mật khẩu, tài khoản của bạn sẽ được đăng xuất khỏi tất cả thiết bị và cần đăng nhập lại.'**
+  String get authChangePasswordNotice;
+
+  /// No description provided for @authChangePasswordCurrentLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu hiện tại'**
+  String get authChangePasswordCurrentLabel;
+
+  /// No description provided for @authChangePasswordCurrentHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập mật khẩu hiện tại'**
+  String get authChangePasswordCurrentHint;
+
+  /// No description provided for @authChangePasswordCurrentRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập mật khẩu hiện tại.'**
+  String get authChangePasswordCurrentRequired;
+
+  /// No description provided for @authChangePasswordCurrentTooLong.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu hiện tại không được vượt quá 200 ký tự.'**
+  String get authChangePasswordCurrentTooLong;
+
+  /// No description provided for @authChangePasswordCurrentIncorrect.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu hiện tại không đúng.'**
+  String get authChangePasswordCurrentIncorrect;
+
+  /// No description provided for @authChangePasswordNewLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu mới'**
+  String get authChangePasswordNewLabel;
+
+  /// No description provided for @authChangePasswordNewHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập mật khẩu mới (8–100 ký tự)'**
+  String get authChangePasswordNewHint;
+
+  /// No description provided for @authChangePasswordNewHelper.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tối thiểu 8 ký tự, tối đa 100 ký tự và khác mật khẩu hiện tại.'**
+  String get authChangePasswordNewHelper;
+
+  /// No description provided for @authChangePasswordNewRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập mật khẩu mới.'**
+  String get authChangePasswordNewRequired;
+
+  /// No description provided for @authChangePasswordNewLength.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu mới phải từ 8 đến 100 ký tự.'**
+  String get authChangePasswordNewLength;
+
+  /// No description provided for @authChangePasswordConfirmLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận mật khẩu mới'**
+  String get authChangePasswordConfirmLabel;
+
+  /// No description provided for @authChangePasswordConfirmHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập lại mật khẩu mới'**
+  String get authChangePasswordConfirmHint;
+
+  /// No description provided for @authChangePasswordConfirmRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng xác nhận mật khẩu mới.'**
+  String get authChangePasswordConfirmRequired;
+
+  /// No description provided for @authChangePasswordConfirmLength.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu xác nhận phải từ 8 đến 100 ký tự.'**
+  String get authChangePasswordConfirmLength;
+
+  /// No description provided for @authChangePasswordSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi mật khẩu'**
+  String get authChangePasswordSubmit;
+
+  /// No description provided for @authChangePasswordSubmitting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang đổi mật khẩu…'**
+  String get authChangePasswordSubmitting;
+
+  /// No description provided for @authChangePasswordSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi mật khẩu thành công, vui lòng đăng nhập lại.'**
+  String get authChangePasswordSuccess;
 }
 
 class _AppLocalizationsDelegate

@@ -111,6 +111,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         emailError: authState.fieldErrors['email'],
         passwordError: authState.fieldErrors['password'],
         generalError: loginError,
+        notice: authState.notice,
         onLogin: _login,
         onRegister: _register,
       ),

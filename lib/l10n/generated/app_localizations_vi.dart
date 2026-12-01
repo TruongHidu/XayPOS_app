@@ -9485,4 +9485,81 @@ class AppLocalizationsVi extends AppLocalizations {
   String invSkuSpacePrefix(String sku) {
     return 'SKU $sku';
   }
+
+  @override
+  String get errPasswordConfirmationMismatch => 'Mật khẩu xác nhận không khớp.';
+
+  @override
+  String get errPasswordUnchanged =>
+      'Mật khẩu mới phải khác mật khẩu hiện tại.';
+
+  @override
+  String get settingsAccountChangePasswordSubtitle =>
+      'Cập nhật mật khẩu đăng nhập cho tài khoản này';
+
+  @override
+  String get authChangePasswordTitle => 'Đổi mật khẩu';
+
+  @override
+  String get authChangePasswordNotice =>
+      'Sau khi đổi mật khẩu, tài khoản của bạn sẽ được đăng xuất khỏi tất cả thiết bị và cần đăng nhập lại.';
+
+  @override
+  String get authChangePasswordCurrentLabel => 'Mật khẩu hiện tại';
+
+  @override
+  String get authChangePasswordCurrentHint => 'Nhập mật khẩu hiện tại';
+
+  @override
+  String get authChangePasswordCurrentRequired =>
+      'Vui lòng nhập mật khẩu hiện tại.';
+
+  @override
+  String get authChangePasswordCurrentTooLong =>
+      'Mật khẩu hiện tại không được vượt quá 200 ký tự.';
+
+  @override
+  String get authChangePasswordCurrentIncorrect =>
+      'Mật khẩu hiện tại không đúng.';
+
+  @override
+  String get authChangePasswordNewLabel => 'Mật khẩu mới';
+
+  @override
+  String get authChangePasswordNewHint => 'Nhập mật khẩu mới (8–100 ký tự)';
+
+  @override
+  String get authChangePasswordNewHelper =>
+      'Tối thiểu 8 ký tự, tối đa 100 ký tự và khác mật khẩu hiện tại.';
+
+  @override
+  String get authChangePasswordNewRequired => 'Vui lòng nhập mật khẩu mới.';
+
+  @override
+  String get authChangePasswordNewLength =>
+      'Mật khẩu mới phải từ 8 đến 100 ký tự.';
+
+  @override
+  String get authChangePasswordConfirmLabel => 'Xác nhận mật khẩu mới';
+
+  @override
+  String get authChangePasswordConfirmHint => 'Nhập lại mật khẩu mới';
+
+  @override
+  String get authChangePasswordConfirmRequired =>
+      'Vui lòng xác nhận mật khẩu mới.';
+
+  @override
+  String get authChangePasswordConfirmLength =>
+      'Mật khẩu xác nhận phải từ 8 đến 100 ký tự.';
+
+  @override
+  String get authChangePasswordSubmit => 'Đổi mật khẩu';
+
+  @override
+  String get authChangePasswordSubmitting => 'Đang đổi mật khẩu…';
+
+  @override
+  String get authChangePasswordSuccess =>
+      'Đổi mật khẩu thành công, vui lòng đăng nhập lại.';
 }

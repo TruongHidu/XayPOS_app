@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../dto/auth_response_dto.dart';
+import '../dto/change_password_request_dto.dart';
 import '../dto/login_request_dto.dart';
 import '../dto/me_response_dto.dart';
 
@@ -9,6 +10,7 @@ abstract interface class AuthRemoteDataSource {
   Future<AuthResponseDto> refresh(String refreshToken);
   Future<MeResponseDto> me();
   Future<void> logout(String refreshToken);
+  Future<void> changePassword(ChangePasswordRequestDto request);
 }
 
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
@@ -45,6 +47,14 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     await _dio.post<void>(
       '/api/v1/auth/logout',
       data: {'refreshToken': refreshToken},
+    );
+  }
+
+  @override
+  Future<void> changePassword(ChangePasswordRequestDto request) async {
+    await _dio.post<void>(
+      '/api/v1/auth/me/change-password',
+      data: request.toJson(),
     );
   }
 }

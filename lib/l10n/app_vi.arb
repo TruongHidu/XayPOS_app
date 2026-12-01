@@ -5804,5 +5804,27 @@
         "type": "String"
       }
     }
-  }
+  },
+  "errPasswordConfirmationMismatch": "Mật khẩu xác nhận không khớp.",
+  "errPasswordUnchanged": "Mật khẩu mới phải khác mật khẩu hiện tại.",
+  "settingsAccountChangePasswordSubtitle": "Cập nhật mật khẩu đăng nhập cho tài khoản này",
+  "authChangePasswordTitle": "Đổi mật khẩu",
+  "authChangePasswordNotice": "Sau khi đổi mật khẩu, tài khoản của bạn sẽ được đăng xuất khỏi tất cả thiết bị và cần đăng nhập lại.",
+  "authChangePasswordCurrentLabel": "Mật khẩu hiện tại",
+  "authChangePasswordCurrentHint": "Nhập mật khẩu hiện tại",
+  "authChangePasswordCurrentRequired": "Vui lòng nhập mật khẩu hiện tại.",
+  "authChangePasswordCurrentTooLong": "Mật khẩu hiện tại không được vượt quá 200 ký tự.",
+  "authChangePasswordCurrentIncorrect": "Mật khẩu hiện tại không đúng.",
+  "authChangePasswordNewLabel": "Mật khẩu mới",
+  "authChangePasswordNewHint": "Nhập mật khẩu mới (8–100 ký tự)",
+  "authChangePasswordNewHelper": "Tối thiểu 8 ký tự, tối đa 100 ký tự và khác mật khẩu hiện tại.",
+  "authChangePasswordNewRequired": "Vui lòng nhập mật khẩu mới.",
+  "authChangePasswordNewLength": "Mật khẩu mới phải từ 8 đến 100 ký tự.",
+  "authChangePasswordConfirmLabel": "Xác nhận mật khẩu mới",
+  "authChangePasswordConfirmHint": "Nhập lại mật khẩu mới",
+  "authChangePasswordConfirmRequired": "Vui lòng xác nhận mật khẩu mới.",
+  "authChangePasswordConfirmLength": "Mật khẩu xác nhận phải từ 8 đến 100 ký tự.",
+  "authChangePasswordSubmit": "Đổi mật khẩu",
+  "authChangePasswordSubmitting": "Đang đổi mật khẩu…",
+  "authChangePasswordSuccess": "Đổi mật khẩu thành công, vui lòng đăng nhập lại."
 }

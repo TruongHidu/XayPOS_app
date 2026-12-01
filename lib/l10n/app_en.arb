@@ -5804,5 +5804,27 @@
         "type": "String"
       }
     }
-  }
+  },
+  "errPasswordConfirmationMismatch": "Password confirmation does not match.",
+  "errPasswordUnchanged": "New password must be different from the current password.",
+  "settingsAccountChangePasswordSubtitle": "Update the sign-in password for this account",
+  "authChangePasswordTitle": "Change password",
+  "authChangePasswordNotice": "After changing your password, your account will be signed out on all devices and you will need to sign in again.",
+  "authChangePasswordCurrentLabel": "Current password",
+  "authChangePasswordCurrentHint": "Enter current password",
+  "authChangePasswordCurrentRequired": "Please enter your current password.",
+  "authChangePasswordCurrentTooLong": "Current password must not exceed 200 characters.",
+  "authChangePasswordCurrentIncorrect": "Current password is incorrect.",
+  "authChangePasswordNewLabel": "New password",
+  "authChangePasswordNewHint": "Enter new password (8–100 characters)",
+  "authChangePasswordNewHelper": "8 to 100 characters, different from your current password.",
+  "authChangePasswordNewRequired": "Please enter a new password.",
+  "authChangePasswordNewLength": "New password must be 8 to 100 characters.",
+  "authChangePasswordConfirmLabel": "Confirm new password",
+  "authChangePasswordConfirmHint": "Re-enter new password",
+  "authChangePasswordConfirmRequired": "Please confirm your new password.",
+  "authChangePasswordConfirmLength": "Password confirmation must be 8 to 100 characters.",
+  "authChangePasswordSubmit": "Change password",
+  "authChangePasswordSubmitting": "Changing password…",
+  "authChangePasswordSuccess": "Password changed successfully. Please sign in again."
 }

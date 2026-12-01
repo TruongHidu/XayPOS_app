@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:pos_saas_app/core/auth/session_events.dart';
+import 'package:pos_saas_app/core/errors/failure.dart';
+import 'package:pos_saas_app/features/auth/domain/entities/change_password_input.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/login_credentials.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_saas_app/core/result/result.dart';
 import 'package:pos_saas_app/features/auth/data/data_sources/auth_local_data_source.dart';
 import 'package:pos_saas_app/features/auth/data/data_sources/auth_remote_data_source.dart';
 import 'package:pos_saas_app/features/auth/data/dto/auth_response_dto.dart';
+import 'package:pos_saas_app/features/auth/data/dto/change_password_request_dto.dart';
 import 'package:pos_saas_app/features/auth/data/dto/login_request_dto.dart';
 import 'package:pos_saas_app/features/auth/data/dto/me_response_dto.dart';
 import 'package:pos_saas_app/features/auth/data/dto/user_dto.dart';
@@ -145,6 +148,98 @@ void main() {
     }).toDomain();
     expect(user.restaurantId, isNull);
   });
+
+  test('ChangePasswordRequestDto.toJson emits strictly 3 keys', () {
+    final dto = ChangePasswordRequestDto.fromDomain(
+      const ChangePasswordInput(
+        currentPassword: 'OldPassword123!',
+        newPassword: 'NewStrongPassword456!',
+        confirmNewPassword: 'NewStrongPassword456!',
+      ),
+    );
+    final json = dto.toJson();
+    expect(json.keys.toSet(), {
+      'currentPassword',
+      'newPassword',
+      'confirmNewPassword',
+    });
+    expect(json, {
+      'currentPassword': 'OldPassword123!',
+      'newPassword': 'NewStrongPassword456!',
+      'confirmNewPassword': 'NewStrongPassword456!',
+    });
+  });
+
+  test(
+    'changePassword success clears local tokens without calling logout',
+    () async {
+      final storage = FakeTokenStorage(makeTokens());
+      final remote = FakeAuthRemoteDataSource();
+      final repository = AuthRepositoryImpl(
+        remote: remote,
+        local: AuthLocalDataSourceImpl(storage),
+      );
+
+      final result = await repository.changePassword(
+        const ChangePasswordInput(
+          currentPassword: 'OldPassword123!',
+          newPassword: 'NewStrongPassword456!',
+          confirmNewPassword: 'NewStrongPassword456!',
+        ),
+      );
+
+      expect(result, isA<Success<void>>());
+      expect(remote.changePasswordCalls, hasLength(1));
+      expect(remote.logoutCalls, 0);
+      expect(storage.tokens, isNull);
+      expect(storage.clearCalls, 1);
+    },
+  );
+
+  test('changePassword errors preserve local tokens and map failure', () async {
+    final cases = <(int, String, FailureType)>[
+      (401, 'INVALID_CREDENTIALS', FailureType.invalidCredentials),
+      (400, 'PASSWORD_UNCHANGED', FailureType.validation),
+      (400, 'PASSWORD_CONFIRMATION_MISMATCH', FailureType.validation),
+      (429, 'LOGIN_TEMPORARILY_LOCKED', FailureType.internal),
+      (429, 'TOO_MANY_REQUESTS', FailureType.internal),
+    ];
+
+    for (final (status, code, expectedType) in cases) {
+      final storage = FakeTokenStorage(makeTokens());
+      final remote = FakeAuthRemoteDataSource()
+        ..changePasswordError = DioException(
+          requestOptions: RequestOptions(path: '/api/v1/auth/me/change-password'),
+          response: Response<dynamic>(
+            requestOptions: RequestOptions(
+              path: '/api/v1/auth/me/change-password',
+            ),
+            statusCode: status,
+            data: {'success': false, 'code': code, 'message': 'err'},
+          ),
+          type: DioExceptionType.badResponse,
+        );
+      final repository = AuthRepositoryImpl(
+        remote: remote,
+        local: AuthLocalDataSourceImpl(storage),
+      );
+
+      final result = await repository.changePassword(
+        const ChangePasswordInput(
+          currentPassword: 'OldPassword123!',
+          newPassword: 'NewStrongPassword456!',
+          confirmNewPassword: 'NewStrongPassword456!',
+        ),
+      );
+
+      expect(result, isA<Error<void>>(), reason: code);
+      final failure = (result as Error<void>).failure;
+      expect(failure.code, code);
+      expect(failure.type, expectedType);
+      expect(storage.tokens, isNotNull, reason: '$code must not clear tokens');
+      expect(storage.clearCalls, 0, reason: '$code must not clear tokens');
+    }
+  });
 }
 
 class _DeferredAuthRemote extends FakeAuthRemoteDataSource {
@@ -170,7 +265,10 @@ class _DeferredAuthRemote extends FakeAuthRemoteDataSource {
 class FakeAuthRemoteDataSource implements AuthRemoteDataSource {
   Object? refreshError;
   Object? logoutError;
+  Object? changePasswordError;
   String? refreshTokenReceived;
+  int logoutCalls = 0;
+  final List<ChangePasswordRequestDto> changePasswordCalls = [];
 
   @override
   Future<MeResponseDto> me() async => MeResponseDto(_userDto);
@@ -182,7 +280,14 @@ class FakeAuthRemoteDataSource implements AuthRemoteDataSource {
 
   @override
   Future<void> logout(String refreshToken) async {
+    logoutCalls++;
     if (logoutError case final error?) throw error;
+  }
+
+  @override
+  Future<void> changePassword(ChangePasswordRequestDto request) async {
+    changePasswordCalls.add(request);
+    if (changePasswordError case final error?) throw error;
   }
 
   @override

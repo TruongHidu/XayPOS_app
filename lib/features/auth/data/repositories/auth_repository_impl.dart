@@ -5,10 +5,12 @@ import '../../../../core/auth/session_events.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/auth_session.dart';
 import '../../domain/entities/authenticated_user.dart';
+import '../../domain/entities/change_password_input.dart';
 import '../../domain/entities/login_credentials.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../data_sources/auth_local_data_source.dart';
 import '../data_sources/auth_remote_data_source.dart';
+import '../dto/change_password_request_dto.dart';
 import '../dto/login_request_dto.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
@@ -144,5 +146,19 @@ class AuthRepositoryImpl implements AuthRepository {
       if (_current(generation)) await _local.clear();
     }
     return failure == null ? const Success(null) : Error(failure);
+  }
+
+  @override
+  Future<Result<void>> changePassword(ChangePasswordInput input) async {
+    final generation = _sessionEvents?.generation;
+    try {
+      await _remote.changePassword(ChangePasswordRequestDto.fromDomain(input));
+      if (_current(generation)) {
+        await _local.clear();
+      }
+      return const Success(null);
+    } on Object catch (error) {
+      return Error(ApiErrorMapper.fromException(error));
+    }
   }
 }

@@ -9530,4 +9530,83 @@ class AppLocalizationsEn extends AppLocalizations {
   String invSkuSpacePrefix(String sku) {
     return 'SKU $sku';
   }
+
+  @override
+  String get errPasswordConfirmationMismatch =>
+      'Password confirmation does not match.';
+
+  @override
+  String get errPasswordUnchanged =>
+      'New password must be different from the current password.';
+
+  @override
+  String get settingsAccountChangePasswordSubtitle =>
+      'Update the sign-in password for this account';
+
+  @override
+  String get authChangePasswordTitle => 'Change password';
+
+  @override
+  String get authChangePasswordNotice =>
+      'After changing your password, your account will be signed out on all devices and you will need to sign in again.';
+
+  @override
+  String get authChangePasswordCurrentLabel => 'Current password';
+
+  @override
+  String get authChangePasswordCurrentHint => 'Enter current password';
+
+  @override
+  String get authChangePasswordCurrentRequired =>
+      'Please enter your current password.';
+
+  @override
+  String get authChangePasswordCurrentTooLong =>
+      'Current password must not exceed 200 characters.';
+
+  @override
+  String get authChangePasswordCurrentIncorrect =>
+      'Current password is incorrect.';
+
+  @override
+  String get authChangePasswordNewLabel => 'New password';
+
+  @override
+  String get authChangePasswordNewHint =>
+      'Enter new password (8–100 characters)';
+
+  @override
+  String get authChangePasswordNewHelper =>
+      '8 to 100 characters, different from your current password.';
+
+  @override
+  String get authChangePasswordNewRequired => 'Please enter a new password.';
+
+  @override
+  String get authChangePasswordNewLength =>
+      'New password must be 8 to 100 characters.';
+
+  @override
+  String get authChangePasswordConfirmLabel => 'Confirm new password';
+
+  @override
+  String get authChangePasswordConfirmHint => 'Re-enter new password';
+
+  @override
+  String get authChangePasswordConfirmRequired =>
+      'Please confirm your new password.';
+
+  @override
+  String get authChangePasswordConfirmLength =>
+      'Password confirmation must be 8 to 100 characters.';
+
+  @override
+  String get authChangePasswordSubmit => 'Change password';
+
+  @override
+  String get authChangePasswordSubmitting => 'Changing password…';
+
+  @override
+  String get authChangePasswordSuccess =>
+      'Password changed successfully. Please sign in again.';
 }
