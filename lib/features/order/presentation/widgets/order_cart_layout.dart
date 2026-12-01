@@ -12,6 +12,36 @@ const orderSplitMinWidth = 840.0;
 double orderCartPaneWidth(double maxWidth) =>
     (maxWidth * 0.36).clamp(340.0, 440.0);
 
+/// Keeps the slim phone [TabBar] pinned while the title bar, search box,
+/// customer bar and category chips scroll away to give dishes more room.
+class OrderPinnedTabBarDelegate extends SliverPersistentHeaderDelegate {
+  const OrderPinnedTabBarDelegate({
+    required this.tabBar,
+    required this.backgroundColor,
+  });
+
+  final TabBar tabBar;
+  final Color backgroundColor;
+
+  @override
+  double get minExtent => tabBar.preferredSize.height;
+
+  @override
+  double get maxExtent => tabBar.preferredSize.height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => ColoredBox(color: backgroundColor, child: tabBar);
+
+  @override
+  bool shouldRebuild(covariant OrderPinnedTabBarDelegate oldDelegate) =>
+      tabBar != oldDelegate.tabBar ||
+      backgroundColor != oldDelegate.backgroundColor;
+}
+
 /// Title row of the cart pane in the side-by-side layout.
 class OrderCartPaneHeader extends StatelessWidget {
   const OrderCartPaneHeader({super.key, required this.title, this.count});

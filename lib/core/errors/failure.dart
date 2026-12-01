@@ -1,5 +1,7 @@
+import 'account_deletion_pending.dart';
 import 'stock_shortage.dart';
 
+export 'account_deletion_pending.dart';
 export 'stock_shortage.dart';
 
 enum FailureType {
@@ -25,6 +27,7 @@ class Failure {
     this.fieldErrors = const {},
     this.stockShortage,
     this.subscriptionExpired = false,
+    this.accountDeletionPending,
   });
 
   final FailureType type;
@@ -39,6 +42,10 @@ class Failure {
   /// With [FailureType.subscriptionNotActive]: the restaurant had a package
   /// that ran out, so the owner renews rather than subscribes.
   final bool subscriptionExpired;
+
+  /// With 403 ACCOUNT_DELETION_PENDING on login: when the account is scheduled
+  /// for permanent deletion and whether the whole restaurant is included.
+  final AccountDeletionPendingDetails? accountDeletionPending;
 
   bool get isNetwork => type == FailureType.network;
 }

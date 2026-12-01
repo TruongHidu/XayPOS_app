@@ -384,7 +384,7 @@ void main() {
     expect(_inSettings('Ứng dụng'), findsOneWidget);
     await _open(tester, 'Nguyễn Văn A');
     expect(find.text('Phục vụ'), findsWidgets);
-    expect(find.text('Xóa tài khoản'), findsNothing);
+    expect(find.text('Xóa tài khoản'), findsOneWidget);
   });
 
   testWidgets('owner creates, saves and rotates the takeaway menu QR', (

@@ -23,7 +23,11 @@ class AuthInterceptor extends Interceptor {
 
   static const _retriedKey = 'auth.retried';
   static const _scopeKey = 'auth.scope';
-  static const _publicPaths = {'/api/v1/auth/login', '/api/v1/auth/refresh'};
+  static const _publicPaths = {
+    '/api/v1/auth/login',
+    '/api/v1/auth/refresh',
+    '/api/v1/auth/account-deletion/cancel',
+  };
 
   final Dio _client;
   final TokenStorage _tokenStorage;
@@ -70,8 +74,12 @@ class AuthInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
     final request = err.requestOptions;
+    final errorCode = err.response?.data is Map
+        ? (err.response!.data as Map)['code']
+        : null;
     final shouldRefresh =
         err.response?.statusCode == 401 &&
+        errorCode != 'INVALID_CREDENTIALS' &&
         !_publicPaths.contains(request.path) &&
         request.extra[_retriedKey] != true;
     final sameScope = request.extra[_scopeKey] == _sessionEvents.generation;

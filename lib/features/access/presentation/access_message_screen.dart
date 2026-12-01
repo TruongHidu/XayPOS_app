@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/theme/app_status_colors.dart';
+import '../../../core/auth/access_policy.dart';
 import '../../../core/config/environment.dart';
 import '../../../core/platform/external_link_opener.dart';
 import '../../auth/domain/entities/user_role.dart';
+import '../../auth/presentation/screens/account_deletion_screen.dart';
 import '../../auth/presentation/widgets/support_footer.dart';
 import '../../subscription/domain/entities/entitlement.dart';
 import 'widgets/block_message.dart';
@@ -111,6 +113,24 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
       icon: const Icon(Icons.logout),
       label: const Text('Đăng xuất'),
     );
+    final canDeleteAccount = AccessPolicy.canRequestAccountDeletion(session);
+    final deleteAccount = canDeleteAccount
+        ? TextButton.icon(
+            key: const ValueKey('access-delete-account-button'),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: _checking
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AccountDeletionPage(),
+                    ),
+                  ),
+            icon: const Icon(Icons.delete_forever_outlined),
+            label: const Text('Xóa tài khoản'),
+          )
+        : null;
     return BlockMessage(
       icon: offer || widget.offerSubscription
           ? Icons.workspace_premium_outlined
@@ -170,6 +190,7 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
                   message: _notActiveYet!,
                 ),
               Center(child: logout),
+              if (deleteAccount != null) Center(child: deleteAccount),
             ]
           : [
               // Nothing to fix here: signing out is the way on.
@@ -181,6 +202,7 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
                 icon: const Icon(Icons.logout),
                 label: const Text('Đăng xuất'),
               ),
+              if (deleteAccount != null) Center(child: deleteAccount),
             ],
       footer: const SupportLinks(),
     );

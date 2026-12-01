@@ -10,6 +10,7 @@ import '../../../subscription/domain/use_cases/get_current_entitlements.dart';
 import '../../domain/entities/auth_session.dart';
 import '../../domain/entities/login_credentials.dart';
 import '../../domain/entities/user_role.dart';
+import '../../domain/use_cases/cancel_account_deletion.dart';
 import '../../domain/use_cases/login_use_case.dart';
 import '../../domain/use_cases/logout.dart';
 import '../../domain/use_cases/restore_session.dart';
@@ -22,12 +23,14 @@ class AuthController extends ChangeNotifier {
     required Logout logout,
     required GetCurrentEntitlements getEntitlements,
     required SessionEvents sessionEvents,
+    CancelAccountDeletion? cancelAccountDeletion,
     Future<String?> Function()? deviceInfoLoader,
   }) : _login = login,
        _restoreSession = restoreSession,
        _logout = logout,
        _getEntitlements = getEntitlements,
        _sessionEvents = sessionEvents,
+       _cancelAccountDeletion = cancelAccountDeletion,
        _deviceInfoLoader =
            deviceInfoLoader ?? DeviceInfoService().getDescription {
     _sessionEvents.addListener(_handleSessionEvent);
@@ -38,6 +41,7 @@ class AuthController extends ChangeNotifier {
   final Logout _logout;
   final GetCurrentEntitlements _getEntitlements;
   final SessionEvents _sessionEvents;
+  final CancelAccountDeletion? _cancelAccountDeletion;
   final Future<String?> Function() _deviceInfoLoader;
 
   AuthState _state = const AuthState();
@@ -109,9 +113,62 @@ class AuthController extends ChangeNotifier {
             message: failure.message,
             fieldErrors: failure.fieldErrors,
             failureStage: AuthFailureStage.login,
+            accountDeletionPending: failure.accountDeletionPending,
           ),
         );
     }
+  }
+
+  void clearAccountDeletionPending() {
+    if (_state.accountDeletionPending == null) return;
+    _emit(
+      AuthState(
+        status: AuthStatus.unauthenticated,
+        fieldErrors: _state.fieldErrors,
+      ),
+    );
+  }
+
+  /// Cancels a pending self-deletion request and immediately signs in with
+  /// the same credentials.
+  Future<Result<void>> cancelAccountDeletionAndLogin(
+    LoginCredentials credentials,
+  ) async {
+    final cancel = _cancelAccountDeletion;
+    if (cancel == null) {
+      return const Error(
+        Failure(
+          type: FailureType.internal,
+          message: 'Chức năng khôi phục tài khoản chưa sẵn sàng.',
+        ),
+      );
+    }
+    final result = await cancel(credentials);
+    switch (result) {
+      case Error(:final failure):
+        return Error(failure);
+      case Success():
+        clearAccountDeletionPending();
+        await login(credentials);
+        if (_state.status == AuthStatus.authenticated) {
+          return const Success(null);
+        }
+        return Error(
+          Failure(
+            type: FailureType.internal,
+            message:
+                _state.message ?? 'Không thể đăng nhập sau khi khôi phục.',
+          ),
+        );
+    }
+  }
+
+  /// Transitions local auth state to unauthenticated after a 202 Accepted
+  /// account deletion request (tokens were already cleared by the repository).
+  void completeAccountDeletionSignOut({String? notice}) {
+    ++_generation;
+    _sessionEvents.beginScope();
+    _emit(AuthState(status: AuthStatus.unauthenticated, message: notice));
   }
 
   Future<void> retry() async {

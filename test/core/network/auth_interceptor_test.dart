@@ -80,6 +80,115 @@ void main() {
     expect(refreshAdapter.calls, 1);
     expect(mainAdapter.calls, 2);
   });
+
+  test(
+    'public account-deletion cancel path omits Authorization and skips refresh',
+    () async {
+      final storage = FakeTokenStorage(makeTokens(accessToken: 'old-access'));
+      String? capturedAuth;
+      var cancelCalls = 0;
+      final client = Dio()
+        ..httpClientAdapter = _FnAdapter((options) async {
+          cancelCalls++;
+          capturedAuth = options.headers['Authorization'] as String?;
+          return _jsonBody({'code': 'INVALID_CREDENTIALS'}, 401);
+        });
+      final refreshAdapter = RefreshAdapter();
+      client.interceptors.add(
+        AuthInterceptor(
+          client: client,
+          refreshClient: Dio()..httpClientAdapter = refreshAdapter,
+          tokenStorage: storage,
+          sessionEvents: SessionEvents(),
+        ),
+      );
+
+      await expectLater(
+        client.post<void>(
+          '/api/v1/auth/account-deletion/cancel',
+          data: {'email': 'a@b.com', 'password': 'wrong'},
+        ),
+        throwsA(isA<DioException>()),
+      );
+      expect(capturedAuth, isNull);
+      expect(cancelCalls, 1);
+      expect(refreshAdapter.calls, 0);
+    },
+  );
+
+  test(
+    '401 INVALID_CREDENTIALS on deletion-request does not refresh or retry',
+    () async {
+      final storage = FakeTokenStorage(makeTokens(accessToken: 'valid-access'));
+      var requestCalls = 0;
+      final client = Dio()
+        ..httpClientAdapter = _FnAdapter((options) async {
+          requestCalls++;
+          return _jsonBody({'code': 'INVALID_CREDENTIALS'}, 401);
+        });
+      final refreshAdapter = RefreshAdapter();
+      client.interceptors.add(
+        AuthInterceptor(
+          client: client,
+          refreshClient: Dio()..httpClientAdapter = refreshAdapter,
+          tokenStorage: storage,
+          sessionEvents: SessionEvents(),
+        ),
+      );
+
+      await expectLater(
+        client.post<void>(
+          '/api/v1/auth/me/deletion-request',
+          data: {'currentPassword': 'wrong'},
+        ),
+        throwsA(isA<DioException>()),
+      );
+      expect(requestCalls, 1);
+      expect(refreshAdapter.calls, 0);
+    },
+  );
+
+  test(
+    '401 UNAUTHORIZED on deletion-request refreshes token and retries once',
+    () async {
+      final storage = FakeTokenStorage(makeTokens(accessToken: 'old-access'));
+      final mainAdapter = ProtectedAdapter();
+      final refreshAdapter = RefreshAdapter();
+      final client = Dio()..httpClientAdapter = mainAdapter;
+      client.interceptors.add(
+        AuthInterceptor(
+          client: client,
+          refreshClient: Dio()..httpClientAdapter = refreshAdapter,
+          tokenStorage: storage,
+          sessionEvents: SessionEvents(),
+        ),
+      );
+
+      final response = await client.post<Map<String, dynamic>>(
+        '/api/v1/auth/me/deletion-request',
+        data: {'currentPassword': 'ok'},
+      );
+      expect(response.statusCode, 200);
+      expect(refreshAdapter.calls, 1);
+      expect(mainAdapter.calls, 2);
+    },
+  );
+}
+
+class _FnAdapter implements HttpClientAdapter {
+  _FnAdapter(this._fn);
+
+  final Future<ResponseBody> Function(RequestOptions options) _fn;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) => _fn(options);
+
+  @override
+  void close({bool force = false}) {}
 }
 
 class ProtectedAdapter implements HttpClientAdapter {

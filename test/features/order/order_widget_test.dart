@@ -32,6 +32,7 @@ Future<ProviderContainer> pumpOrder(
   Set<String> features = orderFeatures,
   TableServer? tables,
   FakeOrders? orders,
+  FakeMenuItems? menuItems,
   QrRequestRepository? qrRequests,
   SessionEvents? events,
   double scale = 1,
@@ -59,10 +60,11 @@ Future<ProviderContainer> pumpOrder(
       tableAreaRepositoryProvider.overrideWithValue(server.areas),
       tableSessionRepositoryProvider.overrideWithValue(server.sessions),
       menuItemRepositoryProvider.overrideWithValue(
-        FakeMenuItems()
-          ..rows = [
-            MenuItemDto.fromJson(itemJson()..['id'] = itemId).toEntity(),
-          ],
+        menuItems ??
+            (FakeMenuItems()
+              ..rows = [
+                MenuItemDto.fromJson(itemJson()..['id'] = itemId).toEntity(),
+              ]),
       ),
       menuGroupRepositoryProvider.overrideWithValue(FakeMenuGroups()),
     ],

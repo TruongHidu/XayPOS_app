@@ -8,6 +8,7 @@ import '../../../../core/errors/failure.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/confirm_dialog.dart';
 import '../../../../core/ui/widgets/qr_preview.dart';
+import '../../../auth/presentation/screens/account_deletion_screen.dart';
 import '../../../subscription/domain/entities/entitlement.dart';
 import '../../../../core/values/vietnam_banks.dart';
 import '../../domain/entities/qr_ordering_settings.dart';
@@ -1031,6 +1032,27 @@ class _AccountSection extends ConsumerWidget {
         _Field('Số điện thoại', user.phone),
         _Field('Vai trò', user.role.label),
         const Divider(height: 24),
+        if (AccessPolicy.canRequestAccountDeletion(session)) ...[
+          ListTile(
+            key: const Key('delete-account-tile'),
+            leading: Icon(
+              Icons.delete_forever_outlined,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            title: Text(
+              'Xóa tài khoản',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+            subtitle: const Text('Yêu cầu xóa vĩnh viễn sau 30 ngày chờ'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AccountDeletionPage(),
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+        ],
         ListTile(
           leading: Icon(
             Icons.logout,

@@ -1,3 +1,4 @@
+import '../errors/account_deletion_pending.dart';
 import '../errors/stock_shortage.dart';
 
 class ApiErrorDto {
@@ -7,6 +8,7 @@ class ApiErrorDto {
     this.fieldErrors = const {},
     this.stockShortage,
     this.subscriptionExpired = false,
+    this.accountDeletionPending,
   });
 
   final String code;
@@ -17,6 +19,7 @@ class ApiErrorDto {
   /// SUBSCRIPTION_NOT_ACTIVE because the last package ran out (renew), not
   /// because there never was one (subscribe).
   final bool subscriptionExpired;
+  final AccountDeletionPendingDetails? accountDeletionPending;
 
   factory ApiErrorDto.fromJson(Map<String, dynamic> json) {
     final rawFieldErrors = json['fieldErrors'];
@@ -30,6 +33,9 @@ class ApiErrorDto {
           code == 'SUBSCRIPTION_NOT_ACTIVE' &&
           json['details'] is Map &&
           (json['details'] as Map)['reason'] == 'EXPIRED',
+      accountDeletionPending: code == 'ACCOUNT_DELETION_PENDING'
+          ? AccountDeletionPendingDetails.tryParse(json['details'])
+          : null,
       message: json['message'] as String? ?? 'Đã xảy ra lỗi.',
       fieldErrors: rawFieldErrors is Map
           ? rawFieldErrors.map(

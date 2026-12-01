@@ -8,6 +8,7 @@ class AppSearchField extends StatefulWidget {
   const AppSearchField({
     super.key,
     this.controller,
+    this.focusNode,
     this.hintText = 'Tìm kiếm',
     this.onChanged,
     this.onSubmitted,
@@ -20,6 +21,7 @@ class AppSearchField extends StatefulWidget {
   });
 
   final TextEditingController? controller;
+  final FocusNode? focusNode;
   final String hintText;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
@@ -74,6 +76,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
   Widget build(BuildContext context) => TextField(
     key: widget.fieldKey,
     controller: _controller,
+    focusNode: widget.focusNode,
     autofocus: widget.autofocus,
     enabled: widget.enabled,
     maxLength: widget.maxLength,

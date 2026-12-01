@@ -909,22 +909,15 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
         ? 'Đang phục vụ'
         : 'Chưa gửi đơn';
 
-    final Widget menuPane = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_takeaway) _takeawayCustomer(d),
-        Expanded(
-          child: OrderMenuPicker(
-            permission: 'ORDER_CREATE',
-            cartLines: d.lines,
-            onSelect: d.add,
-            onIncrement: (item) => _increment(d, item),
-            onDecrement: (item) => _decrement(d, item),
-            onOpenItem: (item) => _openItem(d, item),
-            enabled: !d.frozen && d.canPick,
-          ),
-        ),
-      ],
+    final Widget menuPane = OrderMenuPicker(
+      permission: 'ORDER_CREATE',
+      header: _takeaway ? _takeawayCustomer(d) : null,
+      cartLines: d.lines,
+      onSelect: d.add,
+      onIncrement: (item) => _increment(d, item),
+      onDecrement: (item) => _decrement(d, item),
+      onOpenItem: (item) => _openItem(d, item),
+      enabled: !d.frozen && d.canPick,
     );
 
     Widget cartPane({required bool beside}) => Form(
@@ -994,215 +987,234 @@ class _OrderComposerState extends ConsumerState<OrderComposer>
           builder: (context, constraints) {
             _wide = constraints.maxWidth >= orderSplitMinWidth;
             final gutter = _wide ? AppSpacing.xxl : AppSpacing.lg;
-            return Column(
-              children: [
-                // ── In-page header ────────────────────────────────────────
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    border: _wide
-                        ? Border(
-                            bottom: BorderSide(color: colors.outlineVariant),
-                          )
-                        : null,
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.xs,
-                      AppSpacing.xs,
-                      gutter - AppSpacing.md,
-                      AppSpacing.xs,
+
+            final headerBar = DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: _wide
+                    ? Border(bottom: BorderSide(color: colors.outlineVariant))
+                    : null,
+              ),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.xs,
+                  AppSpacing.xs,
+                  gutter - AppSpacing.md,
+                  AppSpacing.xs,
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back),
+                      tooltip: 'Quay lại',
+                      onPressed: _onBack,
                     ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.arrow_back),
-                          tooltip: 'Quay lại',
-                          onPressed: _onBack,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Expanded(
-                          child: Wrap(
-                            spacing: AppSpacing.sm,
-                            runSpacing: AppSpacing.xs,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                title,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (!_takeaway)
-                                StatusBadge(
-                                  label: statusText,
-                                  dot: true,
-                                  tone: widget.contextInput.sessionAlreadyOpen
-                                      ? AppTone.primary
-                                      : AppTone.neutral,
-                                ),
-                            ],
-                          ),
-                        ),
-                        PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert),
-                          tooltip: 'Thao tác khác',
-                          itemBuilder: (context) => [
-                            if (_takeaway && d.canDraft && d.canSubmit)
-                              PopupMenuItem(
-                                value: 'draft',
-                                enabled:
-                                    !d.busy &&
-                                    !d.uncertain &&
-                                    d.canPick &&
-                                    d.lines.isNotEmpty,
-                                onTap: () =>
-                                    _submit(d, OrderSubmissionMode.draft),
-                                child: const Text('Lưu nháp (chưa gửi bếp)'),
-                              ),
-                            if (widget.contextInput.tableId != null &&
-                                d.can('ORDER_VIEW'))
-                              PopupMenuItem(
-                                value: 'check_table',
-                                onTap: () => _checkTable(d),
-                                child: const Text('Kiểm tra bàn'),
-                              ),
-                            PopupMenuItem(
-                              value: 'refresh',
-                              onTap: () {
-                                ref.invalidate(
-                                  orderMenuPickerProvider('ORDER_CREATE'),
-                                );
-                              },
-                              child: const Text('Làm mới menu'),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            title,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
-                          ],
+                          ),
+                          if (!_takeaway)
+                            StatusBadge(
+                              label: statusText,
+                              dot: true,
+                              tone: widget.contextInput.sessionAlreadyOpen
+                                  ? AppTone.primary
+                                  : AppTone.neutral,
+                            ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_vert),
+                      tooltip: 'Thao tác khác',
+                      itemBuilder: (context) => [
+                        if (_takeaway && d.canDraft && d.canSubmit)
+                          PopupMenuItem(
+                            value: 'draft',
+                            enabled:
+                                !d.busy &&
+                                !d.uncertain &&
+                                d.canPick &&
+                                d.lines.isNotEmpty,
+                            onTap: () => _submit(d, OrderSubmissionMode.draft),
+                            child: const Text('Lưu nháp (chưa gửi bếp)'),
+                          ),
+                        if (widget.contextInput.tableId != null &&
+                            d.can('ORDER_VIEW'))
+                          PopupMenuItem(
+                            value: 'check_table',
+                            onTap: () => _checkTable(d),
+                            child: const Text('Kiểm tra bàn'),
+                          ),
+                        PopupMenuItem(
+                          value: 'refresh',
+                          onTap: () {
+                            ref.invalidate(
+                              orderMenuPickerProvider('ORDER_CREATE'),
+                            );
+                          },
+                          child: const Text('Làm mới menu'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+
+            final phoneTabBar = tabs(_tabController, [
+              const Tab(text: 'Chọn món'),
+              Tab(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Flexible(
+                      child: Text('Giỏ', overflow: TextOverflow.fade),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    OrderCartCount(d.lines.length),
+                  ],
+                ),
+              ),
+              if (hasHistory) const Tab(text: 'Lịch sử trong phiên'),
+            ]);
+
+            final notices = <Widget>[
+              OrderFailurePanel(
+                failure: d.failure,
+                retry: d.canRetry ? d.retry : null,
+                label: 'Kiểm tra lại lần gửi này',
+                cart: shortageCartOf(d.lines),
+                onEditCart: _showCart,
+              ),
+              if (d.needsTableReview && d.can('ORDER_VIEW'))
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xs),
+                  child: TextButton(
+                    onPressed: d.busy ? null : () => _checkTable(d),
+                    child: const Text('Kiểm tra đơn của bàn'),
+                  ),
+                ),
+              if (d.keyConflict)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpacing.sm),
+                  child: Text(
+                    'Lần gửi này trùng với một lần gửi trước nhưng nội dung khác. Đừng gửi lại, hãy nhờ người quản lý kiểm tra đơn.',
+                  ),
+                ),
+              if (d.uncertain)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpacing.sm),
+                  child: Text(
+                    'Chưa xác định đơn đã được tạo hay chưa. Giỏ đã khóa; thử lại giữ nguyên yêu cầu và key.',
+                  ),
+                ),
+            ];
+
+            if (_wide) {
+              return Column(
+                children: [
+                  headerBar,
+                  if (d.busy) const LinearProgressIndicator(),
+                  ...notices,
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: historyPane == null
+                              ? menuPane
+                              : Column(
+                                  children: [
+                                    ColoredBox(
+                                      color: colors.surface,
+                                      child: tabs(_wideTabs, const [
+                                        Tab(text: 'Chọn món'),
+                                        Tab(text: 'Lịch sử trong phiên'),
+                                      ]),
+                                    ),
+                                    Expanded(
+                                      child: TabBarView(
+                                        controller: _wideTabs,
+                                        children: [menuPane, historyPane],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                        VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: colors.outlineVariant,
+                        ),
+                        // The cart, its total and the send button stay
+                        // in view while the cashier picks dishes.
+                        SizedBox(
+                          key: const ValueKey('order-cart-pane'),
+                          width: orderCartPaneWidth(constraints.maxWidth),
+                          child: ColoredBox(
+                            color: colors.surface,
+                            child: Column(
+                              children: [
+                                OrderCartPaneHeader(
+                                  title: 'Giỏ',
+                                  count: d.lines.length,
+                                ),
+                                Expanded(child: cartPane(beside: true)),
+                                _footer(d, pane: true),
+                              ],
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ),
+                ],
+              );
+            }
 
-                // ── Tab bar ───────────────────────────────────────────────
-                if (!_wide)
-                  ColoredBox(
-                    color: colors.surface,
-                    child: tabs(_tabController, [
-                      const Tab(text: 'Chọn món'),
-                      Tab(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Flexible(
-                              child: Text('Giỏ', overflow: TextOverflow.fade),
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            OrderCartCount(d.lines.length),
-                          ],
+            return Column(
+              children: [
+                Expanded(
+                  child: NestedScrollView(
+                    floatHeaderSlivers: true,
+                    headerSliverBuilder: (context, _) => [
+                      SliverFloatingHeader(child: headerBar),
+                      SliverPersistentHeader(
+                        pinned: true,
+                        delegate: OrderPinnedTabBarDelegate(
+                          tabBar: phoneTabBar,
+                          backgroundColor: colors.surface,
                         ),
                       ),
-                      if (hasHistory) const Tab(text: 'Lịch sử trong phiên'),
-                    ]),
-                  ),
-
-                if (d.busy) const LinearProgressIndicator(),
-
-                // ── Error & review notices ────────────────────────────────
-                OrderFailurePanel(
-                  failure: d.failure,
-                  retry: d.canRetry ? d.retry : null,
-                  label: 'Kiểm tra lại lần gửi này',
-                  cart: shortageCartOf(d.lines),
-                  onEditCart: _showCart,
-                ),
-                if (d.needsTableReview && d.can('ORDER_VIEW'))
-                  Padding(
-                    padding: const EdgeInsets.all(AppSpacing.xs),
-                    child: TextButton(
-                      onPressed: d.busy ? null : () => _checkTable(d),
-                      child: const Text('Kiểm tra đơn của bàn'),
-                    ),
-                  ),
-                if (d.keyConflict)
-                  const Padding(
-                    padding: EdgeInsets.all(AppSpacing.sm),
-                    child: Text(
-                      'Lần gửi này trùng với một lần gửi trước nhưng nội dung khác. Đừng gửi lại, hãy nhờ người quản lý kiểm tra đơn.',
-                    ),
-                  ),
-                if (d.uncertain)
-                  const Padding(
-                    padding: EdgeInsets.all(AppSpacing.sm),
-                    child: Text(
-                      'Chưa xác định đơn đã được tạo hay chưa. Giỏ đã khóa; thử lại giữ nguyên yêu cầu và key.',
-                    ),
-                  ),
-
-                // ── Main content ──────────────────────────────────────────
-                Expanded(
-                  child: _wide
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: historyPane == null
-                                  ? menuPane
-                                  : Column(
-                                      children: [
-                                        ColoredBox(
-                                          color: colors.surface,
-                                          child: tabs(_wideTabs, const [
-                                            Tab(text: 'Chọn món'),
-                                            Tab(text: 'Lịch sử trong phiên'),
-                                          ]),
-                                        ),
-                                        Expanded(
-                                          child: TabBarView(
-                                            controller: _wideTabs,
-                                            children: [menuPane, historyPane],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                            ),
-                            VerticalDivider(
-                              width: 1,
-                              thickness: 1,
-                              color: colors.outlineVariant,
-                            ),
-                            // The cart, its total and the send button stay
-                            // in view while the cashier picks dishes.
-                            SizedBox(
-                              key: const ValueKey('order-cart-pane'),
-                              width: orderCartPaneWidth(constraints.maxWidth),
-                              child: ColoredBox(
-                                color: colors.surface,
-                                child: Column(
-                                  children: [
-                                    OrderCartPaneHeader(
-                                      title: 'Giỏ',
-                                      count: d.lines.length,
-                                    ),
-                                    Expanded(child: cartPane(beside: true)),
-                                    _footer(d, pane: true),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        )
-                      : TabBarView(
-                          controller: _tabController,
-                          children: [
-                            menuPane,
-                            cartPane(beside: false),
-                            ?historyPane,
-                          ],
+                      if (d.busy)
+                        const SliverToBoxAdapter(
+                          child: LinearProgressIndicator(),
                         ),
+                      for (final notice in notices)
+                        SliverToBoxAdapter(child: notice),
+                    ],
+                    body: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        menuPane,
+                        cartPane(beside: false),
+                        ?historyPane,
+                      ],
+                    ),
+                  ),
                 ),
-
                 // ── Sticky bottom bar (phones) ────────────────────────────
-                if (!_wide) _footer(d, pane: false),
+                _footer(d, pane: false),
               ],
             );
           },

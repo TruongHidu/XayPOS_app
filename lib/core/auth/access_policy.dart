@@ -198,6 +198,20 @@ abstract final class AccessPolicy {
       session.permissions.contains('PAYMENT_CREATE') &&
       session.permissions.contains('PAYMENT_CONFIRM');
 
+  /// Self-service account deletion is available to all restaurant roles
+  /// regardless of RBAC permissions or subscription state, but never to
+  /// `SUPER_ADMIN` or unsupported/unassigned accounts.
+  static bool canRequestAccountDeletion(AppSession? session) =>
+      session != null &&
+      session.authenticatedUser.restaurantId?.trim().isNotEmpty == true &&
+      const {
+        UserRole.owner,
+        UserRole.manager,
+        UserRole.waiter,
+        UserRole.kitchen,
+        UserRole.cashier,
+      }.contains(session.authenticatedUser.role);
+
   /// Setting or removing the receiving bank account changes where customers'
   /// money goes, so it takes the profile-edit right.
   static bool canManageTransferAccount(AppSession? session) =>

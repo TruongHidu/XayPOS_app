@@ -8,6 +8,7 @@ import '../../../../core/config/environment.dart';
 import '../../../../core/platform/external_link_opener.dart';
 import '../controllers/auth_state.dart';
 import '../controllers/login_form_controller.dart';
+import '../widgets/account_deletion_restore_dialog.dart';
 import '../widgets/brand_logo.dart';
 import '../widgets/login_form.dart';
 import '../widgets/support_footer.dart';
@@ -64,18 +65,42 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _login() async {
     FocusScope.of(context).unfocus();
+    final credentials = _formController.credentials;
     final controller = ref.read(authControllerProvider);
-    await controller.login(_formController.credentials);
-    if (mounted && controller.state.status == AuthStatus.authenticated) {
+    await controller.login(credentials);
+    if (!mounted) return;
+    if (controller.state.status == AuthStatus.authenticated) {
       _formController.clearPassword();
       TextInput.finishAutofillContext();
+      return;
+    }
+    final pending = controller.state.accountDeletionPending;
+    if (pending != null) {
+      final restored = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AccountDeletionRestoreDialog(
+          details: pending,
+          onRestore: () => controller.cancelAccountDeletionAndLogin(credentials),
+        ),
+      );
+      if (!mounted) return;
+      if (restored == true) {
+        _formController.clearPassword();
+        TextInput.finishAutofillContext();
+        _showMessage('Đã khôi phục tài khoản thành công.');
+      } else {
+        controller.clearAccountDeletionPending();
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider).state;
-    final loginError = authState.failureStage == AuthFailureStage.login
+    final loginError =
+        authState.failureStage == AuthFailureStage.login &&
+            authState.accountDeletionPending == null
         ? authState.message
         : null;
     final isLoading = authState.status == AuthStatus.authenticating;

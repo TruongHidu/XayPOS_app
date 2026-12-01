@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_saas_app/features/menu/data/dto/menu_dto.dart';
+import 'package:pos_saas_app/features/order/data/dto/order_dto.dart';
+import 'package:pos_saas_app/features/order/presentation/screens/order_append_screen.dart';
 import 'package:pos_saas_app/features/order/presentation/screens/order_create_screen.dart';
 import 'order_fakes.dart';
 import 'order_table_workspace_test.dart' show tableId, tableData;
 import 'order_widget_test.dart' show pumpOrder;
+import '../menu/menu_fakes.dart';
 import '../tables/table_fakes.dart';
 
 void _size(WidgetTester tester, Size size) {
@@ -102,4 +106,52 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'scrolling dishes on phone collapses title, search and category chips for more menu space',
+    (tester) async {
+      _size(tester, const Size(390, 700));
+      final orders = FakeOrders()
+        ..current = OrderDto.detail(
+          orderJson(status: 'CONFIRMED', confirmed: true),
+        );
+      final menu = FakeMenuItems()
+        ..rows = [
+          for (var i = 1; i <= 12; i++)
+            MenuItemDto.fromJson(
+              itemJson()
+                ..['id'] = 'item-$i'
+                ..['name'] = 'Món số $i',
+            ).toEntity(),
+        ];
+      await pumpOrder(
+        tester,
+        orders: orders,
+        menuItems: menu,
+        child: const OrderAppendScreen(orderId: 'o1', tableName: 'Bàn 2'),
+      );
+
+      final searchBefore = tester.getTopLeft(
+        find.byKey(const ValueKey('order-menu-search')),
+      );
+      final dishBefore = tester.getTopLeft(find.text('Món số 2'));
+
+      // Scroll down through the menu list.
+      await tester.drag(find.text('Món số 2'), const Offset(0, -320));
+      await tester.pumpAndSettle();
+
+      // Header, search field and category chips scrolled out of the way,
+      // while the slim TabBar stayed pinned at the top.
+      expect(find.byType(TabBar), findsOneWidget);
+      final searchFinder = find.byKey(const ValueKey('order-menu-search'));
+      if (searchFinder.evaluate().isNotEmpty) {
+        expect(tester.getTopLeft(searchFinder).dy, lessThan(searchBefore.dy));
+      }
+      expect(
+        tester.getTopLeft(find.text('Món số 5')).dy,
+        lessThan(dishBefore.dy + 120),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

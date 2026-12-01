@@ -24,12 +24,18 @@ import '../core/auth/access_policy.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/secure_token_storage.dart';
 import '../core/storage/token_storage.dart';
+import '../features/auth/data/data_sources/account_deletion_remote_data_source.dart';
 import '../features/auth/data/data_sources/auth_local_data_source.dart';
 import '../features/auth/data/data_sources/auth_remote_data_source.dart';
+import '../features/auth/data/repositories/account_deletion_repository_impl.dart';
 import '../features/auth/data/repositories/auth_repository_impl.dart';
+import '../features/auth/domain/repositories/account_deletion_repository.dart';
 import '../features/auth/domain/repositories/auth_repository.dart';
+import '../features/auth/domain/use_cases/cancel_account_deletion.dart';
+import '../features/auth/domain/use_cases/get_account_deletion_preview.dart';
 import '../features/auth/domain/use_cases/login_use_case.dart';
 import '../features/auth/domain/use_cases/logout.dart';
+import '../features/auth/domain/use_cases/request_account_deletion.dart';
 import '../features/auth/domain/use_cases/restore_session.dart';
 import '../features/auth/presentation/controllers/auth_controller.dart';
 import '../features/staff/data/data_sources/staff_remote_data_source.dart';
@@ -85,6 +91,44 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   );
 });
 
+final accountDeletionRemoteDataSourceProvider =
+    Provider<AccountDeletionRemoteDataSource>((ref) {
+      final clients = ref.watch(apiClientsProvider);
+      return AccountDeletionRemoteDataSourceImpl(
+        authenticated: clients.authenticated,
+        raw: clients.raw,
+      );
+    });
+
+final accountDeletionRepositoryProvider = Provider<AccountDeletionRepository>((
+  ref,
+) {
+  return AccountDeletionRepositoryImpl(
+    remote: ref.watch(accountDeletionRemoteDataSourceProvider),
+    local: ref.watch(authLocalDataSourceProvider),
+    sessionEvents: ref.watch(sessionEventsProvider),
+  );
+});
+
+final getAccountDeletionPreviewUseCaseProvider =
+    Provider<GetAccountDeletionPreview>((ref) {
+      return GetAccountDeletionPreview(
+        ref.watch(accountDeletionRepositoryProvider),
+      );
+    });
+
+final requestAccountDeletionUseCaseProvider = Provider<RequestAccountDeletion>((
+  ref,
+) {
+  return RequestAccountDeletion(ref.watch(accountDeletionRepositoryProvider));
+});
+
+final cancelAccountDeletionUseCaseProvider = Provider<CancelAccountDeletion>((
+  ref,
+) {
+  return CancelAccountDeletion(ref.watch(accountDeletionRepositoryProvider));
+});
+
 final entitlementRepositoryProvider = Provider<EntitlementRepository>((ref) {
   final remote = EntitlementRemoteDataSourceImpl(
     ref.watch(apiClientsProvider).authenticated,
@@ -102,6 +146,7 @@ final authControllerProvider = ChangeNotifierProvider<AuthController>((ref) {
       ref.watch(entitlementRepositoryProvider),
     ),
     sessionEvents: ref.watch(sessionEventsProvider),
+    cancelAccountDeletion: ref.watch(cancelAccountDeletionUseCaseProvider),
   );
   Future.microtask(controller.restore);
   return controller;

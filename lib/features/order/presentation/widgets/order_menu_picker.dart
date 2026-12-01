@@ -25,6 +25,8 @@ class OrderMenuPicker extends ConsumerStatefulWidget {
     this.onDecrement,
     required this.onOpenItem,
     this.currencyCode,
+    this.header,
+    this.searchFocusNode,
   });
 
   final String permission;
@@ -37,6 +39,11 @@ class OrderMenuPicker extends ConsumerStatefulWidget {
   /// Opens a dish's sheet; never switches to the cart.
   final void Function(MenuItem) onOpenItem;
   final String? currencyCode;
+
+  /// Optional widget placed at the very top of the scroll view (e.g. takeaway
+  /// customer details) so it scrolls away with the menu instead of staying fixed.
+  final Widget? header;
+  final FocusNode? searchFocusNode;
 
   @override
   ConsumerState<OrderMenuPicker> createState() => _OrderMenuPickerState();
@@ -107,188 +114,186 @@ class _OrderMenuPickerState extends ConsumerState<OrderMenuPicker> {
                   ?.name ??
               'đang chọn';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // ── Search first: typing is the fastest way to a dish ──────
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.xs,
-          ),
-          child: AppSearchField(
-            key: const ValueKey('order-menu-search'),
-            controller: _searchController,
-            maxLength: 100,
-            dense: false,
-            hintText: totalCount == null
-                ? 'Tìm món…'
-                : 'Tìm trong $totalCount món…',
-            onChanged: (text) {
-              picker.search(text);
-              setState(() {});
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Wide panes lay the same cards out in columns.
+        final grid = constraints.maxWidth >= 600;
+        Widget card(int index) {
+          final item = items[index];
+          return OrderMenuItemCard(
+            key: ValueKey('menu-item-${item.id}'),
+            item: item,
+            cartQuantity: _quantityFor(item),
+            enabled: widget.enabled,
+            hasMultipleConfigurations: _hasMultipleFor(item),
+            currencyCode: widget.currencyCode,
+            lowStock: item.trackInventory && lowStockIds.contains(item.id),
+            onAdd: () {
+              HapticFeedback.selectionClick();
+              widget.onSelect(item);
             },
-          ),
-        ),
-
-        // ── Group chips ───────────────────────────────────────────
-        SizedBox(
-          height: 56 + _textGrowth(context),
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.xs,
-            ),
-            children: [
-              _GroupChip(
-                label: 'Tất cả',
-                selected: picker.query.groupId == null,
-                onSelected: () => picker.group(null),
-              ),
-              for (final group in picker.groups)
-                _GroupChip(
-                  label: group.name,
-                  selected: picker.query.groupId == group.id,
-                  onSelected: () => picker.group(group.id),
-                ),
-              if (picker.hasMoreGroups)
-                TextButton(
-                  onPressed: picker.groupsLoading
-                      ? null
-                      : () => picker.loadGroups(),
-                  child: const Text('Thêm nhóm'),
-                ),
-            ],
-          ),
-        ),
-
-        // ── Items, status and paging ──────────────────────────────
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              // Wide panes lay the same cards out in columns.
-              final grid = constraints.maxWidth >= 600;
-              Widget card(int index) {
-                final item = items[index];
-                return OrderMenuItemCard(
-                  key: ValueKey('menu-item-${item.id}'),
-                  item: item,
-                  cartQuantity: _quantityFor(item),
-                  enabled: widget.enabled,
-                  hasMultipleConfigurations: _hasMultipleFor(item),
-                  currencyCode: widget.currencyCode,
-                  lowStock:
-                      item.trackInventory && lowStockIds.contains(item.id),
-                  onAdd: () {
-                    HapticFeedback.selectionClick();
-                    widget.onSelect(item);
-                  },
-                  onIncrement: () {
-                    HapticFeedback.selectionClick();
-                    if (widget.onIncrement != null) {
-                      widget.onIncrement!(item);
-                    } else {
-                      widget.onSelect(item);
-                    }
-                  },
-                  onDecrement: () => widget.onDecrement?.call(item),
-                  onOpen: () => widget.onOpenItem(item),
-                );
+            onIncrement: () {
+              HapticFeedback.selectionClick();
+              if (widget.onIncrement != null) {
+                widget.onIncrement!(item);
+              } else {
+                widget.onSelect(item);
               }
-
-              final gutter = grid ? AppSpacing.xxl : AppSpacing.lg;
-              return CustomScrollView(
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: OrderFailurePanel(
-                      failure: picker.groupsFailure,
-                      retry: () => picker.loadGroups(),
-                    ),
-                  ),
-                  if (picker.loading && items.isNotEmpty)
-                    const SliverToBoxAdapter(child: LinearProgressIndicator()),
-                  SliverToBoxAdapter(
-                    child: OrderFailurePanel(
-                      failure: picker.failure,
-                      retry: picker.load,
-                    ),
-                  ),
-                  if (items.isEmpty && picker.loading)
-                    SliverPadding(
-                      padding: EdgeInsets.symmetric(horizontal: gutter),
-                      sliver: SliverToBoxAdapter(
-                        child: ListSkeleton(
-                          count: grid ? 6 : 4,
-                          height: 112,
-                          minColumnWidth: 300,
-                        ),
-                      ),
-                    )
-                  else if (items.isEmpty && query.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: EmptyState(
-                        icon: Icons.search_off,
-                        message: 'Không có món “$query”',
-                        hint:
-                            'Trong nhóm “$groupName”. Thử tên khác hoặc xoá tìm kiếm.',
-                        action: OutlinedButton(
-                          onPressed: () {
-                            _searchController.clear();
-                            picker.search('');
-                            setState(() {});
-                          },
-                          child: const Text('Xoá tìm kiếm'),
-                        ),
-                      ),
-                    )
-                  else if (items.isEmpty)
-                    const SliverToBoxAdapter(
-                      child: EmptyState(
-                        icon: Icons.restaurant_menu,
-                        message: 'Không có món phù hợp.',
-                      ),
-                    )
-                  else
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                        gutter,
-                        AppSpacing.sm,
-                        gutter,
-                        AppSpacing.sm,
-                      ),
-                      sliver: grid
-                          ? ResponsiveSliverColumns(
-                              itemCount: items.length,
-                              minColumnWidth: 300,
-                              spacing: AppSpacing.md,
-                              itemBuilder: (context, index) => card(index),
-                            )
-                          : SliverList.separated(
-                              itemCount: items.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: AppSpacing.sm),
-                              itemBuilder: (context, index) => card(index),
-                            ),
-                    ),
-                  if (items.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: EndlessListFooter(
-                        hasMore: picker.hasMore,
-                        failureMessage: picker.endless.failure?.message,
-                        endLabel:
-                            'Đã hiển thị tất cả ${picker.page?.totalElements ?? items.length} món',
-                        onLoadMore: picker.loadMore,
-                      ),
-                    ),
-                ],
-              );
             },
-          ),
-        ),
-      ],
+            onDecrement: () => widget.onDecrement?.call(item),
+            onOpen: () => widget.onOpenItem(item),
+          );
+        }
+
+        final gutter = grid ? AppSpacing.xxl : AppSpacing.lg;
+        return CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            if (widget.header != null)
+              SliverToBoxAdapter(child: widget.header!),
+
+            // ── Search & group filters scroll with the menu for max space ──
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  AppSpacing.md,
+                  gutter,
+                  AppSpacing.xs,
+                ),
+                child: AppSearchField(
+                  key: const ValueKey('order-menu-search'),
+                  controller: _searchController,
+                  focusNode: widget.searchFocusNode,
+                  maxLength: 100,
+                  dense: false,
+                  hintText: totalCount == null
+                      ? 'Tìm món…'
+                      : 'Tìm trong $totalCount món…',
+                  onChanged: (text) {
+                    picker.search(text);
+                    setState(() {});
+                  },
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 52 + _textGrowth(context),
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: gutter,
+                    vertical: AppSpacing.xs,
+                  ),
+                  children: [
+                    _GroupChip(
+                      label: 'Tất cả',
+                      selected: picker.query.groupId == null,
+                      onSelected: () => picker.group(null),
+                    ),
+                    for (final group in picker.groups)
+                      _GroupChip(
+                        label: group.name,
+                        selected: picker.query.groupId == group.id,
+                        onSelected: () => picker.group(group.id),
+                      ),
+                    if (picker.hasMoreGroups)
+                      TextButton(
+                        onPressed: picker.groupsLoading
+                            ? null
+                            : () => picker.loadGroups(),
+                        child: const Text('Thêm nhóm'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+
+            SliverToBoxAdapter(
+              child: OrderFailurePanel(
+                failure: picker.groupsFailure,
+                retry: () => picker.loadGroups(),
+              ),
+            ),
+            if (picker.loading && items.isNotEmpty)
+              const SliverToBoxAdapter(child: LinearProgressIndicator()),
+            SliverToBoxAdapter(
+              child: OrderFailurePanel(
+                failure: picker.failure,
+                retry: picker.load,
+              ),
+            ),
+            if (items.isEmpty && picker.loading)
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: gutter),
+                sliver: SliverToBoxAdapter(
+                  child: ListSkeleton(
+                    count: grid ? 6 : 4,
+                    height: 112,
+                    minColumnWidth: 300,
+                  ),
+                ),
+              )
+            else if (items.isEmpty && query.isNotEmpty)
+              SliverToBoxAdapter(
+                child: EmptyState(
+                  icon: Icons.search_off,
+                  message: 'Không có món “$query”',
+                  hint:
+                      'Trong nhóm “$groupName”. Thử tên khác hoặc xoá tìm kiếm.',
+                  action: OutlinedButton(
+                    onPressed: () {
+                      _searchController.clear();
+                      picker.search('');
+                      setState(() {});
+                    },
+                    child: const Text('Xoá tìm kiếm'),
+                  ),
+                ),
+              )
+            else if (items.isEmpty)
+              const SliverToBoxAdapter(
+                child: EmptyState(
+                  icon: Icons.restaurant_menu,
+                  message: 'Không có món phù hợp.',
+                ),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  AppSpacing.sm,
+                  gutter,
+                  AppSpacing.sm,
+                ),
+                sliver: grid
+                    ? ResponsiveSliverColumns(
+                        itemCount: items.length,
+                        minColumnWidth: 300,
+                        spacing: AppSpacing.md,
+                        itemBuilder: (context, index) => card(index),
+                      )
+                    : SliverList.separated(
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.sm),
+                        itemBuilder: (context, index) => card(index),
+                      ),
+              ),
+            if (items.isNotEmpty)
+              SliverToBoxAdapter(
+                child: EndlessListFooter(
+                  hasMore: picker.hasMore,
+                  failureMessage: picker.endless.failure?.message,
+                  endLabel:
+                      'Đã hiển thị tất cả ${picker.page?.totalElements ?? items.length} món',
+                  onLoadMore: picker.loadMore,
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

@@ -40,6 +40,8 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
   // Created up front: side by side it may never be read during build, and
   // creating it lazily in dispose() would look up a deactivated ancestor.
   late final TabController _tabController;
+  final _scrollController = ScrollController();
+  final _searchFocusNode = FocusNode();
 
   /// Menu and cart side by side; set on each layout.
   bool _wide = false;
@@ -60,6 +62,8 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    _scrollController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -70,6 +74,20 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
 
   void _showMenu() {
     if (!_wide) _tabController.animateTo(0);
+  }
+
+  void _focusSearch() {
+    _showMenu();
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: AppDurations.fast,
+        curve: Curves.easeOut,
+      );
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocusNode.requestFocus();
+    });
   }
 
   void _removeLine(OrderAppendController cart, OrderDraftLine line) {
@@ -217,6 +235,7 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
               cartLines: cart.lines,
               currencyCode: currency,
               enabled: cart.canPick,
+              searchFocusNode: _searchFocusNode,
               onSelect: cart.add,
               onIncrement: (item) => _increment(cart, item),
               onDecrement: (item) => _decrement(cart, item),
@@ -360,324 +379,319 @@ class _OrderAppendScreenState extends ConsumerState<OrderAppendScreen>
               ],
             );
 
-            return Column(
-              children: [
-                // ── In-page Header ──────────────────────────────────────
-                SafeArea(
-                  child: Container(
-                    color: Colors.white,
-                    padding: compact
-                        ? const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
-                          )
-                        : const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                    child: Row(
-                      children: [
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: AppRadius.buttonAll,
-                            border: Border.all(color: AppColors.grey200),
-                          ),
-                          child: IconButton(
-                            icon: const Icon(Icons.chevron_left, size: 22),
-                            tooltip: 'Quay lại',
-                            onPressed: () => _back(cart),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 38,
-                              minHeight: 38,
+            final theme = Theme.of(context);
+            final colors = theme.colorScheme;
+            final headerBar = ColoredBox(
+              color: colors.surface,
+              child: Padding(
+                padding: compact
+                    ? const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                        vertical: AppSpacing.xs,
+                      )
+                    : const EdgeInsets.fromLTRB(
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                      ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back),
+                      tooltip: 'Quay lại',
+                      onPressed: () => _back(cart),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.grey900,
+                          if (!compact)
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: colors.primaryContainer,
+                                borderRadius: AppRadius.mdAll,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm,
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  'Gọi thêm món',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                              if (!compact)
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 2,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.primarySoft,
-                                        borderRadius: AppRadius.mdAll,
-                                      ),
-                                      child: const Text(
-                                        'Gọi thêm món',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: OrderPalette.primary,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.search),
+                      tooltip: 'Tìm kiếm',
+                      onPressed: _focusSearch,
+                    ),
+                  ],
+                ),
+              ),
+            );
+
+            final tabBar = TabBar(
+              controller: _tabController,
+              indicatorColor: colors.primary,
+              labelColor: colors.primary,
+              unselectedLabelColor: colors.onSurfaceVariant,
+              tabs: [
+                const Tab(text: 'Chọn món'),
+                Tab(text: 'Giỏ gọi thêm (${cart.lines.length})'),
+              ],
+            );
+
+            final notices = <Widget>[
+              OrderFailurePanel(
+                failure: cart.failure,
+                retry: cart.canRetry ? () => _send(cart, retry: true) : null,
+                label: 'Kiểm tra lại lần gọi thêm',
+                cart: shortageCartOf(cart.lines),
+                onEditCart: _showCart,
+              ),
+              if (cart.uncertain)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpacing.sm),
+                  child: Text(
+                    'Chưa xác định kết quả. Giỏ đã khóa; kiểm tra lại đúng yêu cầu ban đầu.',
+                  ),
+                ),
+              if (cart.keyConflict)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpacing.sm),
+                  child: Text(
+                    'Lần gửi này trùng với một lần gửi trước nhưng nội dung khác. Đừng gửi lại, hãy nhờ người quản lý kiểm tra đơn.',
+                  ),
+                ),
+              if (cart.needsReview)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: Wrap(
+                    spacing: AppSpacing.sm,
+                    children: [
+                      if (detail.can('ORDER_VIEW'))
+                        TextButton(
+                          onPressed: detail.loading || cart.busy
+                              ? null
+                              : detail.load,
+                          child: const Text('Tải hiện trạng đơn'),
+                        ),
+                      TextButton(
+                        onPressed: cart.busy
+                            ? null
+                            : () {
+                                if (!cart.reviewCurrent()) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Cần dữ liệu mới và đơn còn cho phép gọi thêm.',
                                       ),
                                     ),
-                                    // if (order != null)
-                                    //   Text(
-                                    //     '#${order.summary.orderCode}',
-                                    //     style: TextStyle(
-                                    //       fontSize: 12,
-                                    //       color: AppColors.grey600,
-                                    //     ),
-                                    //   ),
-                                  ],
-                                ),
-                            ],
-                          ),
-                        ),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: AppRadius.buttonAll,
-                            border: Border.all(color: AppColors.grey200),
-                          ),
-                          child: IconButton(
-                            icon: const Icon(Icons.search, size: 18),
-                            tooltip: 'Tìm kiếm',
-                            onPressed: _showMenu,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 38,
-                              minHeight: 38,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // ── Navigation Tabs ─────────────────────────────────────
-                if (!_wide)
-                  ColoredBox(
-                    color: Colors.white,
-                    child: TabBar(
-                      controller: _tabController,
-                      indicatorColor: OrderPalette.primary,
-                      labelColor: OrderPalette.primary,
-                      unselectedLabelColor: AppColors.grey700,
-                      tabs: [
-                        const Tab(text: 'Chọn món'),
-                        Tab(text: 'Giỏ gọi thêm (${cart.lines.length})'),
-                      ],
-                    ),
-                  ),
-
-                if (cart.busy) const LinearProgressIndicator(),
-
-                // ── Error & Review panels ───────────────────────────────
-                OrderFailurePanel(
-                  failure: cart.failure,
-                  retry: cart.canRetry ? () => _send(cart, retry: true) : null,
-                  label: 'Kiểm tra lại lần gọi thêm',
-                  cart: shortageCartOf(cart.lines),
-                  onEditCart: _showCart,
-                ),
-                if (cart.uncertain)
-                  const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Text(
-                      'Chưa xác định kết quả. Giỏ đã khóa; kiểm tra lại đúng yêu cầu ban đầu.',
-                    ),
-                  ),
-                if (cart.keyConflict)
-                  const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Text(
-                      'Lần gửi này trùng với một lần gửi trước nhưng nội dung khác. Đừng gửi lại, hãy nhờ người quản lý kiểm tra đơn.',
-                    ),
-                  ),
-                if (cart.needsReview)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Wrap(
-                      spacing: 8,
-                      children: [
-                        if (detail.can('ORDER_VIEW'))
-                          TextButton(
-                            onPressed: detail.loading || cart.busy
-                                ? null
-                                : detail.load,
-                            child: const Text('Tải hiện trạng đơn'),
-                          ),
-                        TextButton(
-                          onPressed: cart.busy
-                              ? null
-                              : () {
-                                  if (!cart.reviewCurrent()) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Cần dữ liệu mới và đơn còn cho phép gọi thêm.',
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                },
-                          child: const Text('Đã đối chiếu, dùng dữ liệu mới'),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                // ── Main Tab Views ──────────────────────────────────────
-                Expanded(
-                  child: _wide
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: menuPane),
-                            const VerticalDivider(
-                              width: 1,
-                              thickness: 1,
-                              color: AppColors.grey200,
-                            ),
-                            SizedBox(
-                              key: const ValueKey('order-cart-pane'),
-                              width: orderCartPaneWidth(constraints.maxWidth),
-                              child: Column(
-                                children: [
-                                  OrderCartPaneHeader(
-                                    title:
-                                        'Giỏ gọi thêm (${cart.lines.length})',
-                                  ),
-                                  const Divider(
-                                    height: 1,
-                                    color: AppColors.grey200,
-                                  ),
-                                  Expanded(child: cartPane),
-                                ],
-                              ),
-                            ),
-                          ],
-                        )
-                      : TabBarView(
-                          controller: _tabController,
-                          children: [menuPane, cartPane],
-                        ),
-                ),
-
-                // ── Sticky Bottom Cart Bar ──────────────────────────────
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 8,
-                        offset: const Offset(0, -2),
+                                  );
+                                }
+                              },
+                        child: const Text('Đã đối chiếu, dùng dữ liệu mới'),
                       ),
                     ],
                   ),
+                ),
+            ];
+
+            final bottomBar = DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: Border(
+                  top: BorderSide(color: colors.outlineVariant),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
                   padding: compact
-                      ? const EdgeInsets.fromLTRB(8, 4, 8, 6)
-                      : const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                  child: SafeArea(
-                    top: false,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 12,
-                      runSpacing: 8,
-                      children: [
-                        if (!compact)
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Giỏ gọi thêm (${cart.lines.length})',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.grey900,
-                                ),
-                              ),
-                              Text(
-                                'Tạm tính : ${orderMoney(cart.previewMinor, currency: currency)}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.grey700,
-                                ),
-                              ),
-                            ],
-                          ),
+                      ? const EdgeInsets.fromLTRB(
+                          AppSpacing.sm,
+                          AppSpacing.xs,
+                          AppSpacing.sm,
+                          AppSpacing.xs,
+                        )
+                      : const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.sm,
+                          AppSpacing.lg,
+                          AppSpacing.sm,
+                        ),
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.md,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      if (!compact)
                         Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
+                          spacing: AppSpacing.sm,
+                          runSpacing: 2,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            if (!compact && !_wide)
-                              OutlinedButton(
-                                onPressed: _showCart,
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: OrderPalette.primary,
-                                  side: const BorderSide(
-                                    color: OrderPalette.primary,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 10,
-                                  ),
-                                  shape: const RoundedRectangleBorder(
-                                    borderRadius: AppRadius.buttonAll,
-                                  ),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text('Xem món gọi thêm'),
-                                    SizedBox(width: 4),
-                                    Icon(Icons.arrow_upward, size: 15),
-                                  ],
-                                ),
+                            Text(
+                              'Giỏ gọi thêm (${cart.lines.length})',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
                               ),
-                            FilledButton(
-                              onPressed: cart.canPick && cart.lines.isNotEmpty
-                                  ? () => _send(cart)
-                                  : null,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: OrderPalette.primary,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 10,
-                                ),
-                                shape: const RoundedRectangleBorder(
-                                  borderRadius: AppRadius.buttonAll,
-                                ),
-                              ),
-                              child: Text(
-                                cart.busy
-                                    ? 'Đang xử lý...'
-                                    : 'Gửi món gọi thêm',
+                            ),
+                            Text(
+                              'Tạm tính: ${orderMoney(cart.previewMinor, currency: currency)}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
                               ),
                             ),
                           ],
                         ),
-                      ],
-                    ),
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (!compact && !_wide)
+                            OutlinedButton(
+                              onPressed: _showCart,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: colors.primary,
+                                side: BorderSide(color: colors.primary),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: AppSpacing.sm,
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('Xem món gọi thêm'),
+                                  SizedBox(width: AppSpacing.xs),
+                                  Icon(Icons.arrow_upward, size: 15),
+                                ],
+                              ),
+                            ),
+                          FilledButton(
+                            onPressed: cart.canPick && cart.lines.isNotEmpty
+                                ? () => _send(cart)
+                                : null,
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.lg,
+                                vertical: AppSpacing.sm,
+                              ),
+                            ),
+                            child: Text(
+                              cart.busy
+                                  ? 'Đang xử lý...'
+                                  : 'Gửi món gọi thêm',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
+            );
+
+            if (_wide) {
+              return SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    headerBar,
+                    if (cart.busy) const LinearProgressIndicator(),
+                    ...notices,
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: menuPane),
+                          VerticalDivider(
+                            width: 1,
+                            thickness: 1,
+                            color: colors.outlineVariant,
+                          ),
+                          SizedBox(
+                            key: const ValueKey('order-cart-pane'),
+                            width: orderCartPaneWidth(constraints.maxWidth),
+                            child: Column(
+                              children: [
+                                OrderCartPaneHeader(
+                                  title:
+                                      'Giỏ gọi thêm (${cart.lines.length})',
+                                ),
+                                Divider(
+                                  height: 1,
+                                  color: colors.outlineVariant,
+                                ),
+                                Expanded(child: cartPane),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    bottomBar,
+                  ],
+                ),
+              );
+            }
+
+            return SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: NestedScrollView(
+                      controller: _scrollController,
+                      floatHeaderSlivers: true,
+                      headerSliverBuilder: (context, _) => [
+                        SliverFloatingHeader(child: headerBar),
+                        SliverPersistentHeader(
+                          pinned: true,
+                          delegate: OrderPinnedTabBarDelegate(
+                            tabBar: tabBar,
+                            backgroundColor: colors.surface,
+                          ),
+                        ),
+                        if (cart.busy)
+                          const SliverToBoxAdapter(
+                            child: LinearProgressIndicator(),
+                          ),
+                        for (final notice in notices)
+                          SliverToBoxAdapter(child: notice),
+                      ],
+                      body: TabBarView(
+                        controller: _tabController,
+                        children: [menuPane, cartPane],
+                      ),
+                    ),
+                  ),
+                  bottomBar,
+                ],
+              ),
             );
           },
         ),

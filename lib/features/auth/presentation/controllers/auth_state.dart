@@ -1,4 +1,5 @@
 import '../../../../core/auth/app_session.dart';
+import '../../../../core/errors/account_deletion_pending.dart';
 
 enum AuthStatus {
   initial,
@@ -19,6 +20,7 @@ class AuthState {
     this.message,
     this.fieldErrors = const {},
     this.failureStage,
+    this.accountDeletionPending,
   });
 
   final AuthStatus status;
@@ -26,6 +28,7 @@ class AuthState {
   final String? message;
   final Map<String, String> fieldErrors;
   final AuthFailureStage? failureStage;
+  final AccountDeletionPendingDetails? accountDeletionPending;
 
   bool get isBusy =>
       status == AuthStatus.authenticating || status == AuthStatus.bootstrapping;

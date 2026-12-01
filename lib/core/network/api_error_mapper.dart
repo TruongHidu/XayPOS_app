@@ -682,6 +682,68 @@ abstract final class ApiErrorMapper {
             ? apiError.message
             : 'Email này đã được sử dụng bởi tài khoản khác.',
       ),
+      'ACCOUNT_DELETION_PENDING' =>
+        error.response?.statusCode == 409
+            ? Failure(
+                type: FailureType.conflict,
+                code: apiError.code,
+                fieldErrors: apiError.fieldErrors,
+                message:
+                    'Nhân viên này đang có yêu cầu tự xóa tài khoản nên không thể kích hoạt lại.',
+              )
+            : Failure(
+                type: FailureType.forbidden,
+                code: apiError.code,
+                fieldErrors: apiError.fieldErrors,
+                accountDeletionPending: apiError.accountDeletionPending,
+                message: 'Tài khoản đang trong thời gian chờ xóa vĩnh viễn.',
+              ),
+      'SUPER_ADMIN_DELETION_NOT_ALLOWED' => Failure(
+        type: FailureType.forbidden,
+        code: apiError.code,
+        fieldErrors: apiError.fieldErrors,
+        message: 'Tài khoản quản trị hệ thống không được phép tự xóa.',
+      ),
+      'RESTAURANT_DELETION_CONFIRMATION_REQUIRED' => Failure(
+        type: FailureType.validation,
+        code: apiError.code,
+        fieldErrors: apiError.fieldErrors,
+        message:
+            'Vui lòng xác nhận xóa toàn bộ nhà hàng và các tài khoản nhân viên trước khi tiếp tục.',
+      ),
+      'ACCOUNT_DELETION_ALREADY_PENDING' => Failure(
+        type: FailureType.conflict,
+        code: apiError.code,
+        fieldErrors: apiError.fieldErrors,
+        message: 'Tài khoản hoặc nhà hàng đã có yêu cầu xóa đang chờ xử lý.',
+      ),
+      'ACCOUNT_DELETION_NOT_FOUND' => Failure(
+        type: FailureType.notFound,
+        code: apiError.code,
+        fieldErrors: apiError.fieldErrors,
+        message: 'Không tìm thấy yêu cầu xóa tài khoản đang chờ xử lý.',
+      ),
+      'ACCOUNT_DELETION_GRACE_EXPIRED' => Failure(
+        type: FailureType.conflict,
+        code: apiError.code,
+        fieldErrors: apiError.fieldErrors,
+        message:
+            'Đã quá thời hạn 30 ngày ân hạn nên không thể khôi phục tài khoản.',
+      ),
+      'RESTAURANT_UNAVAILABLE' => Failure(
+        type: FailureType.conflict,
+        code: apiError.code,
+        fieldErrors: apiError.fieldErrors,
+        message:
+            'Nhà hàng không còn hoạt động hoặc đã bị xóa nên không thể khôi phục tài khoản.',
+      ),
+      'STAFF_LIMIT_EXCEEDED' => Failure(
+        type: FailureType.conflict,
+        code: apiError.code,
+        fieldErrors: apiError.fieldErrors,
+        message:
+            'Nhà hàng đã đạt giới hạn số lượng nhân viên của gói dịch vụ hiện tại nên chưa thể khôi phục.',
+      ),
       'STAFF_LIMIT_REACHED' => Failure(
         type: FailureType.conflict,
         code: apiError.code,
