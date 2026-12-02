@@ -27,6 +27,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   late final LoginFormController _formController;
+  final _formKey = GlobalKey();
 
   @override
   void initState() {
@@ -106,6 +107,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         : null;
     final isLoading = authState.status == AuthStatus.authenticating;
     final form = AutofillGroup(
+      key: _formKey,
       child: LoginForm(
         controller: _formController,
         isLoading: isLoading,
@@ -119,22 +121,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
 
     final greeting = context.l10n.authLoginGreeting;
-    // Read above the Scaffold, which hides the keyboard from its body.
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final screenSize = MediaQuery.sizeOf(context);
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             final wide =
                 constraints.maxWidth >= 840 &&
-                constraints.maxWidth > constraints.maxHeight;
+                screenSize.width > screenSize.height;
             return wide
                 ? _WideLayout(form: form, greeting: greeting)
                 : _PhoneLayout(
                     form: form,
                     greeting: greeting,
                     minHeight: constraints.maxHeight,
-                    keyboard: keyboard,
                     stackSupport: SupportLinks.shouldStack(
                       context,
                       constraints.maxWidth - 2 * AppSpacing.xxl,
@@ -152,38 +152,31 @@ class _PhoneLayout extends StatelessWidget {
     required this.form,
     required this.greeting,
     required this.minHeight,
-    required this.keyboard,
     required this.stackSupport,
   });
   final Widget form;
   final String greeting;
   final double minHeight;
-  final bool keyboard, stackSupport;
+  final bool stackSupport;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // With the keyboard up, the brand shrinks to one line so the fields and
-    // the button stay in view.
+    // Keep the widget tree completely stable when the soft keyboard opens so
+    // Android IME / Autofill never loses the active TextInputConnection.
     return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: minHeight),
-        child: IntrinsicHeight(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (keyboard) ...[
-                const SizedBox(height: AppSpacing.lg),
-                const Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: XayPosWordmark(height: 36),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-              ] else ...[
-                const Spacer(),
-                const SizedBox(height: AppSpacing.xxl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: AppSpacing.xxl),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 const Center(child: AppLogo(size: 64)),
                 const SizedBox(height: AppSpacing.sm + 2),
                 Text(
@@ -202,21 +195,26 @@ class _PhoneLayout extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxl),
+                Center(
+                  child: ConstrainedBox(
+                    key: const ValueKey('login-form-container'),
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: form,
+                  ),
+                ),
               ],
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: form,
-              ),
-              const Spacer(),
-              if (!keyboard) ...[
+            ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 const SizedBox(height: AppSpacing.xxl),
                 SupportLinks(stackActions: stackSupport),
                 const SizedBox(height: AppSpacing.xs),
                 const LegalLinks(),
                 const SizedBox(height: AppSpacing.lg),
               ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
