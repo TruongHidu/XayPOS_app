@@ -33,9 +33,9 @@ android {
 
     defaultConfig {
         applicationId = "nvt.xaypos.app"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Android 7.0+ (API 24): avoids legacy extractNativeLibs="true" packaging
+        // and aligns cleanly with Android 15+ 16 KB page size requirements.
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = 36
         // Both come from `version:` in pubspec.yaml; never set them here.
         versionCode = flutter.versionCode
@@ -58,6 +58,10 @@ android {
             // Never the debug key: Google Play rejects it, and a debug-signed
             // install can never be updated by the real build.
             signingConfig = signingConfigs.findByName("release")
+            ndk {
+                // Bundled into the AAB so Google Play can symbolicate native crashes/ANRs.
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
         }
     }
 }

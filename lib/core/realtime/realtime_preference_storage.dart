@@ -8,7 +8,11 @@ abstract interface class RealtimePreferenceStorage {
 /// Device preference has its own key and survives logout; it contains no session data.
 class SecureRealtimePreferenceStorage implements RealtimePreferenceStorage {
   SecureRealtimePreferenceStorage({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            aOptions: AndroidOptions(resetOnError: true),
+          );
   final FlutterSecureStorage _storage;
   static const _key = 'preferences.realtime.enabled.v1';
 

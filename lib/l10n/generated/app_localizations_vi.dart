@@ -34,6 +34,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsLanguageReadError => 'Chưa đọc được ngôn ngữ đã lưu.';
 
   @override
+  String get settingsAutoUpdateReadError =>
+      'Chưa đọc được lựa chọn đã lưu. Bạn có thể bật lại khi cần.';
+
+  @override
+  String get settingsAutoUpdateSaveError =>
+      'Lựa chọn đã áp dụng nhưng chưa được lưu cho lần mở app sau.';
+
+  @override
   String get settingsAutoUpdateTitle => 'Cập nhật tự động';
 
   @override
@@ -1068,6 +1076,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get authSessionExpired => 'Phiên đăng nhập đã hết hạn';
+
+  @override
+  String get authSessionChanged => 'Phiên làm việc đã thay đổi.';
 
   @override
   String get authEmailLabel => 'Gmail';

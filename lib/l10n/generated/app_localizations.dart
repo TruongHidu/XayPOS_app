@@ -146,6 +146,18 @@ abstract class AppLocalizations {
   /// **'Chưa đọc được ngôn ngữ đã lưu.'**
   String get settingsLanguageReadError;
 
+  /// No description provided for @settingsAutoUpdateReadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa đọc được lựa chọn đã lưu. Bạn có thể bật lại khi cần.'**
+  String get settingsAutoUpdateReadError;
+
+  /// No description provided for @settingsAutoUpdateSaveError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lựa chọn đã áp dụng nhưng chưa được lưu cho lần mở app sau.'**
+  String get settingsAutoUpdateSaveError;
+
   /// No description provided for @settingsAutoUpdateTitle.
   ///
   /// In vi, this message translates to:
@@ -1867,6 +1879,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Phiên đăng nhập đã hết hạn'**
   String get authSessionExpired;
+
+  /// No description provided for @authSessionChanged.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên làm việc đã thay đổi.'**
+  String get authSessionChanged;
 
   /// No description provided for @authEmailLabel.
   ///

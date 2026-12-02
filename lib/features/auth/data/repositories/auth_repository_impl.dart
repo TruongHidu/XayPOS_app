@@ -1,4 +1,5 @@
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/network/api_error_mapper.dart';
 import '../../../../core/network/session_refresh_coordinator.dart';
 import '../../../../core/auth/session_events.dart';
@@ -28,10 +29,16 @@ class AuthRepositoryImpl implements AuthRepository {
   final AuthLocalDataSource _local;
   final SessionRefreshCoordinator? _refreshCoordinator;
   final SessionEvents? _sessionEvents;
-  static const _scopeChanged = Failure(
+  static Failure _scopeChanged() => Failure(
     type: FailureType.unauthorized,
     code: 'AUTH_SESSION_CHANGED',
-    message: 'Phiên làm việc đã thay đổi.',
+    message: currentL10n.authSessionChanged,
+  );
+
+  static Failure _sessionExpired() => Failure(
+    type: FailureType.invalidRefreshToken,
+    code: 'INVALID_REFRESH_TOKEN',
+    message: currentL10n.errInvalidRefreshToken,
   );
   bool _current(int? generation) => _sessionEvents?.generation == generation;
 
@@ -46,14 +53,14 @@ class AuthRepositoryImpl implements AuthRepository {
         LoginRequestDto.fromDomain(credentials, deviceInfo: deviceInfo),
       );
       final session = response.toDomain();
-      if (!_current(generation)) return const Error(_scopeChanged);
+      if (!_current(generation)) return Error(_scopeChanged());
       await _local.replaceTokens(session.tokens);
       if (!_current(generation)) {
         if ((await _local.readTokens())?.accessToken ==
             session.tokens.accessToken) {
           await _local.clear();
         }
-        return const Error(_scopeChanged);
+        return Error(_scopeChanged());
       }
       return Success(session);
     } on Object catch (error) {
@@ -80,13 +87,7 @@ class AuthRepositoryImpl implements AuthRepository {
         ),
         Error(failure: final failure) =>
           await _local.readTokens() == null
-              ? const Error(
-                  Failure(
-                    type: FailureType.invalidRefreshToken,
-                    code: 'INVALID_REFRESH_TOKEN',
-                    message: 'Phiên đăng nhập đã hết hạn',
-                  ),
-                )
+              ? Error(_sessionExpired())
               : Error(failure),
       };
     } on Object catch (error) {
@@ -101,13 +102,7 @@ class AuthRepositoryImpl implements AuthRepository {
       if (coordinator != null) return Success(await coordinator.refresh());
       final current = await _local.readTokens();
       if (current == null) {
-        return const Error(
-          Failure(
-            type: FailureType.invalidRefreshToken,
-            code: 'INVALID_REFRESH_TOKEN',
-            message: 'Phiên đăng nhập đã hết hạn',
-          ),
-        );
+        return Error(_sessionExpired());
       }
       final response = await _remote.refresh(current.refreshToken);
       final session = response.toDomain();

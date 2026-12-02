@@ -35,6 +35,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not read the saved language preference.';
 
   @override
+  String get settingsAutoUpdateReadError =>
+      'Could not read the saved auto-update preference. You can turn it back on if needed.';
+
+  @override
+  String get settingsAutoUpdateSaveError =>
+      'Choice applied, but could not be saved for the next launch.';
+
+  @override
   String get settingsAutoUpdateTitle => 'Auto updates';
 
   @override
@@ -1081,6 +1089,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authSessionExpired => 'Your session has expired';
+
+  @override
+  String get authSessionChanged => 'Your session has changed.';
 
   @override
   String get authEmailLabel => 'Email';

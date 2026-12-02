@@ -17,6 +17,7 @@ import '../../core/ui/sidebar/sidebar_filter.dart';
 import '../../core/ui/sidebar/sidebar_menu_item.dart';
 import '../../core/ui/widgets/list_states.dart';
 import '../../core/ui/widgets/realtime_connection_banner.dart';
+import '../../features/auth/presentation/widgets/user_role_label.dart';
 import '../providers.dart';
 import '../theme/app_tokens.dart';
 import 'shell_sections.dart';
@@ -335,7 +336,10 @@ class _AppShellState extends ConsumerState<AppShell>
                 onItemTap: _onItemTap,
                 onLogout: controller.logout,
                 userName: session.authenticatedUser.name,
-                userRole: _roleName(session),
+                userRole: userRoleLabel(
+                  context.l10n,
+                  session.authenticatedUser.role,
+                ),
                 restaurantName: session.authenticatedUser.restaurantName,
                 packageCode: session.packageCode,
               ),
@@ -383,6 +387,4 @@ class _AppShellState extends ConsumerState<AppShell>
       hint: l10n.navScreenComingSoon(label),
     );
   }
-
-  String _roleName(AppSession session) => session.authenticatedUser.role.label;
 }

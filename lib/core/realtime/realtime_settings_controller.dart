@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+
+import '../l10n/app_l10n.dart';
 import 'realtime_preference_storage.dart';
 
 class RealtimeSettingsController extends ChangeNotifier {
@@ -28,7 +30,7 @@ class RealtimeSettingsController extends ChangeNotifier {
     } catch (_) {
       if (_disposed) return;
       _enabled = false;
-      error = 'Chưa đọc được lựa chọn đã lưu. Bạn có thể bật lại khi cần.';
+      error = currentL10n.settingsAutoUpdateReadError;
     }
     if (_disposed) return;
     loaded = true;
@@ -45,7 +47,7 @@ class RealtimeSettingsController extends ChangeNotifier {
       await storage.write(value);
     } catch (_) {
       if (_disposed) return;
-      error = 'Lựa chọn đã áp dụng nhưng chưa được lưu cho lần mở app sau.';
+      error = currentL10n.settingsAutoUpdateSaveError;
     } finally {
       if (!_disposed) {
         saving = false;

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../features/auth/domain/entities/auth_tokens.dart';
@@ -7,7 +8,11 @@ import 'token_storage.dart';
 
 class SecureTokenStorage implements TokenStorage {
   SecureTokenStorage({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            aOptions: AndroidOptions(resetOnError: true),
+          );
 
   static const _tokensKey = 'auth.tokens';
 
@@ -15,7 +20,13 @@ class SecureTokenStorage implements TokenStorage {
 
   @override
   Future<AuthTokens?> read() async {
-    final raw = await _storage.read(key: _tokensKey);
+    final String? raw;
+    try {
+      raw = await _storage.read(key: _tokensKey);
+    } on PlatformException {
+      await _clearSafely();
+      return null;
+    }
     if (raw == null) {
       return null;
     }
@@ -27,11 +38,20 @@ class SecureTokenStorage implements TokenStorage {
         expiresAt: DateTime.parse(json['expiresAt'] as String),
       );
     } on FormatException {
-      await clear();
+      await _clearSafely();
       return null;
     } on TypeError {
-      await clear();
+      await _clearSafely();
       return null;
+    }
+  }
+
+  Future<void> _clearSafely() async {
+    try {
+      await clear();
+    } on PlatformException {
+      // Ignore secondary keystore deletion failure; returning null sends the
+      // user cleanly to Login instead of locking them on a bootstrap error.
     }
   }
 

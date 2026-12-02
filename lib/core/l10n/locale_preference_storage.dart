@@ -11,7 +11,11 @@ abstract interface class LocalePreferenceStorage {
 /// session data.
 class SecureLocalePreferenceStorage implements LocalePreferenceStorage {
   SecureLocalePreferenceStorage({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            aOptions: AndroidOptions(resetOnError: true),
+          );
 
   final FlutterSecureStorage _storage;
   static const _key = 'preferences.locale.v1';
