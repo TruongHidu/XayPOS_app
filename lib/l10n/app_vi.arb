@@ -608,6 +608,7 @@
   },
   "accessSubRequiredTitle": "Nhà hàng chưa có gói hoạt động",
   "accessSubRequiredOwnerMessage": "Vui lòng chọn hoặc mua gói để tiếp tục.",
+  "accessSubRequiredStoreOwnerMessage": "Nhà hàng hiện chưa có gói dịch vụ hoạt động. Vui lòng liên hệ bộ phận hỗ trợ Xây POS để được hỗ trợ.",
   "accessSubRequiredStaffMessage": "Nhà hàng chưa có gói hoạt động. Vui lòng liên hệ chủ nhà hàng.",
   "accessSubUnavailableTitle": "Gói dịch vụ chưa hoạt động",
   "accessSubUnavailableMessage": "Vui lòng liên hệ chủ nhà hàng hoặc quản lý.",

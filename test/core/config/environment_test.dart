@@ -58,6 +58,14 @@ REALTIME_URL=
         clients(baseUrl: 'https://injected.example.test').raw.options.baseUrl,
         'https://injected.example.test',
       );
+      expect(
+        Environment.privacyPolicyUrl,
+        'https://xaypos.hiducourse.click/privacy-policy',
+      );
+      expect(
+        Environment.termsUrl,
+        'https://xaypos.hiducourse.click/terms',
+      );
     },
   );
 

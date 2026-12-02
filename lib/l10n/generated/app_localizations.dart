@@ -2312,6 +2312,12 @@ abstract class AppLocalizations {
   /// **'Vui lòng chọn hoặc mua gói để tiếp tục.'**
   String get accessSubRequiredOwnerMessage;
 
+  /// No description provided for @accessSubRequiredStoreOwnerMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhà hàng hiện chưa có gói dịch vụ hoạt động. Vui lòng liên hệ bộ phận hỗ trợ Xây POS để được hỗ trợ.'**
+  String get accessSubRequiredStoreOwnerMessage;
+
   /// No description provided for @accessSubRequiredStaffMessage.
   ///
   /// In vi, this message translates to:

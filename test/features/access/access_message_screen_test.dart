@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_saas_app/app/providers.dart';
 import 'package:pos_saas_app/core/errors/failure.dart';
+import 'package:pos_saas_app/core/l10n/app_l10n.dart';
 import 'package:pos_saas_app/core/platform/external_link_opener.dart';
 import 'package:pos_saas_app/core/result/result.dart';
 import 'package:pos_saas_app/features/access/presentation/access_message_screen.dart';
@@ -22,6 +24,7 @@ Future<(List<Uri>, FakeEntitlementRepository)> _pump(
   UserRole role = UserRole.owner,
   SubscriptionStatus status = SubscriptionStatus.missing,
   Failure? entitlementFailure,
+  Locale locale = AppLocaleConfig.defaultLocale,
 }) async {
   final entitlements = FakeEntitlementRepository()
     ..result = entitlementFailure != null
@@ -46,8 +49,11 @@ Future<(List<Uri>, FakeEntitlementRepository)> _pump(
           return true;
         }),
       ],
-      child: const MaterialApp(
-        home: AccessMessageScreen(
+      child: MaterialApp(
+        locale: locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: const AccessMessageScreen(
           title: 'Nhà hàng chưa có gói hoạt động',
           ownerMessage: 'Vui lòng chọn hoặc mua gói để tiếp tục.',
           staffMessage: 'Vui lòng liên hệ chủ nhà hàng.',
@@ -145,15 +151,48 @@ void main() {
   });
 
   testWidgets(
-    'the store apps never send the owner out to pay',
+    'the store apps never send the owner out to pay and hide the web link',
     (tester) async {
+      dotenv = DotEnv();
+      addTearDown(() => dotenv = DotEnv());
+      dotenv.loadFromString(
+        envString: '''
+SUPPORT_WEB_URL=https://xaypos.hiducourse.click
+SUPPORT_PHONE=0338730089
+''',
+      );
+
       await _pump(tester);
       expect(find.byKey(_subscribe), findsNothing);
+      expect(find.text('Vui lòng chọn hoặc mua gói để tiếp tục.'), findsNothing);
       expect(
-        find.text('Vui lòng chọn hoặc mua gói để tiếp tục.'),
+        find.text(
+          'Nhà hàng hiện chưa có gói dịch vụ hoạt động. Vui lòng liên hệ bộ phận hỗ trợ Xây POS để được hỗ trợ.',
+        ),
         findsOneWidget,
       );
+      expect(find.byKey(const ValueKey('support-call')), findsOneWidget);
+      expect(find.byKey(const ValueKey('support-web')), findsNothing);
       expect(find.text('Đăng xuất'), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
+    'the store apps show neutral English message when locale is en',
+    (tester) async {
+      await _pump(tester, locale: const Locale('en'));
+      expect(find.byKey(_subscribe), findsNothing);
+      expect(
+        find.text(
+          'This restaurant does not currently have an active plan. Please contact Xây POS support for assistance.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Log out'), findsOneWidget);
     },
     variant: const TargetPlatformVariant({
       TargetPlatform.android,

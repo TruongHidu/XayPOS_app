@@ -78,6 +78,49 @@ void main() {
     );
   });
 
+  testWidgets('login screen opens privacy policy and terms links', (
+    tester,
+  ) async {
+    final opened = <Uri>[];
+    final controller = await _unauthenticatedController();
+    await _pumpApp(
+      tester,
+      controller,
+      openLink: (uri) async {
+        opened.add(uri);
+        return true;
+      },
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('login-privacy-link')));
+    await tester.tap(find.byKey(const ValueKey('login-privacy-link')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const ValueKey('login-terms-link')));
+    await tester.tap(find.byKey(const ValueKey('login-terms-link')));
+    await tester.pumpAndSettle();
+
+    expect(opened, [
+      Uri.parse('https://xaypos.hiducourse.click/privacy-policy'),
+      Uri.parse('https://xaypos.hiducourse.click/terms'),
+    ]);
+  });
+
+  testWidgets('login legal links handle opener failures safely', (
+    tester,
+  ) async {
+    final controller = await _unauthenticatedController();
+    await _pumpApp(
+      tester,
+      controller,
+      openLink: (_) async => throw Exception('no browser'),
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('login-privacy-link')));
+    await tester.tap(find.byKey(const ValueKey('login-privacy-link')));
+    await tester.pumpAndSettle();
+    expect(find.text('Không mở được liên kết.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('support footer offers the hotline and the website', (
     tester,
   ) async {

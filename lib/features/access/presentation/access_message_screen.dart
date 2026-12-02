@@ -100,10 +100,14 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
     final user = session?.authenticatedUser;
     final isOwner = user?.role == UserRole.owner;
     final l10n = context.l10n;
-    final message = isOwner
+    final offer = widget.offerSubscription && isOwner && _canLinkToPayment;
+    final storeSubBlockedOwner =
+        widget.offerSubscription && isOwner && !_canLinkToPayment;
+    final message = storeSubBlockedOwner
+        ? l10n.accessSubRequiredStoreOwnerMessage
+        : isOwner
         ? widget.ownerMessage
         : widget.staffMessage ?? widget.ownerMessage;
-    final offer = widget.offerSubscription && isOwner && _canLinkToPayment;
     final renewing = session?.subscriptionStatus == SubscriptionStatus.inactive;
     final logout = TextButton.icon(
       onPressed: _checking ? null : controller.logout,
@@ -206,7 +210,9 @@ class _AccessMessageScreenState extends ConsumerState<AccessMessageScreen> {
               ),
               if (deleteAccount != null) Center(child: deleteAccount),
             ],
-      footer: const SupportLinks(),
+      footer: SupportLinks(
+        showWebsite: !widget.offerSubscription || _canLinkToPayment,
+      ),
     );
   }
 }

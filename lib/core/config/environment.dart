@@ -67,10 +67,14 @@ abstract final class Environment {
 
   static String get realtimeUrl => _value('REALTIME_URL');
 
-  /// Public pages linked from Cài đặt; a link is hidden while its URL is empty.
-  static String get privacyPolicyUrl => _value('PRIVACY_POLICY_URL');
+  /// Public legal pages linked from Login and Cài đặt.
+  static String get privacyPolicyUrl => _nonEmpty(
+    'PRIVACY_POLICY_URL',
+    'https://xaypos.hiducourse.click/privacy-policy',
+  );
 
-  static String get termsUrl => _value('TERMS_URL');
+  static String get termsUrl =>
+      _nonEmpty('TERMS_URL', 'https://xaypos.hiducourse.click/terms');
 
   /// Website linked from the login screen; hidden while empty.
   static String get supportWebUrl => _value('SUPPORT_WEB_URL');

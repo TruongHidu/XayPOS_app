@@ -1350,6 +1350,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Please select or purchase a plan to continue.';
 
   @override
+  String get accessSubRequiredStoreOwnerMessage =>
+      'This restaurant does not currently have an active plan. Please contact Xây POS support for assistance.';
+
+  @override
   String get accessSubRequiredStaffMessage =>
       'This restaurant does not have an active plan. Please contact the owner.';
 

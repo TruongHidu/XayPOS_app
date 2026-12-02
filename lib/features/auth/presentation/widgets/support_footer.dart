@@ -9,10 +9,13 @@ import '../../../../app/theme/app_tokens.dart';
 /// Ways to reach Xây POS: the hotline and, when configured, the website.
 /// Used under the login form and on every screen that blocks the app.
 class SupportLinks extends ConsumerWidget {
-  const SupportLinks({super.key, this.stackActions});
+  const SupportLinks({super.key, this.stackActions, this.showWebsite = true});
 
   /// Null decides from the width and the text size.
   final bool? stackActions;
+
+  /// Whether to show the website link alongside the hotline.
+  final bool showWebsite;
 
   static String get _phone => Environment.supportPhone;
 
@@ -43,7 +46,7 @@ class SupportLinks extends ConsumerWidget {
     }
 
     final l10n = context.l10n;
-    final web = website;
+    final web = showWebsite ? website : null;
     Widget footer(bool stack) => SupportFooter(
       phone: _phone,
       onCall: () => open(

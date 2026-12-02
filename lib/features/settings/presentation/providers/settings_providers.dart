@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../../app/providers.dart';
-import '../../../../core/config/environment.dart';
 import '../../../../core/network/binary_download.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/qr_preview.dart';
@@ -123,7 +122,3 @@ final appVersionProvider = FutureProvider<String>((ref) async {
       ? info.version
       : '${info.version} (${info.buildNumber})';
 }, retry: _noRetry);
-
-final legalLinksProvider = Provider<({String privacy, String terms})>(
-  (ref) => (privacy: Environment.privacyPolicyUrl, terms: Environment.termsUrl),
-);

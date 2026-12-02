@@ -11,6 +11,7 @@ import '../controllers/auth_state.dart';
 import '../controllers/login_form_controller.dart';
 import '../widgets/account_deletion_restore_dialog.dart';
 import '../widgets/brand_logo.dart';
+import '../widgets/legal_links.dart';
 import '../widgets/login_form.dart';
 import '../widgets/support_footer.dart';
 
@@ -210,6 +211,8 @@ class _PhoneLayout extends StatelessWidget {
               if (!keyboard) ...[
                 const SizedBox(height: AppSpacing.xxl),
                 SupportLinks(stackActions: stackSupport),
+                const SizedBox(height: AppSpacing.xs),
+                const LegalLinks(),
                 const SizedBox(height: AppSpacing.lg),
               ],
             ],
@@ -246,6 +249,8 @@ class _WideLayout extends StatelessWidget {
                   _BrandName(),
                   Spacer(),
                   SupportLinks(stackActions: true),
+                  SizedBox(height: AppSpacing.xs),
+                  LegalLinks(),
                 ],
               ),
             ),

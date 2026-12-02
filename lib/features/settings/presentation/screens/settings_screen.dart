@@ -1112,13 +1112,14 @@ class _AppSection extends ConsumerWidget {
   const _AppSection();
 
   Future<void> _open(BuildContext context, WidgetRef ref, String url) async {
-    final uri = Uri.tryParse(url);
-    final opened =
-        uri != null && await ref.read(externalLinkOpenerProvider)(uri);
+    final opened = await openExternalWebLink(
+      ref.read(externalLinkOpenerProvider),
+      url,
+    );
     if (!opened && context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.qrOpenLinkFailed)));
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(context.l10n.qrOpenLinkFailed)));
     }
   }
 
@@ -1127,6 +1128,8 @@ class _AppSection extends ConsumerWidget {
     final realtime = ref.watch(realtimeSettingsProvider);
     final localeController = ref.watch(localeControllerProvider);
     final links = ref.watch(legalLinksProvider);
+    final hasPrivacy = parseExternalWebUri(links.privacy) != null;
+    final hasTerms = parseExternalWebUri(links.terms) != null;
     final version = ref.watch(appVersionProvider).value;
     final l10n = context.l10n;
     return _Section(
@@ -1160,14 +1163,14 @@ class _AppSection extends ConsumerWidget {
                   ),
                 ),
         ),
-        if (links.privacy.isNotEmpty)
+        if (hasPrivacy)
           ListTile(
             leading: const Icon(Icons.privacy_tip_outlined),
             title: Text(l10n.settingsPrivacyPolicy),
             trailing: const Icon(Icons.open_in_new, size: 18),
             onTap: () => _open(context, ref, links.privacy),
           ),
-        if (links.terms.isNotEmpty)
+        if (hasTerms)
           ListTile(
             leading: const Icon(Icons.description_outlined),
             title: Text(l10n.settingsTermsOfUse),

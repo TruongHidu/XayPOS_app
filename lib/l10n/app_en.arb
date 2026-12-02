@@ -608,6 +608,7 @@
   },
   "accessSubRequiredTitle": "No active plan for this restaurant",
   "accessSubRequiredOwnerMessage": "Please select or purchase a plan to continue.",
+  "accessSubRequiredStoreOwnerMessage": "This restaurant does not currently have an active plan. Please contact Xây POS support for assistance.",
   "accessSubRequiredStaffMessage": "This restaurant does not have an active plan. Please contact the owner.",
   "accessSubUnavailableTitle": "Subscription plan inactive",
   "accessSubUnavailableMessage": "Please contact the restaurant owner or manager.",

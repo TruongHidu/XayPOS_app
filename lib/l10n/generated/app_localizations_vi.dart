@@ -1336,6 +1336,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Vui lòng chọn hoặc mua gói để tiếp tục.';
 
   @override
+  String get accessSubRequiredStoreOwnerMessage =>
+      'Nhà hàng hiện chưa có gói dịch vụ hoạt động. Vui lòng liên hệ bộ phận hỗ trợ Xây POS để được hỗ trợ.';
+
+  @override
   String get accessSubRequiredStaffMessage =>
       'Nhà hàng chưa có gói hoạt động. Vui lòng liên hệ chủ nhà hàng.';
 
