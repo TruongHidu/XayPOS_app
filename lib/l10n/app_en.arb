@@ -349,9 +349,19 @@
   "errInventoryDefaultWarehouseRequired": "No valid default warehouse configured for stock reservations. Contact a manager.",
   "errInsufficientAvailableStock": "Available stock is insufficient or count is below reserved quantity. Request was not recorded; verify before retrying.",
   "errInventoryTrackingModeConflict": "A dish cannot use both direct stock and recipe tracking. Choose one mode.",
-  "errStockTrackingChangeNotAllowed": "Cannot change stock tracking mode while the dish has stock, reservations, or draft documents.",
-  "errStockItemUnitChangeNotAllowed": "Cannot change unit while the item has stock, reservations, or draft documents.",
-  "errStockItemDeleteNotAllowed": "Cannot delete while the item has stock, reservations, or draft documents.",
+  "errStockTrackingChangeNotAllowed": "Cannot change stock tracking mode while the dish has stock, reservations, draft documents, or is in an active stock audit.",
+  "errStockItemUnitChangeNotAllowed": "Cannot change unit while the item has stock, reservations, draft documents, or is in an active stock audit.",
+  "errStockItemDeleteNotAllowed": "Cannot delete while the item has stock, reservations, draft documents, or is in an active stock audit.",
+  "errReceiptUnitCostRequired": "Please enter the receipt unit cost.",
+  "errReceiptZeroCostConfirmationRequired": "Zero unit cost requires confirmation (free/promotional item) before saving.",
+  "errStockDocumentAmountOutOfRange": "Quantity or line/document total exceeds the allowed limit.",
+  "errStockDocumentLineLimitExceeded": "Each manual stock document can contain at most 100 line items.",
+  "errWarehouseHasDraftDocuments": "Cannot disable or delete warehouse while it still has draft stock documents. Confirm or cancel draft documents first.",
+  "errWarehouseHasActiveStockAudit": "Cannot disable or delete warehouse while it has an active stock audit (Draft or Counting). Complete or cancel the audit first.",
+  "errIngredientHasDraftDocuments": "Ingredient is included in a draft stock document and cannot be modified or deleted yet.",
+  "errIngredientInActiveStockAudit": "Ingredient is currently being counted in an active stock audit and cannot be modified or deleted yet.",
+  "errStockReceiptZeroTotal": "Cannot create an expense voucher linked to a stock receipt with zero total value.",
+  "errCashbookExpenseExceedsReceiptTotal": "Total linked expenses exceed the stock receipt value. Lower the amount or void an existing expense voucher first to free up the limit.",
   "errInvalidStockItemReference": "Invalid stock item in document. Please select the item again.",
   "errInventoryAllocationNotFound": "Submitted line item has no valid stock allocation. Reload or contact a manager.",
   "errInventoryAllocationConflict": "Stock reservation status changed. Reload to verify.",
@@ -3691,7 +3701,7 @@
   },
   "cashbookDeviceTimezone": "device",
   "cashbookLinkedReceiptLabel": "Linked stock receipt",
-  "cashbookLinkedReceiptHelper": "Optional. Multiple expenses can be linked to one receipt.",
+  "cashbookLinkedReceiptHelper": "Optional. Posted expenses cannot exceed receipt value; void an incorrect voucher first to free up the limit.",
   "cashbookPickReceiptBtn": "Select receipt",
   "cashbookUnlinkReceiptTooltip": "Unlink",
   "cashbookReceiptSummaryLine": "Receipt value: {value} · Recorded: {recorded}",
@@ -3707,6 +3717,17 @@
   },
   "cashbookLegacyReceiptCurrencyNote": "Legacy receipt has unknown currency; expense uses the restaurant's current currency.",
   "cashbookUseReceiptValueBtn": "Use receipt value as amount",
+  "cashbookUseRemainingValueBtn": "Use remaining allowed amount",
+  "cashbookReceiptRemainingPrefix": "Remaining limit: {remaining}",
+  "@cashbookReceiptRemainingPrefix": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "cashbookReceiptZeroTotalNote": "Zero-value receipt cannot be linked to an expense",
+  "cashbookReceiptLimitReachedNote": "Limit reached — void an existing expense voucher first to record again",
   "cashbookReceiptsEmpty": "No confirmed stock receipts in this period.",
   "cashbookReceiptConfirmedLine": "{warehouse} · Confirmed {date}",
   "@cashbookReceiptConfirmedLine": {
@@ -5166,6 +5187,10 @@
     }
   },
   "invUnitCostField": "Unit cost",
+  "invReceiptUnitCostRequiredField": "Receipt unit cost *",
+  "invUnitCostAutoHint": "Auto-filled from current unit cost",
+  "invAllowZeroCostConfirmLabel": "Confirm 0 unit cost — this will lower the weighted average cost",
+  "invDocMaxLinesTooltip": "Manual stock documents can have at most 100 lines",
   "invProvisionalTotal": "Estimated subtotal: {amount}",
   "@invProvisionalTotal": {
     "placeholders": {

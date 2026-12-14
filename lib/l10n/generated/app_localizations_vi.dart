@@ -801,15 +801,54 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get errStockTrackingChangeNotAllowed =>
-      'Chưa thể đổi chế độ tồn kho vì món còn tồn, đang được giữ hoặc có phiếu kho nháp. Hãy xử lý trước rồi tải lại.';
+      'Chưa thể đổi chế độ tồn kho vì món còn tồn, đang được giữ, có phiếu kho nháp hoặc đang nằm trong phiên kiểm kho đang đếm. Hãy xử lý trước rồi tải lại.';
 
   @override
   String get errStockItemUnitChangeNotAllowed =>
-      'Chưa thể đổi đơn vị vì hàng hóa còn tồn, đang được giữ hoặc có phiếu kho nháp. Hãy xử lý trước rồi tải lại.';
+      'Chưa thể đổi đơn vị vì hàng hóa còn tồn, đang được giữ, có phiếu kho nháp hoặc đang nằm trong phiên kiểm kho đang đếm. Hãy xử lý trước rồi tải lại.';
 
   @override
   String get errStockItemDeleteNotAllowed =>
-      'Chưa thể xóa vì hàng hóa còn tồn, đang được giữ hoặc có phiếu kho nháp. Hãy xử lý trước rồi tải lại.';
+      'Chưa thể xóa vì hàng hóa còn tồn, đang được giữ, có phiếu kho nháp hoặc đang nằm trong phiên kiểm kho đang đếm. Hãy xử lý trước rồi tải lại.';
+
+  @override
+  String get errReceiptUnitCostRequired => 'Vui lòng nhập đơn giá nhập kho.';
+
+  @override
+  String get errReceiptZeroCostConfirmationRequired =>
+      'Đơn giá nhập bằng 0đ cần được xác nhận (hàng tặng/0đ) trước khi lưu.';
+
+  @override
+  String get errStockDocumentAmountOutOfRange =>
+      'Số lượng hoặc thành tiền vượt quá giới hạn cho phép.';
+
+  @override
+  String get errStockDocumentLineLimitExceeded =>
+      'Mỗi phiếu kho thủ công chỉ được tối đa 100 mặt hàng.';
+
+  @override
+  String get errWarehouseHasDraftDocuments =>
+      'Không thể tắt/xóa kho vì vẫn còn phiếu kho ở trạng thái Nháp. Hãy xác nhận hoặc hủy các phiếu nháp trước.';
+
+  @override
+  String get errWarehouseHasActiveStockAudit =>
+      'Không thể tắt/xóa kho vì đang có phiên kiểm kho (Nháp hoặc Đang đếm). Hãy hoàn tất hoặc hủy phiên kiểm kho trước.';
+
+  @override
+  String get errIngredientHasDraftDocuments =>
+      'Nguyên liệu đang nằm trong phiếu kho Nháp, chưa thể thay đổi hoặc xóa.';
+
+  @override
+  String get errIngredientInActiveStockAudit =>
+      'Nguyên liệu đang được kiểm kho (Đang đếm), chưa thể thay đổi hoặc xóa.';
+
+  @override
+  String get errStockReceiptZeroTotal =>
+      'Không thể tạo phiếu chi liên kết với phiếu nhập có tổng giá trị bằng 0.';
+
+  @override
+  String get errCashbookExpenseExceedsReceiptTotal =>
+      'Tổng số tiền chi vượt quá giá trị phiếu nhập. Hãy giảm số tiền hoặc hủy (VOID) phiếu chi cũ trước để giải phóng hạn mức.';
 
   @override
   String get errInvalidStockItemReference =>
@@ -6175,7 +6214,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get cashbookLinkedReceiptHelper =>
-      'Không bắt buộc. Có thể ghi nhiều lần chi cho một phiếu.';
+      'Không bắt buộc. Tổng các phiếu chi Đã ghi không vượt quá giá trị phiếu nhập; nếu nhập nhầm cần Hủy (VOID) phiếu chi cũ trước để giải phóng hạn mức.';
 
   @override
   String get cashbookPickReceiptBtn => 'Chọn phiếu nhập';
@@ -6194,6 +6233,22 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get cashbookUseReceiptValueBtn => 'Dùng giá trị phiếu làm số tiền';
+
+  @override
+  String get cashbookUseRemainingValueBtn => 'Dùng số tiền còn được chi';
+
+  @override
+  String cashbookReceiptRemainingPrefix(String remaining) {
+    return 'Còn được chi: $remaining';
+  }
+
+  @override
+  String get cashbookReceiptZeroTotalNote =>
+      'Phiếu nhập 0đ không thể tạo phiếu chi';
+
+  @override
+  String get cashbookReceiptLimitReachedNote =>
+      'Đã chi đủ hạn mức — cần Hủy (VOID) phiếu chi cũ trước nếu muốn ghi lại';
 
   @override
   String get cashbookReceiptsEmpty =>
@@ -8592,6 +8647,19 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get invUnitCostField => 'Đơn giá vốn';
+
+  @override
+  String get invReceiptUnitCostRequiredField => 'Đơn giá nhập *';
+
+  @override
+  String get invUnitCostAutoHint => 'Tự lấy theo giá vốn hiện tại';
+
+  @override
+  String get invAllowZeroCostConfirmLabel =>
+      'Xác nhận nhập giá 0đ — thao tác này sẽ kéo giảm giá vốn bình quân gia quyền';
+
+  @override
+  String get invDocMaxLinesTooltip => 'Phiếu kho thủ công tối đa 100 dòng';
 
   @override
   String invProvisionalTotal(String amount) {

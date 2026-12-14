@@ -12,6 +12,7 @@ import 'package:pos_saas_app/features/auth/domain/entities/login_credentials.dar
 import 'package:pos_saas_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:pos_saas_app/features/inventory/data/dto/stock_document_dto.dart';
 import 'package:pos_saas_app/features/inventory/domain/entities/stock_document.dart';
+import 'package:pos_saas_app/features/inventory/domain/entities/stock_inputs.dart';
 import 'package:pos_saas_app/features/inventory/presentation/screens/inventory_management_screen.dart';
 import 'package:pos_saas_app/features/inventory/presentation/screens/inventory_documents_screen.dart';
 import 'package:pos_saas_app/features/inventory/presentation/screens/inventory_transactions_screen.dart';
@@ -814,6 +815,114 @@ void main() {
       await tester.pumpAndSettle();
       await _see(tester, find.text('Tên nguyên liệu dài trong phiếu chưa lưu'));
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'receipt line editor requires unitCost and zero-cost confirmation checkbox',
+    (tester) async {
+      StockLineInput? saved;
+      await _pump(
+        tester,
+        dialog: StockLineEditor(
+          type: StockDocumentType.receipt,
+          stockItemId: 'i1',
+          name: 'Cà phê hạt',
+          unit: 'kg',
+          onSave: (input) async {
+            saved = input;
+            return const Success(null);
+          },
+        ),
+      );
+      expect(_field(tester, 'stock-line-cost').controller!.text, isEmpty);
+      await tester.enterText(
+        find.byKey(const ValueKey('stock-line-quantity')),
+        '2',
+      );
+      await _tap(tester, find.text('Lưu dòng'));
+      expect(saved, isNull);
+      expect(
+        _field(tester, 'stock-line-cost').decoration!.errorText,
+        contains('đơn giá'),
+      );
+
+      // Enter 0 -> warning checkbox appears; must be checked to save.
+      await tester.enterText(
+        find.byKey(const ValueKey('stock-line-cost')),
+        '0',
+      );
+      await tester.pumpAndSettle();
+      final checkbox = find.byKey(const ValueKey('stock-line-allow-zero-cost'));
+      expect(checkbox, findsOneWidget);
+      await _tap(tester, find.text('Lưu dòng'));
+      expect(saved, isNull);
+
+      await _tap(tester, checkbox);
+      await _tap(tester, find.text('Lưu dòng'));
+      expect(saved, isNotNull);
+      expect(saved!.unitCost!.isZero, true);
+      expect(saved!.allowZeroCost, true);
+    },
+  );
+
+  testWidgets(
+    'issue line editor allows empty unitCost with auto-cost hint',
+    (tester) async {
+      StockLineInput? saved;
+      await _pump(
+        tester,
+        dialog: StockLineEditor(
+          type: StockDocumentType.issue,
+          stockItemId: 'i1',
+          name: 'Đường trắng',
+          unit: 'kg',
+          onSave: (input) async {
+            saved = input;
+            return const Success(null);
+          },
+        ),
+      );
+      expect(
+        _field(tester, 'stock-line-cost').decoration!.hintText,
+        contains('Tự lấy theo giá vốn hiện tại'),
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('stock-line-quantity')),
+        '3',
+      );
+      await _tap(tester, find.text('Lưu dòng'));
+      expect(saved, isNotNull);
+      expect(saved!.unitCost, isNull);
+      expect(saved!.allowZeroCost, false);
+    },
+  );
+
+  testWidgets(
+    'detail screen disables add-item button with tooltip at 100 lines',
+    (tester) async {
+      final hundred = [
+        for (var i = 0; i < 100; i++)
+          stockItemJson(id: 'si$i', ingredient: 'i$i'),
+      ];
+      final docs = FakeStockDocuments()
+        ..value = stockDetailJson(items: hundred);
+      await _pump(
+        tester,
+        docs: docs,
+        location: '/app/inventory/stock-documents/d1',
+      );
+      expect(
+        find.byTooltip('Phiếu kho thủ công tối đa 100 dòng'),
+        findsOneWidget,
+      );
+      final addBtn = tester.widget<ButtonStyleButton>(
+        find.ancestor(
+          of: find.text('Thêm hàng hóa'),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        ),
+      );
+      expect(addBtn.onPressed, isNull);
     },
   );
 }

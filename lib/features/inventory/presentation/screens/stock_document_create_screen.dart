@@ -7,6 +7,7 @@ import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../domain/entities/stock_numbers.dart';
+import '../../domain/policies/stock_document_validation.dart';
 import '../controllers/stock_document_create_controller.dart';
 import '../../domain/entities/stock_document.dart';
 import '../widgets/inventory_widgets.dart';
@@ -273,13 +274,20 @@ class _StockCreateWorkspaceState extends ConsumerState<_StockCreateWorkspace> {
                 l10n.invItemLinesCount(c.lines.length),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              OutlinedButton.icon(
-                onPressed:
-                    !c.editable || c.warehouse == null || c.lines.length >= 100
-                    ? null
-                    : () => _line(context, ref),
-                icon: const Icon(Icons.add),
-                label: Text(l10n.invAddItem),
+              Tooltip(
+                message: c.lines.length >= StockDocumentValidation.maxLines
+                    ? l10n.invDocMaxLinesTooltip
+                    : '',
+                child: OutlinedButton.icon(
+                  onPressed:
+                      !c.editable ||
+                          c.warehouse == null ||
+                          c.lines.length >= StockDocumentValidation.maxLines
+                      ? null
+                      : () => _line(context, ref),
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.invAddItem),
+                ),
               ),
             ],
           ),
@@ -326,7 +334,9 @@ String? _total(List<StockDraftLine> lines) {
   try {
     var cents = BigInt.zero;
     for (final line in lines) {
-      cents += stockLineCost(line.input.quantity, line.input.unitCost).cents;
+      final unitCost = line.input.unitCost;
+      if (unitCost == null) return null;
+      cents += stockLineCost(line.input.quantity, unitCost).cents;
     }
     return stockDisplay(
       StockMoney.parse(stockDecimal(cents, 2), integerDigits: 20),
@@ -431,11 +441,10 @@ class _LineRow extends StatelessWidget {
     final name = line.ingredient.ingredientName;
     final unit = line.ingredient.baseUnit;
     String? total;
-    if (showTotal) {
+    final unitCost = line.input.unitCost;
+    if (showTotal && unitCost != null) {
       try {
-        total = stockDisplay(
-          stockLineCost(line.input.quantity, line.input.unitCost),
-        );
+        total = stockDisplay(stockLineCost(line.input.quantity, unitCost));
       } on FormatException {
         total = null;
       }
@@ -464,8 +473,11 @@ class _LineRow extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '${inventoryAmount(line.input.quantity, unit)} × '
-                    '${stockDisplay(line.input.unitCost)}',
+                    unitCost == null
+                        ? '${inventoryAmount(line.input.quantity, unit)} · '
+                              '${l10n.invUnitCostAutoHint}'
+                        : '${inventoryAmount(line.input.quantity, unit)} × '
+                              '${stockDisplay(unitCost)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),

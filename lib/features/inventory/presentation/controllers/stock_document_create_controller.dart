@@ -168,8 +168,17 @@ class StockDocumentCreateController extends InventoryController {
     )) {
       errors['ingredientId'] = currentL10n.invErrItemAlreadyInDoc;
     }
-    if (index == null && _lines.length >= 100) {
-      errors['items'] = currentL10n.invErrCreateMaxLines;
+    if (index == null && _lines.length >= StockDocumentValidation.maxLines) {
+      errors['items'] = currentL10n.errStockDocumentLineLimitExceeded;
+    }
+    if (errors.isEmpty) {
+      errors.addAll(
+        StockDocumentValidation.draftTotals(
+          _lines.map((r) => r.input).toList(),
+          input,
+          index: index,
+        ),
+      );
     }
     if (errors.isNotEmpty) return Error(InventoryController.invalid(errors));
     final row = StockDraftLine(ingredient, input);

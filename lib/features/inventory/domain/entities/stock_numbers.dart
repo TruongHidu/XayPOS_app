@@ -39,6 +39,15 @@ class StockMoney {
       StockMoney._(_scaled(value, 2, integerDigits));
   factory StockMoney.unitCost(String value) =>
       StockMoney.parse(value.trim().isEmpty ? '0' : value, integerDigits: 12);
+
+  /// Parses an optional unit cost string, returning `null` when empty/blank
+  /// instead of defaulting to zero.
+  static StockMoney? parseOptionalUnitCost(String value) {
+    if (value.trim().isEmpty) return null;
+    return StockMoney.parse(value, integerDigits: 12);
+  }
+
+  bool get isZero => cents == BigInt.zero;
   bool get validUnitCost => cents <= BigInt.parse('99999999999999');
   num toUnitCostNumber() {
     if (!validUnitCost) throw const FormatException('Đơn giá vượt giới hạn.');

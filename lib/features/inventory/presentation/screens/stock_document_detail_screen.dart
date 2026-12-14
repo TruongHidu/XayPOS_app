@@ -9,6 +9,7 @@ import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../domain/entities/stock_document.dart';
 import '../../domain/entities/stock_inputs.dart';
+import '../../domain/policies/stock_document_validation.dart';
 import '../widgets/inventory_widgets.dart';
 import '../widgets/stock_widgets.dart';
 import '../widgets/stock_document_forms.dart';
@@ -271,6 +272,10 @@ Future<void> _editLine(
           ? null
           : c.document!.items.where((r) => r.id == itemId).firstOrNull;
   if (itemId != null && row == null) return;
+  if (itemId == null &&
+      baseline.items.length >= StockDocumentValidation.maxLines) {
+    return;
+  }
   final ingredient = row != null
       ? null
       : await pickStockIngredient(
@@ -487,12 +492,19 @@ class _StockDetailBody extends ConsumerWidget {
                       : null,
                   child: Text(l10n.invEditNote),
                 ),
-                OutlinedButton.icon(
-                  onPressed: c.editable
-                      ? () => _editLine(context, ref, id)
-                      : null,
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.invAddItem),
+                Tooltip(
+                  message: d.items.length >= StockDocumentValidation.maxLines
+                      ? l10n.invDocMaxLinesTooltip
+                      : '',
+                  child: OutlinedButton.icon(
+                    onPressed:
+                        c.editable &&
+                            d.items.length < StockDocumentValidation.maxLines
+                        ? () => _editLine(context, ref, id)
+                        : null,
+                    icon: const Icon(Icons.add),
+                    label: Text(l10n.invAddItem),
+                  ),
                 ),
                 FilledButton.icon(
                   onPressed: c.editable && d.items.isNotEmpty

@@ -6,13 +6,15 @@ class StockLineInput {
   const StockLineInput({
     required this.stockItemId,
     required this.quantity,
-    required this.unitCost,
+    this.unitCost,
+    this.allowZeroCost = false,
     this.direction,
     this.note,
   });
   final String stockItemId;
   final InventoryQuantity quantity;
-  final StockMoney unitCost;
+  final StockMoney? unitCost;
+  final bool allowZeroCost;
   final AdjustmentDirection? direction;
   final String? note;
 }

@@ -1,5 +1,6 @@
 import '../../../reports/domain/entities/report_money.dart';
 import '../entities/cashbook_enums.dart';
+import '../entities/cashbook_records.dart';
 
 /// Field limits mirrored from the backend so most mistakes never leave the form.
 abstract final class ExpenseLimits {
@@ -52,6 +53,7 @@ Map<String, String> validateExpenseDraft({
   required DateTime? expenseAt,
   required DateTime now,
   String? stockDocumentId,
+  CashbookStockReceipt? linkedReceipt,
   String referenceNo = '',
   String payeeName = '',
   String note = '',
@@ -67,10 +69,22 @@ Map<String, String> validateExpenseDraft({
   } else if (expenseAt.isAfter(now)) {
     errors['expenseAt'] = 'Thời điểm chi không được ở tương lai.';
   }
-  if (stockDocumentId != null &&
+  final effectiveStockDocumentId =
+      stockDocumentId ?? linkedReceipt?.stockDocumentId;
+  if (effectiveStockDocumentId != null &&
       categoryCode != CashbookCategoryCodes.ingredientPurchase) {
     errors['stockDocumentId'] =
         'Chỉ khoản chi mua nguyên liệu mới liên kết được phiếu nhập.';
+  } else if (linkedReceipt != null) {
+    if (linkedReceipt.isZeroTotal) {
+      errors['stockDocumentId'] =
+          'Không thể tạo phiếu chi liên kết với phiếu nhập có tổng giá trị bằng 0.';
+    } else if (amount.value != null &&
+        linkedReceipt.remainingExpenseLimit != null &&
+        amount.value! > linkedReceipt.remainingExpenseLimit!) {
+      errors['amount'] =
+          'Số tiền vượt hạn mức còn lại của phiếu nhập. Hãy giảm số tiền hoặc hủy (VOID) phiếu chi cũ trước để giải phóng hạn mức.';
+    }
   }
   if (referenceNo.trim().length > ExpenseLimits.referenceNo) {
     errors['referenceNo'] =

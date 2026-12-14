@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart' show currentSessionProvider;
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import '../../domain/entities/cashbook_enums.dart';
@@ -89,6 +91,7 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
     expenseAt: _instant,
     now: DateTime.now().add(const Duration(minutes: 1)),
     stockDocumentId: _receipt?.stockDocumentId,
+    linkedReceipt: _receipt,
     referenceNo: _reference.text,
     payeeName: _payee.text,
     note: _note.text,
@@ -344,10 +347,19 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
                 error: _errors['stockDocumentId'],
                 onPick: busy ? null : _pickReceipt,
                 onClear: busy ? null : () => setState(() => _receipt = null),
-                onUseValue: busy || receipt == null
+                onUseValue:
+                    busy ||
+                        receipt == null ||
+                        receipt.isZeroTotal ||
+                        receipt.isFullyExpensed
                     ? null
-                    : () =>
-                          _amount.text = cashbookAmountInput(receipt.totalCost),
+                    : () {
+                        final suggested =
+                            receipt.remainingExpenseLimit ?? receipt.totalCost;
+                        if (suggested.isPositive) {
+                          _amount.text = cashbookAmountInput(suggested);
+                        }
+                      },
               ),
             ],
             const SizedBox(height: 16),
@@ -463,12 +475,15 @@ class _ReceiptField extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final receipt = this.receipt;
+    final remaining = receipt == null ? null : receiptRemaining(receipt);
+    final warningTone = context.tone(AppTone.warning);
     return InputDecorator(
       decoration: InputDecoration(
         labelText: l10n.cashbookLinkedReceiptLabel,
         border: const OutlineInputBorder(),
         errorText: error,
         helperText: l10n.cashbookLinkedReceiptHelper,
+        helperMaxLines: 3,
       ),
       child: receipt == null
           ? Align(
@@ -505,9 +520,32 @@ class _ReceiptField extends StatelessWidget {
                   ),
                   style: theme.textTheme.bodySmall,
                 ),
+                if (remaining != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.xs),
+                    child: Text(
+                      l10n.cashbookReceiptRemainingPrefix(remaining),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: receipt.isFullyExpensed
+                            ? warningTone.foreground
+                            : theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                if (receipt.isFullyExpensed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.xs),
+                    child: Text(
+                      l10n.cashbookReceiptLimitReachedNote,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: warningTone.foreground,
+                      ),
+                    ),
+                  ),
                 if (receipt.currencyUnknown)
                   Padding(
-                    padding: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.only(top: AppSpacing.xs),
                     child: Text(
                       l10n.cashbookLegacyReceiptCurrencyNote,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -516,8 +554,13 @@ class _ReceiptField extends StatelessWidget {
                     ),
                   ),
                 TextButton(
+                  key: const ValueKey('expense-form-use-receipt-value'),
                   onPressed: onUseValue,
-                  child: Text(l10n.cashbookUseReceiptValueBtn),
+                  child: Text(
+                    remaining != null
+                        ? l10n.cashbookUseRemainingValueBtn
+                        : l10n.cashbookUseReceiptValueBtn,
+                  ),
                 ),
               ],
             ),

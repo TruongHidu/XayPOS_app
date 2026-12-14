@@ -196,6 +196,10 @@ class StockDocumentDetailController extends InventoryController {
       );
     }
     if (itemId == null &&
+        baseline.items.length >= StockDocumentValidation.maxLines) {
+      errors['items'] = currentL10n.errStockDocumentLineLimitExceeded;
+    }
+    if (itemId == null &&
         baseline.items.any((r) => r.stockItemId == line.stockItemId)) {
       errors['ingredientId'] = currentL10n.invErrItemAlreadyInDoc;
     }

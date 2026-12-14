@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/l10n/app_l10n.dart';
+import '../../../reports/domain/entities/report_money.dart';
 import '../../../reports/domain/entities/report_page.dart';
 import '../../domain/entities/cashbook_records.dart';
 import 'cashbook_common.dart';
 import 'cashbook_format.dart';
-import '../../../../app/theme/app_tokens.dart';
 
 /// A receipt's value with its unit; an UNKNOWN currency gets no unit at all.
 String receiptMoney(CashbookStockReceipt receipt) => receipt.currencyUnknown
@@ -16,8 +18,14 @@ String receiptRecorded(CashbookStockReceipt receipt) {
   return recorded == null ? '—' : cashbookMoney(recorded, receipt.currencyCode);
 }
 
-/// Receipts to link a voucher to. There is deliberately no "remaining" figure:
-/// the backend does not cap vouchers by receipt value, so a balance would lie.
+String? receiptRemaining(CashbookStockReceipt receipt) {
+  final remaining = receipt.remainingExpenseLimit;
+  if (remaining == null) return null;
+  final display = remaining.isNegative ? ReportMoney.zero : remaining;
+  return cashbookMoney(display, receipt.currencyCode);
+}
+
+/// Confirmed stock receipts that can be linked to an expense voucher.
 class StockReceiptPickList extends StatelessWidget {
   const StockReceiptPickList({
     super.key,
@@ -45,7 +53,7 @@ class StockReceiptPickList extends StatelessWidget {
             key: ValueKey(receipt.stockDocumentId),
             receipt: receipt,
             timezone: timezone,
-            onTap: () => onPick(receipt),
+            onTap: receipt.isZeroTotal ? null : () => onPick(receipt),
           ),
       ],
     );
@@ -62,15 +70,19 @@ class _ReceiptRow extends StatelessWidget {
 
   final CashbookStockReceipt receipt;
   final String timezone;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+      color: colors.onSurfaceVariant,
     );
+    final disabled = onTap == null;
+    final remaining = receiptRemaining(receipt);
+    final warningTone = context.tone(AppTone.warning);
     return Column(
       children: [
         InkWell(
@@ -86,12 +98,14 @@ class _ReceiptRow extends StatelessWidget {
                     Expanded(
                       child: Text(
                         receipt.documentCode,
-                        style: theme.textTheme.titleSmall,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: disabled ? colors.onSurfaceVariant : null,
+                        ),
                       ),
                     ),
                     if (receipt.currencyUnknown)
-                      CashbookBadge.unknownCurrency(theme.colorScheme, l10n),
-                    const Icon(Icons.chevron_right),
+                      CashbookBadge.unknownCurrency(colors, l10n),
+                    if (!disabled) const Icon(Icons.chevron_right),
                   ],
                 ),
                 Text(
@@ -106,16 +120,52 @@ class _ReceiptRow extends StatelessWidget {
                   spacing: 16,
                   runSpacing: 4,
                   children: [
-                    Text(l10n.cashbookReceiptValuePrefix(receiptMoney(receipt))),
+                    Text(
+                      l10n.cashbookReceiptValuePrefix(receiptMoney(receipt)),
+                      style: disabled ? muted : null,
+                    ),
                     Text(
                       l10n.cashbookReceiptRecordedPrefix(
                         receiptRecorded(receipt),
                         receipt.linkedPostedExpenseCount,
                       ),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style: disabled
+                          ? muted
+                          : const TextStyle(fontWeight: FontWeight.w600),
                     ),
+                    if (!disabled && remaining != null)
+                      Text(
+                        l10n.cashbookReceiptRemainingPrefix(remaining),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: receipt.isFullyExpensed
+                              ? warningTone.foreground
+                              : colors.primary,
+                        ),
+                      ),
                   ],
                 ),
+                if (receipt.isZeroTotal)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.xs),
+                    child: Text(
+                      l10n.cashbookReceiptZeroTotalNote,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: warningTone.foreground,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  )
+                else if (receipt.isFullyExpensed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.xs),
+                    child: Text(
+                      l10n.cashbookReceiptLimitReachedNote,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: warningTone.foreground,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

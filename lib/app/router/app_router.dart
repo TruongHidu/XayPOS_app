@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -42,6 +43,9 @@ import '../providers.dart';
 import 'app_routes.dart';
 import 'route_guard.dart';
 
+Page<void> _shellPage(GoRouterState state, Widget child) =>
+    NoTransitionPage<void>(key: state.pageKey, child: child);
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final authController = ref.read(authControllerProvider);
   final guard = RouteGuard(authController);
@@ -57,9 +61,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: AppRoutes.kitchen,
-        builder: (context, state) => const AppShell(
-          initialSection: 'kitchen-display',
-          child: KitchenDisplayScreen(),
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          const AppShell(
+            initialSection: 'kitchen-display',
+            child: KitchenDisplayScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -68,15 +75,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.orders,
-        builder: (context, state) => AppShell(
-          initialSection: 'orders',
-          child: OrderListScreen(
-            sessionId: state.uri.queryParameters['tableSessionId'],
-            initialServiceType: ServiceType.values
-                .where(
-                  (t) => t.code == state.uri.queryParameters['serviceType'],
-                )
-                .firstOrNull,
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          AppShell(
+            initialSection: 'orders',
+            child: OrderListScreen(
+              sessionId: state.uri.queryParameters['tableSessionId'],
+              initialServiceType: ServiceType.values
+                  .where(
+                    (t) => t.code == state.uri.queryParameters['serviceType'],
+                  )
+                  .firstOrNull,
+            ),
           ),
         ),
         routes: [
@@ -118,9 +128,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.takeaway,
-        builder: (context, state) => const AppShell(
-          initialSection: 'takeaway-orders',
-          child: TakeawayOrdersScreen(),
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          const AppShell(
+            initialSection: 'takeaway-orders',
+            child: TakeawayOrdersScreen(),
+          ),
         ),
         routes: [
           GoRoute(
@@ -163,13 +176,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.orderCreate,
         onExit: (context, state) =>
             ref.read(orderExitGuardProvider).allow(context),
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final params = state.uri.queryParameters;
           final isComposing =
               params.containsKey('serviceType') ||
               params.containsKey('tableId') ||
               params.containsKey('tableSessionId');
-          return AppShell(
+          final child = AppShell(
             initialSection: 'order-create',
             showAppBar: !isComposing,
             child: isComposing
@@ -180,6 +193,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   )
                 : const OrderServiceContextScreen(),
           );
+          return isComposing
+              ? MaterialPage<void>(key: state.pageKey, child: child)
+              : _shellPage(state, child);
         },
         routes: [
           GoRoute(
@@ -223,11 +239,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.tables,
-        builder: (context, state) => const AppShell(initialSection: 'tables'),
+        pageBuilder: (context, state) =>
+            _shellPage(state, const AppShell(initialSection: 'tables')),
       ),
       GoRoute(
         path: AppRoutes.menu,
-        builder: (context, state) => const AppShell(initialSection: 'menu'),
+        pageBuilder: (context, state) =>
+            _shellPage(state, const AppShell(initialSection: 'menu')),
       ),
       GoRoute(
         path: AppRoutes.recipe,
@@ -242,40 +260,54 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/app/staff',
-        builder: (context, state) => const AppShell(initialSection: 'staff'),
+        pageBuilder: (context, state) =>
+            _shellPage(state, const AppShell(initialSection: 'staff')),
       ),
       GoRoute(
         path: AppRoutes.overview,
-        builder: (context, state) => const AppShell(initialSection: 'overview'),
+        pageBuilder: (context, state) =>
+            _shellPage(state, const AppShell(initialSection: 'overview')),
       ),
       GoRoute(
         path: AppRoutes.dailyRevenue,
-        builder: (context, state) => const AppShell(
-          initialSection: 'daily-revenue',
-          child: DailyRevenueScreen(),
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          const AppShell(
+            initialSection: 'daily-revenue',
+            child: DailyRevenueScreen(),
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.reports,
-        builder: (context, state) => const AppShell(
-          initialSection: 'reports',
-          actions: [ReportFilterAction()],
-          child: ReportsScreen(),
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          const AppShell(
+            initialSection: 'reports',
+            actions: [ReportFilterAction()],
+            child: ReportsScreen(),
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.referenceMargin,
-        builder: (context, state) => const AppShell(
-          initialSection: 'reference-margin-reports',
-          child: ReferenceMarginReportsScreen(),
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          const AppShell(
+            initialSection: 'reference-margin-reports',
+            child: ReferenceMarginReportsScreen(),
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.cashbook,
-        builder: (context, state) => const AppShell(
-          initialSection: 'cashbook',
-          actions: [CashbookFilterAction()],
-          child: CashbookScreen(),
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          const AppShell(
+            initialSection: 'cashbook',
+            actions: [CashbookFilterAction()],
+            child: CashbookScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -301,9 +333,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.inventoryBalances,
-        builder: (context, state) => const AppShell(
-          initialSection: 'inventory',
-          child: InventoryBalancesScreen(),
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          const AppShell(
+            initialSection: 'inventory',
+            child: InventoryBalancesScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -316,30 +351,42 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.inventoryDocuments,
-        builder: (context, state) => const AppShell(
-          initialSection: 'inventory-documents',
-          child: InventoryDocumentsScreen(),
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          const AppShell(
+            initialSection: 'inventory-documents',
+            child: InventoryDocumentsScreen(),
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.inventoryLowStock,
-        builder: (context, state) => const AppShell(
-          initialSection: 'inventory',
-          child: InventoryLowStockScreen(),
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          const AppShell(
+            initialSection: 'inventory',
+            child: InventoryLowStockScreen(),
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.inventoryAlerts,
-        builder: (context, state) => const AppShell(
-          initialSection: 'inventory-alerts',
-          child: InventoryAlertsScreen(),
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          const AppShell(
+            initialSection: 'inventory-alerts',
+            child: InventoryAlertsScreen(),
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.inventoryAudits,
-        builder: (context, state) => const AppShell(
-          initialSection: 'inventory-audits',
-          child: InventoryAuditsScreen(),
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          const AppShell(
+            initialSection: 'inventory-audits',
+            child: InventoryAuditsScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -423,13 +470,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       GoRoute(
         path: AppRoutes.settings,
-        builder: (context, state) =>
-            const AppShell(initialSection: 'settings', child: SettingsScreen()),
+        pageBuilder: (context, state) => _shellPage(
+          state,
+          const AppShell(initialSection: 'settings', child: SettingsScreen()),
+        ),
       ),
       // ── Unified application shell ─────────────────────────
       GoRoute(
         path: AppRoutes.appHome,
-        builder: (context, state) => const AppShell(),
+        pageBuilder: (context, state) => _shellPage(state, const AppShell()),
       ),
 
       // ── Access message screens ─────────────────────────────

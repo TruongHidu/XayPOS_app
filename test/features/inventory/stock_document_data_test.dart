@@ -7,6 +7,7 @@ import 'package:pos_saas_app/core/result/result.dart';
 import 'package:pos_saas_app/features/inventory/data/data_sources/stock_document_remote_data_source.dart';
 import 'package:pos_saas_app/features/inventory/data/dto/stock_json.dart';
 import 'package:pos_saas_app/features/inventory/data/dto/stock_document_dto.dart';
+import 'package:pos_saas_app/features/inventory/data/dto/stock_document_requests.dart';
 import 'package:pos_saas_app/features/inventory/data/repositories/stock_document_repository_impl.dart';
 import 'package:pos_saas_app/features/inventory/domain/entities/inventory_quantity.dart';
 import 'package:pos_saas_app/features/inventory/domain/entities/stock_document.dart';
@@ -450,6 +451,137 @@ void main() {
       );
     },
   );
+
+  test(
+    'receipt requires unitCost and zero-cost confirmation; issue/adjustment allow null unitCost; request serializes allowZeroCost only when true',
+    () {
+      expect(
+        StockDocumentValidation.line(
+          StockDocumentType.receipt,
+          stockLine(cost: null),
+        ).containsKey('unitCost'),
+        true,
+      );
+      expect(
+        StockDocumentValidation.line(
+          StockDocumentType.receipt,
+          stockLine(cost: '0'),
+        ).containsKey('allowZeroCost'),
+        true,
+      );
+      expect(
+        StockDocumentValidation.line(
+          StockDocumentType.receipt,
+          stockLine(cost: '0', allowZeroCost: true),
+        ),
+        isEmpty,
+      );
+      expect(
+        StockDocumentValidation.line(
+          StockDocumentType.issue,
+          stockLine(cost: null),
+        ),
+        isEmpty,
+      );
+      expect(
+        StockDocumentValidation.line(
+          StockDocumentType.adjustment,
+          stockLine(cost: null, direction: AdjustmentDirection.increase),
+        ),
+        isEmpty,
+      );
+
+      final zeroConfirmed = StockDocumentRequests.line(
+        stockLine(cost: '0', allowZeroCost: true),
+      );
+      expect(zeroConfirmed['unitCost'], 0);
+      expect(zeroConfirmed['allowZeroCost'], true);
+
+      final normal = StockDocumentRequests.line(stockLine(cost: '150'));
+      expect(normal['unitCost'], 150);
+      expect(normal.containsKey('allowZeroCost'), false);
+
+      final autoCost = StockDocumentRequests.line(stockLine(cost: null));
+      expect(autoCost['unitCost'], isNull);
+      expect(autoCost.containsKey('allowZeroCost'), false);
+    },
+  );
+
+  test('line and document total overflow detected client-side', () {
+    // 999999999999.99 * 1000 = 999,999,999,999,990.00 > 99,999,999,999,999.99
+    final lineOverflow = StockDocumentValidation.line(
+      StockDocumentType.receipt,
+      stockLine(quantity: '1000', cost: '999999999999.99'),
+    );
+    expect(lineOverflow.containsKey('unitCost'), true);
+
+    // 101 lines rejected
+    final tooMany = StockDocumentValidation.create(
+      CreateStockDocumentInput(
+        type: StockDocumentType.receipt,
+        warehouseId: 'w1',
+        items: [for (var i = 0; i < 101; i++) stockLine(id: 'i$i')],
+      ),
+    );
+    expect(tooMany.containsKey('items'), true);
+  });
+
+  test('new inventory and warehouse error codes map with proper type and message', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://stock.invalid'));
+    addTearDown(dio.close);
+    var status = 400;
+    var code = 'RECEIPT_UNIT_COST_REQUIRED';
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (r, h) => h.reject(
+          DioException(
+            requestOptions: r,
+            type: DioExceptionType.badResponse,
+            response: Response(
+              requestOptions: r,
+              statusCode: status,
+              data: jsonEncode({'code': code, 'message': 'raw'}),
+            ),
+          ),
+        ),
+      ),
+    );
+    final repo = StockDocumentRepositoryImpl(
+      StockDocumentRemoteDataSource(dio),
+    );
+    for (final entry in const {
+      'RECEIPT_UNIT_COST_REQUIRED': (400, FailureType.validation, 'đơn giá'),
+      'RECEIPT_ZERO_COST_CONFIRMATION_REQUIRED': (
+        400,
+        FailureType.validation,
+        '0đ',
+      ),
+      'STOCK_DOCUMENT_AMOUNT_OUT_OF_RANGE': (
+        400,
+        FailureType.validation,
+        'giới hạn',
+      ),
+      'STOCK_DOCUMENT_LINE_LIMIT_EXCEEDED': (
+        400,
+        FailureType.validation,
+        '100',
+      ),
+      'WAREHOUSE_HAS_DRAFT_DOCUMENTS': (409, FailureType.conflict, 'Nháp'),
+      'WAREHOUSE_HAS_ACTIVE_STOCK_AUDIT': (
+        409,
+        FailureType.conflict,
+        'kiểm kho',
+      ),
+    }.entries) {
+      code = entry.key;
+      status = entry.value.$1;
+      final res =
+          await repo.addItem('d1', StockDocumentLineInput(1, stockLine()))
+              as Error;
+      expect(res.failure.type, entry.value.$2, reason: code);
+      expect(res.failure.message, contains(entry.value.$3), reason: code);
+    }
+  });
 }
 
 class _StockAdapter implements HttpClientAdapter {

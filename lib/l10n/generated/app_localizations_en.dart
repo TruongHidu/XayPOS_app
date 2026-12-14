@@ -808,15 +808,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errStockTrackingChangeNotAllowed =>
-      'Cannot change stock tracking mode while the dish has stock, reservations, or draft documents.';
+      'Cannot change stock tracking mode while the dish has stock, reservations, draft documents, or is in an active stock audit.';
 
   @override
   String get errStockItemUnitChangeNotAllowed =>
-      'Cannot change unit while the item has stock, reservations, or draft documents.';
+      'Cannot change unit while the item has stock, reservations, draft documents, or is in an active stock audit.';
 
   @override
   String get errStockItemDeleteNotAllowed =>
-      'Cannot delete while the item has stock, reservations, or draft documents.';
+      'Cannot delete while the item has stock, reservations, draft documents, or is in an active stock audit.';
+
+  @override
+  String get errReceiptUnitCostRequired =>
+      'Please enter the receipt unit cost.';
+
+  @override
+  String get errReceiptZeroCostConfirmationRequired =>
+      'Zero unit cost requires confirmation (free/promotional item) before saving.';
+
+  @override
+  String get errStockDocumentAmountOutOfRange =>
+      'Quantity or line/document total exceeds the allowed limit.';
+
+  @override
+  String get errStockDocumentLineLimitExceeded =>
+      'Each manual stock document can contain at most 100 line items.';
+
+  @override
+  String get errWarehouseHasDraftDocuments =>
+      'Cannot disable or delete warehouse while it still has draft stock documents. Confirm or cancel draft documents first.';
+
+  @override
+  String get errWarehouseHasActiveStockAudit =>
+      'Cannot disable or delete warehouse while it has an active stock audit (Draft or Counting). Complete or cancel the audit first.';
+
+  @override
+  String get errIngredientHasDraftDocuments =>
+      'Ingredient is included in a draft stock document and cannot be modified or deleted yet.';
+
+  @override
+  String get errIngredientInActiveStockAudit =>
+      'Ingredient is currently being counted in an active stock audit and cannot be modified or deleted yet.';
+
+  @override
+  String get errStockReceiptZeroTotal =>
+      'Cannot create an expense voucher linked to a stock receipt with zero total value.';
+
+  @override
+  String get errCashbookExpenseExceedsReceiptTotal =>
+      'Total linked expenses exceed the stock receipt value. Lower the amount or void an existing expense voucher first to free up the limit.';
 
   @override
   String get errInvalidStockItemReference =>
@@ -6212,7 +6252,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cashbookLinkedReceiptHelper =>
-      'Optional. Multiple expenses can be linked to one receipt.';
+      'Optional. Posted expenses cannot exceed receipt value; void an incorrect voucher first to free up the limit.';
 
   @override
   String get cashbookPickReceiptBtn => 'Select receipt';
@@ -6231,6 +6271,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cashbookUseReceiptValueBtn => 'Use receipt value as amount';
+
+  @override
+  String get cashbookUseRemainingValueBtn => 'Use remaining allowed amount';
+
+  @override
+  String cashbookReceiptRemainingPrefix(String remaining) {
+    return 'Remaining limit: $remaining';
+  }
+
+  @override
+  String get cashbookReceiptZeroTotalNote =>
+      'Zero-value receipt cannot be linked to an expense';
+
+  @override
+  String get cashbookReceiptLimitReachedNote =>
+      'Limit reached — void an existing expense voucher first to record again';
 
   @override
   String get cashbookReceiptsEmpty =>
@@ -8636,6 +8692,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get invUnitCostField => 'Unit cost';
+
+  @override
+  String get invReceiptUnitCostRequiredField => 'Receipt unit cost *';
+
+  @override
+  String get invUnitCostAutoHint => 'Auto-filled from current unit cost';
+
+  @override
+  String get invAllowZeroCostConfirmLabel =>
+      'Confirm 0 unit cost — this will lower the weighted average cost';
+
+  @override
+  String get invDocMaxLinesTooltip =>
+      'Manual stock documents can have at most 100 lines';
 
   @override
   String invProvisionalTotal(String amount) {

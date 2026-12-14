@@ -1427,20 +1427,80 @@ abstract class AppLocalizations {
   /// No description provided for @errStockTrackingChangeNotAllowed.
   ///
   /// In vi, this message translates to:
-  /// **'Chưa thể đổi chế độ tồn kho vì món còn tồn, đang được giữ hoặc có phiếu kho nháp. Hãy xử lý trước rồi tải lại.'**
+  /// **'Chưa thể đổi chế độ tồn kho vì món còn tồn, đang được giữ, có phiếu kho nháp hoặc đang nằm trong phiên kiểm kho đang đếm. Hãy xử lý trước rồi tải lại.'**
   String get errStockTrackingChangeNotAllowed;
 
   /// No description provided for @errStockItemUnitChangeNotAllowed.
   ///
   /// In vi, this message translates to:
-  /// **'Chưa thể đổi đơn vị vì hàng hóa còn tồn, đang được giữ hoặc có phiếu kho nháp. Hãy xử lý trước rồi tải lại.'**
+  /// **'Chưa thể đổi đơn vị vì hàng hóa còn tồn, đang được giữ, có phiếu kho nháp hoặc đang nằm trong phiên kiểm kho đang đếm. Hãy xử lý trước rồi tải lại.'**
   String get errStockItemUnitChangeNotAllowed;
 
   /// No description provided for @errStockItemDeleteNotAllowed.
   ///
   /// In vi, this message translates to:
-  /// **'Chưa thể xóa vì hàng hóa còn tồn, đang được giữ hoặc có phiếu kho nháp. Hãy xử lý trước rồi tải lại.'**
+  /// **'Chưa thể xóa vì hàng hóa còn tồn, đang được giữ, có phiếu kho nháp hoặc đang nằm trong phiên kiểm kho đang đếm. Hãy xử lý trước rồi tải lại.'**
   String get errStockItemDeleteNotAllowed;
+
+  /// No description provided for @errReceiptUnitCostRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập đơn giá nhập kho.'**
+  String get errReceiptUnitCostRequired;
+
+  /// No description provided for @errReceiptZeroCostConfirmationRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đơn giá nhập bằng 0đ cần được xác nhận (hàng tặng/0đ) trước khi lưu.'**
+  String get errReceiptZeroCostConfirmationRequired;
+
+  /// No description provided for @errStockDocumentAmountOutOfRange.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số lượng hoặc thành tiền vượt quá giới hạn cho phép.'**
+  String get errStockDocumentAmountOutOfRange;
+
+  /// No description provided for @errStockDocumentLineLimitExceeded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mỗi phiếu kho thủ công chỉ được tối đa 100 mặt hàng.'**
+  String get errStockDocumentLineLimitExceeded;
+
+  /// No description provided for @errWarehouseHasDraftDocuments.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể tắt/xóa kho vì vẫn còn phiếu kho ở trạng thái Nháp. Hãy xác nhận hoặc hủy các phiếu nháp trước.'**
+  String get errWarehouseHasDraftDocuments;
+
+  /// No description provided for @errWarehouseHasActiveStockAudit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể tắt/xóa kho vì đang có phiên kiểm kho (Nháp hoặc Đang đếm). Hãy hoàn tất hoặc hủy phiên kiểm kho trước.'**
+  String get errWarehouseHasActiveStockAudit;
+
+  /// No description provided for @errIngredientHasDraftDocuments.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nguyên liệu đang nằm trong phiếu kho Nháp, chưa thể thay đổi hoặc xóa.'**
+  String get errIngredientHasDraftDocuments;
+
+  /// No description provided for @errIngredientInActiveStockAudit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nguyên liệu đang được kiểm kho (Đang đếm), chưa thể thay đổi hoặc xóa.'**
+  String get errIngredientInActiveStockAudit;
+
+  /// No description provided for @errStockReceiptZeroTotal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể tạo phiếu chi liên kết với phiếu nhập có tổng giá trị bằng 0.'**
+  String get errStockReceiptZeroTotal;
+
+  /// No description provided for @errCashbookExpenseExceedsReceiptTotal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng số tiền chi vượt quá giá trị phiếu nhập. Hãy giảm số tiền hoặc hủy (VOID) phiếu chi cũ trước để giải phóng hạn mức.'**
+  String get errCashbookExpenseExceedsReceiptTotal;
 
   /// No description provided for @errInvalidStockItemReference.
   ///
@@ -10595,7 +10655,7 @@ abstract class AppLocalizations {
   /// No description provided for @cashbookLinkedReceiptHelper.
   ///
   /// In vi, this message translates to:
-  /// **'Không bắt buộc. Có thể ghi nhiều lần chi cho một phiếu.'**
+  /// **'Không bắt buộc. Tổng các phiếu chi Đã ghi không vượt quá giá trị phiếu nhập; nếu nhập nhầm cần Hủy (VOID) phiếu chi cũ trước để giải phóng hạn mức.'**
   String get cashbookLinkedReceiptHelper;
 
   /// No description provided for @cashbookPickReceiptBtn.
@@ -10627,6 +10687,30 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Dùng giá trị phiếu làm số tiền'**
   String get cashbookUseReceiptValueBtn;
+
+  /// No description provided for @cashbookUseRemainingValueBtn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng số tiền còn được chi'**
+  String get cashbookUseRemainingValueBtn;
+
+  /// No description provided for @cashbookReceiptRemainingPrefix.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn được chi: {remaining}'**
+  String cashbookReceiptRemainingPrefix(String remaining);
+
+  /// No description provided for @cashbookReceiptZeroTotalNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiếu nhập 0đ không thể tạo phiếu chi'**
+  String get cashbookReceiptZeroTotalNote;
+
+  /// No description provided for @cashbookReceiptLimitReachedNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã chi đủ hạn mức — cần Hủy (VOID) phiếu chi cũ trước nếu muốn ghi lại'**
+  String get cashbookReceiptLimitReachedNote;
 
   /// No description provided for @cashbookReceiptsEmpty.
   ///
@@ -14705,6 +14789,30 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đơn giá vốn'**
   String get invUnitCostField;
+
+  /// No description provided for @invReceiptUnitCostRequiredField.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đơn giá nhập *'**
+  String get invReceiptUnitCostRequiredField;
+
+  /// No description provided for @invUnitCostAutoHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự lấy theo giá vốn hiện tại'**
+  String get invUnitCostAutoHint;
+
+  /// No description provided for @invAllowZeroCostConfirmLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận nhập giá 0đ — thao tác này sẽ kéo giảm giá vốn bình quân gia quyền'**
+  String get invAllowZeroCostConfirmLabel;
+
+  /// No description provided for @invDocMaxLinesTooltip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiếu kho thủ công tối đa 100 dòng'**
+  String get invDocMaxLinesTooltip;
 
   /// No description provided for @invProvisionalTotal.
   ///

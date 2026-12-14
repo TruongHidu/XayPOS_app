@@ -9,6 +9,7 @@ import 'package:pos_saas_app/features/cashbook/data/repositories/cashbook_result
 import 'package:pos_saas_app/features/cashbook/domain/entities/cashbook_enums.dart';
 import 'package:pos_saas_app/features/cashbook/domain/entities/cashbook_filters.dart';
 import 'package:pos_saas_app/features/cashbook/domain/entities/cashbook_inputs.dart';
+import 'package:pos_saas_app/features/cashbook/domain/entities/cashbook_records.dart';
 import 'package:pos_saas_app/features/cashbook/domain/policies/expense_validation.dart';
 import 'package:pos_saas_app/features/reports/domain/entities/report_date.dart';
 import 'package:pos_saas_app/features/reports/domain/entities/report_money.dart';
@@ -169,4 +170,82 @@ void main() {
       expect(failure.message, contains('vừa được thay đổi'));
     },
   );
+
+  group('stock receipt expense cap and 409 codes', () {
+    CashbookStockReceipt makeReceipt({
+      required int total,
+      int? recorded,
+      CashbookCurrencyStatus status = CashbookCurrencyStatus.known,
+    }) => CashbookStockReceipt(
+      stockDocumentId: 'doc-1',
+      documentCode: 'PN-01',
+      warehouseId: 'w1',
+      warehouseName: 'Kho chính',
+      confirmedAt: DateTime.utc(2026, 10, 10),
+      totalCost: ReportMoney.fromMajor(total),
+      currencyCode: status == CashbookCurrencyStatus.known ? 'VND' : null,
+      currencyStatus: status,
+      linkedPostedExpenseCount: recorded == null || recorded == 0 ? 0 : 1,
+      recordedExpenseAmountAllTime:
+          recorded == null ? null : ReportMoney.fromMajor(recorded),
+    );
+
+    test('computes zero-total, remaining limit and validates cap', () {
+      final zero = makeReceipt(total: 0, recorded: 0);
+      expect(zero.isZeroTotal, isTrue);
+      final now = DateTime.utc(2026, 10, 29, 4);
+      final zeroErr = validateExpenseDraft(
+        categoryCode: CashbookCategoryCodes.ingredientPurchase,
+        amountText: '100000',
+        expenseAt: now,
+        now: now,
+        linkedReceipt: zero,
+      );
+      expect(zeroErr.containsKey('stockDocumentId'), isTrue);
+
+      final partial = makeReceipt(total: 1000000, recorded: 400000);
+      expect(partial.remainingExpenseLimit, ReportMoney.fromMajor(600000));
+      expect(partial.isFullyExpensed, isFalse);
+
+      final exceeds = validateExpenseDraft(
+        categoryCode: CashbookCategoryCodes.ingredientPurchase,
+        amountText: '650000',
+        expenseAt: now,
+        now: now,
+        linkedReceipt: partial,
+      );
+      expect(exceeds['amount'], contains('VOID'));
+
+      final exact = validateExpenseDraft(
+        categoryCode: CashbookCategoryCodes.ingredientPurchase,
+        amountText: '600000',
+        expenseAt: now,
+        now: now,
+        linkedReceipt: partial,
+      );
+      expect(exact, isEmpty);
+    });
+
+    test('maps STOCK_RECEIPT_ZERO_TOTAL and CASHBOOK_EXPENSE_EXCEEDS_RECEIPT_TOTAL as conflict', () async {
+      for (final entry in const {
+        'STOCK_RECEIPT_ZERO_TOTAL': 'bằng 0',
+        'CASHBOOK_EXPENSE_EXCEEDS_RECEIPT_TOTAL': 'VOID',
+      }.entries) {
+        final result = await cashbookResult<void>(
+          () => throw DioException(
+            requestOptions: RequestOptions(path: '/api/v1/cashbook/expenses'),
+            response: Response(
+              requestOptions: RequestOptions(path: '/api/v1/cashbook/expenses'),
+              statusCode: 409,
+              data: {'code': entry.key, 'message': 'raw'},
+            ),
+            type: DioExceptionType.badResponse,
+          ),
+        );
+        final failure = (result as Error<void>).failure;
+        expect(failure.type, FailureType.conflict, reason: entry.key);
+        expect(failure.message, contains(entry.value), reason: entry.key);
+      }
+    });
+  });
 }

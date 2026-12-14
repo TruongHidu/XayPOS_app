@@ -791,4 +791,73 @@ void main() {
     expect(const InventoryTransactionQuery(sortBy: 'quantity').valid, false);
     expect(const StockDocumentQuery(size: 101).valid, false);
   });
+
+  test('detail controller blocks adding line 101 and allows null unitCost on issue', () async {
+    final hundred = [
+      for (var i = 0; i < 100; i++)
+        stockItemJson(id: 'si$i', ingredient: 'i$i'),
+    ];
+    final repo = FakeStockDocuments()
+      ..value = stockDetailJson(type: 'RECEIPT', items: hundred);
+    final wh = FakeWarehouses();
+    final events = InventoryEvents();
+    final c = StockDocumentDetailController(
+      session: () => _session(),
+      events: events,
+      id: 'd1',
+      get: GetStockDocument(repo),
+      update: UpdateStockDocument(repo),
+      addItem: AddStockDocumentItem(repo),
+      updateItem: UpdateStockDocumentItem(repo),
+      removeItem: RemoveStockDocumentItem(repo),
+      confirm: ConfirmStockDocument(repo),
+      cancel: CancelStockDocument(repo),
+      getWarehouse: GetWarehouse(wh),
+    );
+    addTearDown(() {
+      c.dispose();
+      events.dispose();
+    });
+    await c.load();
+    final blocked = await c.saveLine(c.document!, stockLine(id: 'i101'));
+    expect(blocked, isA<Error>());
+    expect((blocked as Error).failure.fieldErrors.containsKey('items'), true);
+    expect(repo.adds, 0);
+
+    // ISSUE allows null unitCost and renders server-resolved cost.
+    final issueRepo = FakeStockDocuments()
+      ..value = stockDetailJson(type: 'ISSUE', items: [])
+      ..onAdd = (id, input) async {
+        expect(input.line.unitCost, isNull);
+        return Success(
+          stockDocument(
+            id: id,
+            type: 'ISSUE',
+            version: input.expectedVersion + 1,
+            items: [stockItemJson(id: 'si-auto', ingredient: 'i2', cost: 250)],
+          ),
+        );
+      };
+    final issueCtrl = StockDocumentDetailController(
+      session: () => _session(),
+      events: events,
+      id: 'd2',
+      get: GetStockDocument(issueRepo),
+      update: UpdateStockDocument(issueRepo),
+      addItem: AddStockDocumentItem(issueRepo),
+      updateItem: UpdateStockDocumentItem(issueRepo),
+      removeItem: RemoveStockDocumentItem(issueRepo),
+      confirm: ConfirmStockDocument(issueRepo),
+      cancel: CancelStockDocument(issueRepo),
+      getWarehouse: GetWarehouse(wh),
+    );
+    addTearDown(issueCtrl.dispose);
+    await issueCtrl.load();
+    final saved = await issueCtrl.saveLine(
+      issueCtrl.document!,
+      stockLine(id: 'i2', cost: null),
+    );
+    expect(saved, isA<Success>());
+    expect(issueCtrl.document!.items.single.unitCost.toString(), '250');
+  });
 }

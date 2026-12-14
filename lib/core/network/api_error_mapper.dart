@@ -90,6 +90,19 @@ abstract final class ApiErrorMapper {
       'INVALID_INVENTORY_COST_DATA' => l10n.errInvalidInventoryCostData,
       'IDEMPOTENCY_KEY_REQUIRED' => l10n.errIdempotencyKeyRequired,
       'RESERVED_IDEMPOTENCY_NAMESPACE' => l10n.errReservedIdempotencyNamespace,
+      'RECEIPT_UNIT_COST_REQUIRED' => l10n.errReceiptUnitCostRequired,
+      'RECEIPT_ZERO_COST_CONFIRMATION_REQUIRED' =>
+        l10n.errReceiptZeroCostConfirmationRequired,
+      'STOCK_DOCUMENT_AMOUNT_OUT_OF_RANGE' =>
+        l10n.errStockDocumentAmountOutOfRange,
+      'STOCK_DOCUMENT_LINE_LIMIT_EXCEEDED' =>
+        l10n.errStockDocumentLineLimitExceeded,
+      'WAREHOUSE_HAS_DRAFT_DOCUMENTS' => l10n.errWarehouseHasDraftDocuments,
+      'WAREHOUSE_HAS_ACTIVE_STOCK_AUDIT' =>
+        l10n.errWarehouseHasActiveStockAudit,
+      'STOCK_RECEIPT_ZERO_TOTAL' => l10n.errStockReceiptZeroTotal,
+      'CASHBOOK_EXPENSE_EXCEEDS_RECEIPT_TOTAL' =>
+        l10n.errCashbookExpenseExceedsReceiptTotal,
       _ => null,
     };
     if (inventoryExtensionMessage != null) {
@@ -104,6 +117,10 @@ abstract final class ApiErrorMapper {
             : const {
                 'IDEMPOTENCY_KEY_REQUIRED',
                 'RESERVED_IDEMPOTENCY_NAMESPACE',
+                'RECEIPT_UNIT_COST_REQUIRED',
+                'RECEIPT_ZERO_COST_CONFIRMATION_REQUIRED',
+                'STOCK_DOCUMENT_AMOUNT_OUT_OF_RANGE',
+                'STOCK_DOCUMENT_LINE_LIMIT_EXCEEDED',
               }.contains(apiError.code)
             ? FailureType.validation
             : FailureType.conflict,
@@ -432,6 +449,14 @@ abstract final class ApiErrorMapper {
       'INGREDIENT_HAS_RESERVATIONS' => (
         FailureType.conflict,
         l10n.errIngredientHasReservations,
+      ),
+      'INGREDIENT_HAS_DRAFT_DOCUMENTS' => (
+        FailureType.conflict,
+        l10n.errIngredientHasDraftDocuments,
+      ),
+      'INGREDIENT_IN_ACTIVE_STOCK_AUDIT' => (
+        FailureType.conflict,
+        l10n.errIngredientInActiveStockAudit,
       ),
       'CONCURRENT_INVENTORY_UPDATE' => (
         FailureType.conflict,

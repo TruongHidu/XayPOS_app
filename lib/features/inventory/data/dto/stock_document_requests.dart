@@ -10,7 +10,8 @@ abstract final class StockDocumentRequests {
   }) => {
     if (includeItem) 'itemId': input.stockItemId,
     'quantity': input.quantity.toNumber(),
-    'unitCost': input.unitCost.toUnitCostNumber(),
+    'unitCost': input.unitCost?.toUnitCostNumber(),
+    if (input.allowZeroCost) 'allowZeroCost': true,
     'adjustmentDirection': input.direction?.code,
     'note': note(input.note),
   };

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
@@ -44,7 +46,7 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
   StockDocumentDetail? baseline;
   Failure? failure;
   Map<String, String> errors = {};
-  bool saving = false, available = true;
+  bool saving = false, available = true, allowZeroCost = false;
   @override
   void initState() {
     super.initState();
@@ -54,8 +56,9 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
 
   void _fill(StockLineInput? input) {
     quantity.text = input?.quantity.toString() ?? '';
-    cost.text = input?.unitCost.toString() ?? '0';
+    cost.text = input?.unitCost?.toString() ?? '';
     note.text = input?.note ?? '';
+    allowZeroCost = input?.allowZeroCost ?? false;
     direction =
         input?.direction ??
         (widget.type == StockDocumentType.adjustment
@@ -63,22 +66,45 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
             : null);
   }
 
-  Future<void> _save() async {
-    StockLineInput input;
+  StockMoney? _tryParseCost() {
     try {
-      input = StockLineInput(
-        stockItemId: widget.stockItemId,
-        quantity: InventoryQuantity.parse(quantity.text),
-        unitCost: StockMoney.unitCost(cost.text),
-        direction: direction,
-        note: note.text,
-      );
+      return StockMoney.parseOptionalUnitCost(cost.text);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> _save() async {
+    final parseErrors = <String, String>{};
+    InventoryQuantity? parsedQuantity;
+    StockMoney? parsedCost;
+    try {
+      parsedQuantity = InventoryQuantity.parse(quantity.text);
     } on FormatException catch (e) {
-      setState(
-        () => failure = InventoryController.invalid({'number': e.message}),
-      );
+      parseErrors['quantity'] = e.message;
+    }
+    try {
+      parsedCost = StockMoney.parseOptionalUnitCost(cost.text);
+    } on FormatException catch (e) {
+      parseErrors['unitCost'] = e.message;
+    }
+    if (parseErrors.isNotEmpty) {
+      setState(() {
+        errors = parseErrors;
+        failure = null;
+      });
       return;
     }
+    final isReceipt = widget.type == StockDocumentType.receipt;
+    final input = StockLineInput(
+      stockItemId: widget.stockItemId,
+      quantity: parsedQuantity!,
+      unitCost: parsedCost,
+      allowZeroCost:
+          isReceipt && parsedCost != null && parsedCost.isZero && allowZeroCost,
+      direction: direction,
+      note: note.text,
+    );
     final validation = StockDocumentValidation.line(widget.type, input);
     if (validation.isNotEmpty) {
       setState(() => errors = validation);
@@ -104,7 +130,7 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
     } else if (response case Error(failure: final f)) {
       setState(() {
         failure = f;
-        errors = f.fieldErrors;
+        errors = Map<String, String>.from(f.fieldErrors);
       });
     }
   }
@@ -146,21 +172,30 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final isReceipt = widget.type == StockDocumentType.receipt;
     final c = widget.baseline == null
         ? null
         : ref.watch(stockDocumentDetailProvider(widget.baseline!.id));
     final enabled = !saving && available && (c?.editable ?? true),
         busy = saving || (c?.busy ?? false) || (c?.loading ?? false);
+    final parsedCost = _tryParseCost();
+    final isZeroCostReceipt =
+        isReceipt && parsedCost != null && parsedCost.isZero;
+    final autoCost = !isReceipt && cost.text.trim().isEmpty;
     String? preview;
-    try {
-      preview = stockDisplay(
-        stockLineCost(
-          InventoryQuantity.parse(quantity.text),
-          StockMoney.unitCost(cost.text),
-        ),
-      );
-    } on FormatException {
-      /* Input may be incomplete. */
+    String? previewError;
+    if (!autoCost && parsedCost != null) {
+      try {
+        final parsedQty = InventoryQuantity.parse(quantity.text);
+        try {
+          preview = stockDisplay(stockLineCost(parsedQty, parsedCost));
+        } on FormatException catch (e) {
+          previewError = e.message;
+        }
+      } on FormatException {
+        /* Quantity may be incomplete. */
+      }
     }
     return InventoryDialogFrame(
       title: widget.itemId == null && widget.initial == null
@@ -182,9 +217,9 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
         ),
       ],
       children: [
-        Text(widget.name, style: Theme.of(context).textTheme.titleMedium),
+        Text(widget.name, style: theme.textTheme.titleMedium),
         Text(l10n.invUnitPrefix(widget.unit)),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
         TextField(
           key: const ValueKey('stock-line-quantity'),
           controller: quantity,
@@ -194,22 +229,94 @@ class _StockLineEditorState extends ConsumerState<StockLineEditor> {
             error: errors['quantity'],
           ).copyWith(suffixText: widget.unit),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() {
+            errors.remove('quantity');
+          }),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         TextField(
           key: const ValueKey('stock-line-cost'),
           controller: cost,
           enabled: enabled,
           decoration: inventoryField(
-            l10n.invUnitCostField,
-            error: errors['unitCost'],
-          ),
+            isReceipt
+                ? l10n.invReceiptUnitCostRequiredField
+                : l10n.invUnitCostField,
+            error: errors['unitCost'] ?? previewError,
+          ).copyWith(hintText: isReceipt ? null : l10n.invUnitCostAutoHint),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() {
+            errors.remove('unitCost');
+            errors.remove('allowZeroCost');
+            final next = _tryParseCost();
+            if (next == null || !next.isZero) {
+              allowZeroCost = false;
+            }
+          }),
         ),
-        const SizedBox(height: 8),
-        Text(l10n.invProvisionalTotal(preview ?? '—')),
+        if (isZeroCostReceipt) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Builder(
+            builder: (context) {
+              final tone = context.tone(AppTone.warning);
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tone.background,
+                  borderRadius: AppRadius.smAll,
+                  border: Border.all(color: tone.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    CheckboxListTile(
+                      key: const ValueKey('stock-line-allow-zero-cost'),
+                      value: allowZeroCost,
+                      enabled: enabled,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                      title: Text(
+                        l10n.invAllowZeroCostConfirmLabel,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: tone.foreground,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onChanged: !enabled
+                          ? null
+                          : (value) => setState(() {
+                              allowZeroCost = value ?? false;
+                              errors.remove('allowZeroCost');
+                            }),
+                    ),
+                    if (errors['allowZeroCost'] != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          0,
+                          AppSpacing.md,
+                          AppSpacing.sm,
+                        ),
+                        child: Text(
+                          errors['allowZeroCost']!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          l10n.invProvisionalTotal(
+            autoCost ? l10n.invUnitCostAutoHint : (preview ?? '—'),
+          ),
+        ),
         Text(l10n.invUnitConversionHint(widget.unit)),
         Text(l10n.invDecimalInputHint),
         if (widget.type == StockDocumentType.adjustment) ...[

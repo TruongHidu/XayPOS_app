@@ -474,4 +474,42 @@ void main() {
       expect(find.byType(WarehouseActionDialog), findsNothing);
     });
   }
+
+  testWidgets(
+    'low stock list renders same stockItemId across multiple warehouses with composite keys',
+    (tester) async {
+      final balances = FakeBalances()
+        ..rows = [
+          balance(
+            w: 'w1',
+            i: 'item-shared',
+            name: 'Sữa tươi',
+            quantity: 1,
+            min: 5,
+          ),
+          balance(
+            w: 'w2',
+            i: 'item-shared',
+            name: 'Sữa tươi',
+            quantity: 2,
+            min: 5,
+          ),
+        ];
+      await _pump(
+        tester,
+        balances: balances,
+        screen: const InventoryLowStockScreen(),
+        width: 800,
+      );
+      expect(
+        find.byKey(const ValueKey('balance-w1:item-shared')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('balance-w2:item-shared')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

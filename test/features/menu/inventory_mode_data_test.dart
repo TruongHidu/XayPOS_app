@@ -116,6 +116,8 @@ void main() {
       'STOCK_TRACKING_CHANGE_NOT_ALLOWED': FailureType.conflict,
       'STOCK_ITEM_UNIT_CHANGE_NOT_ALLOWED': FailureType.conflict,
       'STOCK_ITEM_DELETE_NOT_ALLOWED': FailureType.conflict,
+      'INGREDIENT_HAS_DRAFT_DOCUMENTS': FailureType.conflict,
+      'INGREDIENT_IN_ACTIVE_STOCK_AUDIT': FailureType.conflict,
       'INVALID_STOCK_ITEM_REFERENCE': FailureType.validation,
     }.entries) {
       final options = RequestOptions(path: '/api/v1/menu/items');
@@ -131,6 +133,17 @@ void main() {
       );
       expect(failure.type, entry.value, reason: entry.key);
       expect(failure.message, isNot('server text'), reason: entry.key);
+      if (const {
+        'STOCK_TRACKING_CHANGE_NOT_ALLOWED',
+        'STOCK_ITEM_UNIT_CHANGE_NOT_ALLOWED',
+        'STOCK_ITEM_DELETE_NOT_ALLOWED',
+      }.contains(entry.key)) {
+        expect(
+          failure.message,
+          contains('phiên kiểm kho đang đếm'),
+          reason: entry.key,
+        );
+      }
     }
   });
 }

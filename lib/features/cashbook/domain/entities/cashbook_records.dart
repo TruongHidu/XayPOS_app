@@ -155,4 +155,16 @@ class CashbookStockReceipt {
   final ReportMoney? recordedExpenseAmountAllTime;
 
   bool get currencyUnknown => currencyStatus == CashbookCurrencyStatus.unknown;
+  bool get isZeroTotal => !totalCost.isPositive;
+
+  /// Remaining amount allowed for new POSTED expenses linked to this receipt,
+  /// or null when the receipt's currency is UNKNOWN.
+  ReportMoney? get remainingExpenseLimit {
+    final recorded = recordedExpenseAmountAllTime;
+    if (currencyUnknown || recorded == null) return null;
+    return totalCost - recorded;
+  }
+
+  bool get isFullyExpensed =>
+      remainingExpenseLimit != null && !remainingExpenseLimit!.isPositive;
 }
