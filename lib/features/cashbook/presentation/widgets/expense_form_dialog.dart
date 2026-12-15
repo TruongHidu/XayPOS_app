@@ -5,6 +5,8 @@ import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/l10n/app_l10n.dart';
+import '../../../../core/ui/widgets/status_badge.dart';
+import '../../../reports/domain/entities/report_money.dart';
 import '../../domain/entities/cashbook_enums.dart';
 import '../../domain/entities/cashbook_inputs.dart';
 import '../../domain/entities/cashbook_records.dart';
@@ -16,15 +18,28 @@ import 'cashbook_format.dart';
 import 'stock_receipt_picker_dialog.dart';
 import 'stock_receipts_table.dart';
 
+/// Optional initial values when opening [ExpenseFormDialog] from another flow,
+/// such as recording a payment right after confirming a stock receipt.
+class ExpenseFormPrefill {
+  const ExpenseFormPrefill({this.categoryCode, this.receipt, this.amount});
+
+  final String? categoryCode;
+  final CashbookStockReceipt? receipt;
+  final ReportMoney? amount;
+}
+
 /// Records money that was already paid. After a successful save the cashbook
 /// rereads every tab and the caller gets the stored voucher.
-Future<void> showExpenseFormDialog(BuildContext context) async {
+Future<void> showExpenseFormDialog(
+  BuildContext context, {
+  ExpenseFormPrefill? prefill,
+}) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
   final result = await showDialog<ExpenseCreateResult>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const ExpenseFormDialog(),
+    builder: (_) => ExpenseFormDialog(prefill: prefill),
   );
   if (result == null) return;
   final code = result.expense.expenseCode;
@@ -40,7 +55,9 @@ Future<void> showExpenseFormDialog(BuildContext context) async {
 }
 
 class ExpenseFormDialog extends ConsumerStatefulWidget {
-  const ExpenseFormDialog({super.key});
+  const ExpenseFormDialog({super.key, this.prefill});
+
+  final ExpenseFormPrefill? prefill;
 
   @override
   ConsumerState<ExpenseFormDialog> createState() => _ExpenseFormDialogState();
@@ -51,6 +68,7 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
   final _reference = TextEditingController();
   final _payee = TextEditingController();
   final _note = TextEditingController();
+  Object? _scope;
   String? _categoryCode;
   CashbookPaymentMethod _method = CashbookPaymentMethod.cash;
   late DateTime _paidAt;
@@ -64,8 +82,25 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
   @override
   void initState() {
     super.initState();
+    _scope = AccessPolicy.cashbookScope(ref.read(currentSessionProvider));
     final wall = cashbookWallTime(DateTime.now(), _zone);
     _paidAt = DateTime(wall.year, wall.month, wall.day, wall.hour, wall.minute);
+    final prefill = widget.prefill;
+    if (prefill != null) {
+      _categoryCode =
+          prefill.categoryCode ??
+          (prefill.receipt != null
+              ? CashbookCategoryCodes.ingredientPurchase
+              : null);
+      _receipt = prefill.receipt;
+      final initialAmount =
+          prefill.amount ??
+          prefill.receipt?.remainingExpenseLimit ??
+          prefill.receipt?.totalCost;
+      if (initialAmount != null && initialAmount.isPositive) {
+        _amount.text = cashbookAmountInput(initialAmount);
+      }
+    }
     for (final field in [_amount, _reference, _payee, _note]) {
       field.addListener(_edited);
     }
@@ -197,6 +232,14 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
     if (picked == null || !mounted) return;
     setState(() {
       _receipt = picked;
+      if (_amount.text.trim().isEmpty &&
+          !picked.isZeroTotal &&
+          !picked.isFullyExpensed) {
+        final suggested = picked.remainingExpenseLimit ?? picked.totalCost;
+        if (suggested.isPositive) {
+          _amount.text = cashbookAmountInput(suggested);
+        }
+      }
       if (_submitted) _errors = _validate();
     });
   }
@@ -205,9 +248,19 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final session = ref.watch(currentSessionProvider);
+    if (AccessPolicy.cashbookScope(session) != _scope ||
+        !AccessPolicy.canCashbook(session, 'CASHBOOK_CREATE')) {
+      final route = ModalRoute.of(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted && route != null && route.isActive) {
+          Navigator.of(context).removeRoute(route);
+        }
+      });
+      return const SizedBox.shrink();
+    }
     final submitter = ref.watch(expenseSubmitProvider);
     final categories = ref.watch(cashbookCategoriesProvider);
-    final session = ref.watch(currentSessionProvider);
     final canLink = AccessPolicy.canLinkCashbookStockReceipt(session);
     final busy = submitter.submitting;
     final expenseCategories = [
@@ -274,7 +327,9 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
                 labelText: l10n.cashbookCategoryRequiredLabel,
                 border: const OutlineInputBorder(),
                 errorText: _errors['categoryCode'],
-                helperText: categories.hasError
+                helperText: categories.isLoading
+                    ? l10n.cashbookCategoryLoading
+                    : categories.hasError
                     ? l10n.cashbookCategoryLoadError
                     : null,
               ),
@@ -292,6 +347,11 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
                       if (_submitted) _errors = _validate();
                     }),
             ),
+            if (categories.isLoading)
+              const Padding(
+                padding: EdgeInsets.only(top: AppSpacing.xs),
+                child: LinearProgressIndicator(minHeight: 2),
+              ),
             const SizedBox(height: 16),
             TextField(
               key: const ValueKey('expense-form-amount'),
@@ -533,7 +593,14 @@ class _ReceiptField extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (receipt.isFullyExpensed)
+                if (!receipt.isZeroTotal && receipt.isFullyExpensed) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.xs),
+                    child: StatusBadge(
+                      label: l10n.cashbookReceiptFullyPaidBadge,
+                      tone: AppTone.success,
+                    ),
+                  ),
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.xs),
                     child: Text(
@@ -543,6 +610,7 @@ class _ReceiptField extends StatelessWidget {
                       ),
                     ),
                   ),
+                ],
                 if (receipt.currencyUnknown)
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.xs),

@@ -84,6 +84,38 @@ abstract final class CashbookDto {
     Object? raw,
   ) => _envelope(raw, 'CONFIRMED_AT', (data) => _page(data, receipt));
 
+  static CashbookStockReceiptPayments receiptPayments(Object? raw) {
+    final j = _object(raw);
+    final currency = j['currencyCode'] == null
+        ? null
+        : _currency(j, 'currencyCode');
+    final receiptValue = receipt(j['receipt']);
+    final expenseList = _list(j, 'expenses').map(expense).toList();
+    return CashbookStockReceiptPayments(
+      timezone: _text(j, 'timezone'),
+      currencyCode: currency,
+      receipt: receiptValue,
+      expenses: expenseList,
+    );
+  }
+
+  static CashbookStockReceiptSummaries receiptSummaries(Object? raw) {
+    final j = _object(raw);
+    final currency = j['currencyCode'] == null
+        ? null
+        : _currency(j, 'currencyCode');
+    final map = <String, CashbookStockReceipt>{};
+    for (final item in _list(j, 'items')) {
+      final parsed = receipt(item);
+      map[parsed.stockDocumentId] = parsed;
+    }
+    return CashbookStockReceiptSummaries(
+      timezone: _text(j, 'timezone'),
+      currencyCode: currency,
+      items: map,
+    );
+  }
+
   static CashbookEntry entry(Object? raw) {
     final j = _object(raw);
     return CashbookEntry(

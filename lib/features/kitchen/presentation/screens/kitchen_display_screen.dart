@@ -26,8 +26,8 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
     with WidgetsBindingObserver, RouteAware {
   final _search = TextEditingController();
   KitchenDisplayController? _display;
-  ModalRoute<void>? _route;
-  RouteObserver<ModalRoute<void>>? _observer;
+  PageRoute<void>? _route;
+  RouteObserver<PageRoute<void>>? _observer;
   bool _servingExpanded = true;
 
   /// Phones keep search behind an icon until it is needed.
@@ -41,7 +41,8 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final route = ModalRoute.of<void>(context);
+    final modalRoute = ModalRoute.of<void>(context);
+    final route = modalRoute is PageRoute<void> ? modalRoute : null;
     if (_route == route) return;
     _observer?.unsubscribe(this);
     _route = route;

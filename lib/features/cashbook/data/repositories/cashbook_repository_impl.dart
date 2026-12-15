@@ -80,4 +80,16 @@ class CashbookRepositoryImpl implements CashbookRepository {
         () => remote.getStockReceipts(range, filter),
         validation: range.validate(),
       );
+
+  @override
+  Future<Result<CashbookStockReceiptPayments>> getStockReceiptPayments(
+    String stockDocumentId,
+  ) => cashbookResult(() => remote.getStockReceiptPayments(stockDocumentId));
+
+  @override
+  Future<Result<CashbookStockReceiptSummaries>> getStockReceiptPaymentSummaries(
+    List<String> stockDocumentIds,
+  ) => cashbookResult(
+    () => remote.getStockReceiptPaymentSummaries(stockDocumentIds),
+  );
 }

@@ -19,7 +19,7 @@ final kitchenScopeProvider = Provider<Object?>(
   ),
 );
 final kitchenRouteObserverProvider = Provider(
-  (ref) => RouteObserver<ModalRoute<void>>(),
+  (ref) => RouteObserver<PageRoute<void>>(),
 );
 final kitchenRepositoryProvider = Provider<KitchenRepository>(
   (ref) => KitchenRepositoryImpl(

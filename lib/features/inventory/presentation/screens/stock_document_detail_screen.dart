@@ -5,8 +5,14 @@ import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
+import '../../../../core/ui/widgets/confirm_dialog.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../../core/ui/formatters/local_date.dart';
+import '../../../cashbook/domain/entities/cashbook_enums.dart';
+import '../../../cashbook/domain/entities/cashbook_records.dart';
+import '../../../cashbook/presentation/widgets/expense_form_dialog.dart';
+import '../../../cashbook/presentation/widgets/receipt_payments_section.dart';
+import '../../../reports/domain/entities/report_money.dart';
 import '../../domain/entities/stock_document.dart';
 import '../../domain/entities/stock_inputs.dart';
 import '../../domain/policies/stock_document_validation.dart';
@@ -167,11 +173,16 @@ class _StockDetailOverlayState extends ConsumerState<_StockDetailOverlay> {
                           tooltip: l10n.invReload,
                           onPressed: detailState.loading || detailState.busy
                               ? null
-                              : () => ref
-                                    .read(
-                                      stockDocumentDetailProvider(widget.id),
-                                    )
-                                    .load(),
+                              : () {
+                                  ref
+                                      .read(
+                                        stockDocumentDetailProvider(widget.id),
+                                      )
+                                      .load();
+                                  ref.invalidate(
+                                    stockReceiptPaymentsProvider(widget.id),
+                                  );
+                                },
                           icon: const Icon(Icons.refresh),
                         ),
                         IconButton(
@@ -226,11 +237,19 @@ class _StockDetailWorkspace extends ConsumerWidget {
     final c = ref.watch(stockDocumentDetailProvider(id));
     return StockPageFrame(
       title: c.document?.documentCode ?? l10n.invDocDetailTitle,
-      onRefresh: c.load,
+      onRefresh: () async {
+        await c.load();
+        ref.invalidate(stockReceiptPaymentsProvider(id));
+      },
       actions: [
         IconButton(
           tooltip: l10n.invReloadDetailTooltip,
-          onPressed: c.loading || c.busy ? null : c.load,
+          onPressed: c.loading || c.busy
+              ? null
+              : () {
+                  c.load();
+                  ref.invalidate(stockReceiptPaymentsProvider(id));
+                },
           icon: const Icon(Icons.refresh),
         ),
       ],
@@ -395,7 +414,7 @@ Future<void> _transition(
   }
   if (!context.mounted || !c.current) return;
   final response = await c.transition(d, posting: posting);
-  if (context.mounted && response is Success) {
+  if (context.mounted && response is Success<StockDocumentDetail>) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -405,6 +424,59 @@ Future<void> _transition(
         ),
       ),
     );
+    final confirmed = response.value;
+    if (posting &&
+        confirmed.type == StockDocumentType.receipt &&
+        confirmed.status == StockDocumentStatus.confirmed &&
+        confirmed.totalCost.cents > BigInt.zero &&
+        AccessPolicy.canLinkCashbookStockReceipt(
+          ref.read(currentSessionProvider),
+        )) {
+      final recordNow =
+          await showInventoryDialog<bool>(
+            context,
+            ref,
+            permission: confirmed.type.permission,
+            child: AppConfirmDialog(
+              icon: Icons.request_quote_outlined,
+              title: l10n.invPromptRecordExpenseTitle,
+              message: l10n.invPromptRecordExpenseMessage(
+                confirmed.documentCode,
+                stockDisplay(confirmed.totalCost),
+              ),
+              cancelLabel: l10n.invPromptRecordExpenseLater,
+              confirmLabel: l10n.invPromptRecordExpenseNow,
+            ),
+          ) ??
+          false;
+      if (!recordNow || !context.mounted) return;
+      if (!AccessPolicy.canLinkCashbookStockReceipt(
+        ref.read(currentSessionProvider),
+      )) {
+        return;
+      }
+      final currencyCode = ref.read(cashbookRangeProvider).meta?.currencyCode;
+      final receipt = CashbookStockReceipt(
+        stockDocumentId: confirmed.id,
+        documentCode: confirmed.documentCode,
+        warehouseId: confirmed.warehouseId,
+        warehouseName: confirmed.warehouseName,
+        confirmedAt: confirmed.confirmedAt ?? confirmed.updatedAt,
+        totalCost: ReportMoney(confirmed.totalCost.cents),
+        currencyCode: currencyCode,
+        currencyStatus: CashbookCurrencyStatus.known,
+        linkedPostedExpenseCount: 0,
+        recordedExpenseAmountAllTime: ReportMoney.zero,
+      );
+      await showExpenseFormDialog(
+        context,
+        prefill: ExpenseFormPrefill(
+          categoryCode: CashbookCategoryCodes.ingredientPurchase,
+          receipt: receipt,
+          amount: receipt.totalCost,
+        ),
+      );
+    }
   }
 }
 
@@ -533,6 +605,17 @@ class _StockDetailBody extends ConsumerWidget {
                 ),
             ],
           ),
+          if (d.type == StockDocumentType.receipt &&
+              d.status == StockDocumentStatus.confirmed &&
+              AccessPolicy.canReconcileCashbookReceipts(
+                ref.watch(currentSessionProvider),
+              )) ...[
+            const SizedBox(height: AppSpacing.lg),
+            ReceiptPaymentsSection(
+              stockDocumentId: d.id,
+              isZeroTotal: d.totalCost.cents == BigInt.zero,
+            ),
+          ],
           const SizedBox(height: 20),
           Text(
             l10n.invItemsHeaderCount(d.items.length),

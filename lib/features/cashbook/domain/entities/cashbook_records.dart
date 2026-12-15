@@ -167,4 +167,41 @@ class CashbookStockReceipt {
 
   bool get isFullyExpensed =>
       remainingExpenseLimit != null && !remainingExpenseLimit!.isPositive;
+
+  ReceiptPaymentStatus? get paymentStatus {
+    if (currencyUnknown || recordedExpenseAmountAllTime == null) return null;
+    if (isZeroTotal || isFullyExpensed) return ReceiptPaymentStatus.paid;
+    if (recordedExpenseAmountAllTime!.isPositive) {
+      return ReceiptPaymentStatus.partial;
+    }
+    return ReceiptPaymentStatus.unpaid;
+  }
+}
+
+/// Payment summary plus full expense history (POSTED and VOIDED) for one receipt.
+class CashbookStockReceiptPayments {
+  CashbookStockReceiptPayments({
+    required this.timezone,
+    required this.currencyCode,
+    required this.receipt,
+    required List<CashbookExpense> expenses,
+  }) : expenses = List.unmodifiable(expenses);
+
+  final String timezone;
+  final String? currencyCode;
+  final CashbookStockReceipt receipt;
+  final List<CashbookExpense> expenses;
+}
+
+/// Batch payment summaries keyed by `stockDocumentId` for stock document lists.
+class CashbookStockReceiptSummaries {
+  CashbookStockReceiptSummaries({
+    required this.timezone,
+    required this.currencyCode,
+    required Map<String, CashbookStockReceipt> items,
+  }) : items = Map.unmodifiable(items);
+
+  final String timezone;
+  final String? currencyCode;
+  final Map<String, CashbookStockReceipt> items;
 }

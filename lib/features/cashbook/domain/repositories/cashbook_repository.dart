@@ -46,4 +46,11 @@ abstract interface class CashbookRepository {
 
   Future<Result<CashbookEnvelope<ReportPage<CashbookStockReceipt>>>>
   getStockReceipts(CashbookRangeFilter range, CashbookReceiptFilter filter);
+
+  Future<Result<CashbookStockReceiptPayments>> getStockReceiptPayments(
+    String stockDocumentId,
+  );
+
+  Future<Result<CashbookStockReceiptSummaries>>
+  getStockReceiptPaymentSummaries(List<String> stockDocumentIds);
 }

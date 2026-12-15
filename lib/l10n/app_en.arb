@@ -3728,6 +3728,35 @@
   },
   "cashbookReceiptZeroTotalNote": "Zero-value receipt cannot be linked to an expense",
   "cashbookReceiptLimitReachedNote": "Limit reached — void an existing expense voucher first to record again",
+  "cashbookReceiptFullyPaidBadge": "Fully paid",
+  "cashbookPaymentStatusUnpaid": "Unpaid",
+  "cashbookPaymentStatusPartial": "Partially paid",
+  "cashbookPaidOfTotal": "Paid {paid} / {total}",
+  "@cashbookPaidOfTotal": {
+    "placeholders": {
+      "paid": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "cashbookReceiptPaymentsTitle": "Payments (Cashbook)",
+  "cashbookReceiptPaymentsEmpty": "No expenses have been recorded for this receipt yet.",
+  "cashbookRecordExpenseAction": "Record expense",
+  "cashbookReceiptTotalLabel": "Receipt total",
+  "cashbookReceiptPaidLabel": "Paid",
+  "cashbookReceiptRemainingLabel": "Remaining",
+  "cashbookReceiptHistoryLabel": "Payment history ({count})",
+  "@cashbookReceiptHistoryLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cashbookCategoryLoading": "Loading expense categories…",
   "cashbookReceiptsEmpty": "No confirmed stock receipts in this period.",
   "cashbookReceiptConfirmedLine": "{warehouse} · Confirmed {date}",
   "@cashbookReceiptConfirmedLine": {
@@ -5191,6 +5220,20 @@
   "invUnitCostAutoHint": "Auto-filled from current unit cost",
   "invAllowZeroCostConfirmLabel": "Confirm 0 unit cost — this will lower the weighted average cost",
   "invDocMaxLinesTooltip": "Manual stock documents can have at most 100 lines",
+  "invPromptRecordExpenseTitle": "Record expense in Cashbook?",
+  "invPromptRecordExpenseMessage": "Receipt {code} ({amount}) has been added to stock. Do you want to record this expense in the Cashbook now?",
+  "@invPromptRecordExpenseMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "invPromptRecordExpenseLater": "Later",
+  "invPromptRecordExpenseNow": "Record expense now",
   "invProvisionalTotal": "Estimated subtotal: {amount}",
   "@invProvisionalTotal": {
     "placeholders": {

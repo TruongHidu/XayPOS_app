@@ -3728,6 +3728,35 @@
   },
   "cashbookReceiptZeroTotalNote": "Phiếu nhập 0đ không thể tạo phiếu chi",
   "cashbookReceiptLimitReachedNote": "Đã chi đủ hạn mức — cần Hủy (VOID) phiếu chi cũ trước nếu muốn ghi lại",
+  "cashbookReceiptFullyPaidBadge": "Đã chi đủ",
+  "cashbookPaymentStatusUnpaid": "Chưa chi",
+  "cashbookPaymentStatusPartial": "Chi một phần",
+  "cashbookPaidOfTotal": "Đã chi {paid} / {total}",
+  "@cashbookPaidOfTotal": {
+    "placeholders": {
+      "paid": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "cashbookReceiptPaymentsTitle": "Thanh toán (Sổ quỹ)",
+  "cashbookReceiptPaymentsEmpty": "Chưa có khoản chi nào được ghi cho phiếu nhập này.",
+  "cashbookRecordExpenseAction": "Ghi khoản chi",
+  "cashbookReceiptTotalLabel": "Tổng phiếu",
+  "cashbookReceiptPaidLabel": "Đã chi",
+  "cashbookReceiptRemainingLabel": "Còn lại",
+  "cashbookReceiptHistoryLabel": "Lịch sử các lần chi ({count})",
+  "@cashbookReceiptHistoryLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cashbookCategoryLoading": "Đang tải danh mục chi…",
   "cashbookReceiptsEmpty": "Không có phiếu nhập đã xác nhận nào trong kỳ này.",
   "cashbookReceiptConfirmedLine": "{warehouse} · Xác nhận {date}",
   "@cashbookReceiptConfirmedLine": {
@@ -5191,6 +5220,20 @@
   "invUnitCostAutoHint": "Tự lấy theo giá vốn hiện tại",
   "invAllowZeroCostConfirmLabel": "Xác nhận nhập giá 0đ — thao tác này sẽ kéo giảm giá vốn bình quân gia quyền",
   "invDocMaxLinesTooltip": "Phiếu kho thủ công tối đa 100 dòng",
+  "invPromptRecordExpenseTitle": "Ghi nhận khoản chi vào Sổ quỹ?",
+  "invPromptRecordExpenseMessage": "Phiếu nhập {code} ({amount}) đã vào kho. Bạn có muốn ghi nhận khoản chi vào Sổ quỹ luôn không?",
+  "@invPromptRecordExpenseMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "invPromptRecordExpenseLater": "Để sau",
+  "invPromptRecordExpenseNow": "Ghi chi ngay",
   "invProvisionalTotal": "Thành tiền tạm tính: {amount}",
   "@invProvisionalTotal": {
     "placeholders": {

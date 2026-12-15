@@ -39,6 +39,9 @@ enum CashbookCurrencyStatus {
   final String apiCode;
 }
 
+/// Payment progress of a confirmed stock receipt across POSTED expenses.
+enum ReceiptPaymentStatus { unpaid, partial, paid }
+
 enum CashbookGranularity {
   day('DAY', 'Ngày'),
   month('MONTH', 'Tháng');

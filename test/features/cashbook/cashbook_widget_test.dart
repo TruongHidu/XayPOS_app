@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_saas_app/app/providers.dart';
+import 'package:pos_saas_app/core/errors/failure.dart';
 import 'package:pos_saas_app/core/result/result.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/login_credentials.dart';
 import 'package:pos_saas_app/features/auth/presentation/controllers/auth_controller.dart';
@@ -198,7 +199,7 @@ void main() {
   });
 
   testWidgets(
-    'receipt picker disables zero-total receipt and shows remaining limit',
+    'receipt picker disables zero-total and fully-paid receipts and shows remaining limit',
     (tester) async {
       CashbookStockReceipt? picked;
       final zeroReceipt = CashbookStockReceipt(
@@ -213,39 +214,78 @@ void main() {
         linkedPostedExpenseCount: 0,
         recordedExpenseAmountAllTime: ReportMoney.zero,
       );
+      final unpaidReceipt = CashbookStockReceipt(
+        stockDocumentId: 'r-unpaid',
+        documentCode: 'PN-UNPAID',
+        warehouseId: 'w1',
+        warehouseName: 'Kho chính',
+        confirmedAt: DateTime.utc(2026, 10, 10),
+        totalCost: ReportMoney.fromMajor(2000000),
+        currencyCode: 'VND',
+        currencyStatus: CashbookCurrencyStatus.known,
+        linkedPostedExpenseCount: 0,
+        recordedExpenseAmountAllTime: ReportMoney.zero,
+      );
       final partialReceipt = CashbookStockReceipt(
         stockDocumentId: 'r-part',
         documentCode: 'PN-PART',
         warehouseId: 'w1',
         warehouseName: 'Kho chính',
         confirmedAt: DateTime.utc(2026, 10, 11),
-        totalCost: ReportMoney.fromMajor(1000000),
+        totalCost: ReportMoney.fromMajor(2000000),
         currencyCode: 'VND',
         currencyStatus: CashbookCurrencyStatus.known,
         linkedPostedExpenseCount: 1,
-        recordedExpenseAmountAllTime: ReportMoney.fromMajor(400000),
+        recordedExpenseAmountAllTime: ReportMoney.fromMajor(1000000),
+      );
+      final fullReceipt = CashbookStockReceipt(
+        stockDocumentId: 'r-full',
+        documentCode: 'PN-FULL',
+        warehouseId: 'w1',
+        warehouseName: 'Kho chính',
+        confirmedAt: DateTime.utc(2026, 10, 12),
+        totalCost: ReportMoney.fromMajor(2000000),
+        currencyCode: 'VND',
+        currencyStatus: CashbookCurrencyStatus.known,
+        linkedPostedExpenseCount: 2,
+        recordedExpenseAmountAllTime: ReportMoney.fromMajor(2000000),
       );
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: StockReceiptPickList(
-              page: ReportPage(
-                content: [zeroReceipt, partialReceipt],
-                page: 0,
-                size: 10,
-                totalElements: 2,
-                totalPages: 1,
+            body: SingleChildScrollView(
+              child: StockReceiptPickList(
+                page: ReportPage(
+                  content: [
+                    zeroReceipt,
+                    unpaidReceipt,
+                    partialReceipt,
+                    fullReceipt,
+                  ],
+                  page: 0,
+                  size: 10,
+                  totalElements: 4,
+                  totalPages: 1,
+                ),
+                timezone: 'Asia/Ho_Chi_Minh',
+                onPick: (r) => picked = r,
               ),
-              timezone: 'Asia/Ho_Chi_Minh',
-              onPick: (r) => picked = r,
             ),
           ),
         ),
       );
       expect(find.text('Phiếu nhập 0đ không thể tạo phiếu chi'), findsOneWidget);
-      expect(find.textContaining('Còn được chi: 600.000 VND'), findsOneWidget);
+      expect(find.textContaining('Còn được chi: 2.000.000 VND'), findsOneWidget);
+      expect(find.textContaining('Còn được chi: 1.000.000 VND'), findsOneWidget);
+      expect(find.text('Đã chi đủ'), findsOneWidget);
+      expect(find.textContaining('Còn được chi: 0 VND'), findsOneWidget);
+      expect(find.textContaining('VOID'), findsOneWidget);
 
       await tester.tap(find.text('PN-ZERO'));
+      await tester.pumpAndSettle();
+      expect(picked, isNull);
+
+      await tester.tap(find.text('PN-FULL'));
       await tester.pumpAndSettle();
       expect(picked, isNull);
 
@@ -256,7 +296,7 @@ void main() {
   );
 
   testWidgets(
-    'expense form fills remaining receipt amount and blocks exceeding cap',
+    'expense form auto-fills remaining amount on pick, blocks exceeding cap, and shows 409 error',
     (tester) async {
       repo.receipts = [
         CashbookStockReceipt(
@@ -265,11 +305,11 @@ void main() {
           warehouseId: 'w1',
           warehouseName: 'Kho chính',
           confirmedAt: DateTime.utc(2026, 10, 11),
-          totalCost: ReportMoney.fromMajor(1000000),
+          totalCost: ReportMoney.fromMajor(2000000),
           currencyCode: 'VND',
           currencyStatus: CashbookCurrencyStatus.known,
           linkedPostedExpenseCount: 1,
-          recordedExpenseAmountAllTime: ReportMoney.fromMajor(400000),
+          recordedExpenseAmountAllTime: ReportMoney.fromMajor(1000000),
         ),
       ];
       await pump(tester, await _auth());
@@ -286,24 +326,43 @@ void main() {
       await tester.tap(find.text('PN-PART'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Còn được chi: 600.000 VND'), findsOneWidget);
-      await tester.tap(
-        find.byKey(const ValueKey('expense-form-use-receipt-value')),
-      );
-      await tester.pumpAndSettle();
+      expect(find.textContaining('Còn được chi: 1.000.000 VND'), findsOneWidget);
       final amountField = tester.widget<TextField>(
         find.byKey(const ValueKey('expense-form-amount')),
       );
-      expect(amountField.controller!.text, '600.000');
+      // Empty amount field is auto-filled with remaining limit.
+      expect(amountField.controller!.text, '1.000.000');
 
+      // Exceeding cap is blocked client-side before sending.
       await tester.enterText(
         find.byKey(const ValueKey('expense-form-amount')),
-        '700000',
+        '1500000',
       );
       await tester.tap(find.byKey(const ValueKey('expense-form-submit')));
       await tester.pumpAndSettle();
       expect(find.textContaining('VOID'), findsWidgets);
       expect(repo.createKeys, isEmpty);
+
+      // Using quick-fill resets back to remaining 1.000.000 and displays server 409 if concurrent race occurs.
+      await tester.tap(
+        find.byKey(const ValueKey('expense-form-use-receipt-value')),
+      );
+      await tester.pumpAndSettle();
+      expect(amountField.controller!.text, '1.000.000');
+      repo.createResult = const Error(
+        Failure(
+          type: FailureType.conflict,
+          code: 'CASHBOOK_EXPENSE_EXCEEDS_RECEIPT_TOTAL',
+          message:
+              'Tổng số tiền chi vượt quá giá trị phiếu nhập. Hãy giảm số tiền hoặc hủy (VOID) phiếu chi cũ trước để giải phóng hạn mức.',
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('expense-form-submit')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Tổng số tiền chi vượt quá giá trị phiếu nhập'),
+        findsOneWidget,
+      );
     },
   );
 }

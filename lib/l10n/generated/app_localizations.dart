@@ -10712,6 +10712,78 @@ abstract class AppLocalizations {
   /// **'Đã chi đủ hạn mức — cần Hủy (VOID) phiếu chi cũ trước nếu muốn ghi lại'**
   String get cashbookReceiptLimitReachedNote;
 
+  /// No description provided for @cashbookReceiptFullyPaidBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã chi đủ'**
+  String get cashbookReceiptFullyPaidBadge;
+
+  /// No description provided for @cashbookPaymentStatusUnpaid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa chi'**
+  String get cashbookPaymentStatusUnpaid;
+
+  /// No description provided for @cashbookPaymentStatusPartial.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chi một phần'**
+  String get cashbookPaymentStatusPartial;
+
+  /// No description provided for @cashbookPaidOfTotal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã chi {paid} / {total}'**
+  String cashbookPaidOfTotal(String paid, String total);
+
+  /// No description provided for @cashbookReceiptPaymentsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thanh toán (Sổ quỹ)'**
+  String get cashbookReceiptPaymentsTitle;
+
+  /// No description provided for @cashbookReceiptPaymentsEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có khoản chi nào được ghi cho phiếu nhập này.'**
+  String get cashbookReceiptPaymentsEmpty;
+
+  /// No description provided for @cashbookRecordExpenseAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghi khoản chi'**
+  String get cashbookRecordExpenseAction;
+
+  /// No description provided for @cashbookReceiptTotalLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng phiếu'**
+  String get cashbookReceiptTotalLabel;
+
+  /// No description provided for @cashbookReceiptPaidLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã chi'**
+  String get cashbookReceiptPaidLabel;
+
+  /// No description provided for @cashbookReceiptRemainingLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn lại'**
+  String get cashbookReceiptRemainingLabel;
+
+  /// No description provided for @cashbookReceiptHistoryLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch sử các lần chi ({count})'**
+  String cashbookReceiptHistoryLabel(int count);
+
+  /// No description provided for @cashbookCategoryLoading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang tải danh mục chi…'**
+  String get cashbookCategoryLoading;
+
   /// No description provided for @cashbookReceiptsEmpty.
   ///
   /// In vi, this message translates to:
@@ -14813,6 +14885,30 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Phiếu kho thủ công tối đa 100 dòng'**
   String get invDocMaxLinesTooltip;
+
+  /// No description provided for @invPromptRecordExpenseTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghi nhận khoản chi vào Sổ quỹ?'**
+  String get invPromptRecordExpenseTitle;
+
+  /// No description provided for @invPromptRecordExpenseMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiếu nhập {code} ({amount}) đã vào kho. Bạn có muốn ghi nhận khoản chi vào Sổ quỹ luôn không?'**
+  String invPromptRecordExpenseMessage(String code, String amount);
+
+  /// No description provided for @invPromptRecordExpenseLater.
+  ///
+  /// In vi, this message translates to:
+  /// **'Để sau'**
+  String get invPromptRecordExpenseLater;
+
+  /// No description provided for @invPromptRecordExpenseNow.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghi chi ngay'**
+  String get invPromptRecordExpenseNow;
 
   /// No description provided for @invProvisionalTotal.
   ///

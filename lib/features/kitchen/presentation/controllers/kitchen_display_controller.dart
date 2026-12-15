@@ -226,14 +226,14 @@ class KitchenDisplayController extends KitchenController {
     if (_visible == value) return;
     _visible = value;
     _poll?.cancel();
-    if (value && _foreground) unawaited(refresh());
+    if (value && _foreground) unawaited(refresh(silent: true));
   }
 
   void setForeground(bool value) {
     if (_foreground == value) return;
     _foreground = value;
     _poll?.cancel();
-    if (value && _visible) unawaited(refresh());
+    if (value && _visible) unawaited(refresh(silent: true));
   }
 
   void _schedulePoll() {

@@ -183,7 +183,16 @@ class FakeCashbookRepository implements CashbookRepository {
   final entryCalls = <(CashbookRangeFilter, CashbookEntryFilter)>[];
   final expenseCalls = <(CashbookRangeFilter, CashbookExpenseFilter)>[];
   final createKeys = <String>[];
+  final createInputs = <CreateExpenseInput>[];
   final voidInputs = <VoidExpenseInput>[];
+  final receiptPaymentCalls = <String>[];
+  final receiptSummaryBatches = <List<String>>[];
+  Map<String, CashbookStockReceiptPayments> receiptPaymentsById = {};
+  Map<String, CashbookStockReceipt> receiptSummariesById = {};
+  Future<Result<ExpenseCreateResult>> Function(CreateExpenseInput)?
+  onCreateExpense;
+  Future<Result<CashbookExpense>> Function(String, VoidExpenseInput)?
+  onVoidExpense;
   int expenseLoads = 0;
 
   @override
@@ -271,6 +280,8 @@ class FakeCashbookRepository implements CashbookRepository {
     required String idempotencyKey,
   }) async {
     createKeys.add(idempotencyKey);
+    createInputs.add(input);
+    if (onCreateExpense != null) return onCreateExpense!(input);
     return createResult ??
         Success(ExpenseCreateResult(expense: testExpense(), replayed: false));
   }
@@ -281,6 +292,7 @@ class FakeCashbookRepository implements CashbookRepository {
     VoidExpenseInput input,
   ) async {
     voidInputs.add(input);
+    if (onVoidExpense != null) return onVoidExpense!(id, input);
     return voidResult ??
         Success(testExpense(id: id, status: CashbookExpenseStatus.voided));
   }
@@ -296,4 +308,39 @@ class FakeCashbookRepository implements CashbookRepository {
       data: testPage(receipts, page: filter.page, size: filter.size),
     ),
   );
+
+  @override
+  Future<Result<CashbookStockReceiptPayments>> getStockReceiptPayments(
+    String stockDocumentId,
+  ) async {
+    receiptPaymentCalls.add(stockDocumentId);
+    final configured = receiptPaymentsById[stockDocumentId];
+    if (configured != null) return Success(configured);
+    return Success(
+      CashbookStockReceiptPayments(
+        timezone: 'Asia/Ho_Chi_Minh',
+        currencyCode: 'VND',
+        receipt: testReceipt(id: stockDocumentId),
+        expenses: const [],
+      ),
+    );
+  }
+
+  @override
+  Future<Result<CashbookStockReceiptSummaries>> getStockReceiptPaymentSummaries(
+    List<String> stockDocumentIds,
+  ) async {
+    receiptSummaryBatches.add(List.of(stockDocumentIds));
+    final items = <String, CashbookStockReceipt>{
+      for (final id in stockDocumentIds)
+        if (receiptSummariesById.containsKey(id)) id: receiptSummariesById[id]!,
+    };
+    return Success(
+      CashbookStockReceiptSummaries(
+        timezone: 'Asia/Ho_Chi_Minh',
+        currencyCode: 'VND',
+        items: items,
+      ),
+    );
+  }
 }

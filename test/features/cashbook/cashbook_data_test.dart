@@ -247,5 +247,135 @@ void main() {
         expect(failure.message, contains(entry.value), reason: entry.key);
       }
     });
+
+    test('computes ReceiptPaymentStatus for unpaid, partial, paid and unknown', () {
+      expect(
+        makeReceipt(total: 1000000, recorded: 0).paymentStatus,
+        ReceiptPaymentStatus.unpaid,
+      );
+      expect(
+        makeReceipt(total: 1000000, recorded: 400000).paymentStatus,
+        ReceiptPaymentStatus.partial,
+      );
+      expect(
+        makeReceipt(total: 1000000, recorded: 1000000).paymentStatus,
+        ReceiptPaymentStatus.paid,
+      );
+      expect(
+        makeReceipt(total: 0, recorded: 0).paymentStatus,
+        ReceiptPaymentStatus.paid,
+      );
+      expect(
+        makeReceipt(
+          total: 1000000,
+          recorded: null,
+          status: CashbookCurrencyStatus.unknown,
+        ).paymentStatus,
+        isNull,
+      );
+    });
+
+    test('parses receiptPayments (POSTED + VOIDED) and receiptSummaries DTOs', () {
+      final paymentsRaw = decodeExactJson('''
+{
+  "timezone": "Asia/Ho_Chi_Minh",
+  "currencyCode": "VND",
+  "receipt": {
+    "stockDocumentId": "doc-1",
+    "documentCode": "RCV-001",
+    "warehouseId": "w1",
+    "warehouseName": "Kho1",
+    "confirmedAt": "2026-12-02T09:24:00Z",
+    "totalCost": 1880000.00,
+    "currencyCode": "VND",
+    "currencyStatus": "KNOWN",
+    "linkedPostedExpenseCount": 1,
+    "recordedExpenseAmountAllTime": 1000000.00
+  },
+  "expenses": [
+    {
+      "id": "e1",
+      "expenseCode": "EXP-1",
+      "categoryCode": "INGREDIENT_PURCHASE",
+      "categoryName": "Chi mua nguyên liệu",
+      "amount": 1000000.00,
+      "currencyCode": "VND",
+      "paymentMethod": "TRANSFER",
+      "expenseAt": "2026-12-03T03:00:00Z",
+      "stockDocumentId": "doc-1",
+      "sourceDocumentCode": "RCV-001",
+      "sourceCurrencyStatus": "KNOWN",
+      "referenceNo": "FT01",
+      "payeeName": "NCC A",
+      "note": "Trả đợt 1",
+      "status": "POSTED",
+      "createdBy": "u1",
+      "createdAt": "2026-12-03T03:01:00Z",
+      "updatedAt": "2026-12-03T03:01:00Z",
+      "version": 0,
+      "voidedBy": null,
+      "voidedAt": null,
+      "voidReason": null
+    },
+    {
+      "id": "e2",
+      "expenseCode": "EXP-2",
+      "categoryCode": "INGREDIENT_PURCHASE",
+      "categoryName": "Chi mua nguyên liệu",
+      "amount": 500000.00,
+      "currencyCode": "VND",
+      "paymentMethod": "CASH",
+      "expenseAt": "2026-12-02T10:00:00Z",
+      "stockDocumentId": "doc-1",
+      "sourceDocumentCode": "RCV-001",
+      "sourceCurrencyStatus": "KNOWN",
+      "referenceNo": null,
+      "payeeName": null,
+      "note": null,
+      "status": "VOIDED",
+      "createdBy": "u1",
+      "createdAt": "2026-12-02T10:01:00Z",
+      "updatedAt": "2026-12-02T10:05:00Z",
+      "version": 1,
+      "voidedBy": "u1",
+      "voidedAt": "2026-12-02T10:05:00Z",
+      "voidReason": "Nhập nhầm"
+    }
+  ]
+}''');
+      final payments = CashbookDto.receiptPayments(paymentsRaw);
+      expect(payments.timezone, 'Asia/Ho_Chi_Minh');
+      expect(payments.receipt.paymentStatus, ReceiptPaymentStatus.partial);
+      expect(payments.expenses, hasLength(2));
+      expect(payments.expenses.first.isVoided, isFalse);
+      expect(payments.expenses.last.isVoided, isTrue);
+      expect(payments.expenses.last.voidReason, 'Nhập nhầm');
+
+      final summariesRaw = decodeExactJson('''
+{
+  "timezone": "Asia/Ho_Chi_Minh",
+  "currencyCode": "VND",
+  "items": [
+    {
+      "stockDocumentId": "doc-1",
+      "documentCode": "RCV-001",
+      "warehouseId": "w1",
+      "warehouseName": "Kho1",
+      "confirmedAt": "2026-12-02T09:24:00Z",
+      "totalCost": 1880000.00,
+      "currencyCode": "VND",
+      "currencyStatus": "KNOWN",
+      "linkedPostedExpenseCount": 1,
+      "recordedExpenseAmountAllTime": 1000000.00
+    }
+  ]
+}''');
+      final summaries = CashbookDto.receiptSummaries(summariesRaw);
+      expect(summaries.items.keys, ['doc-1']);
+      expect(
+        summaries.items['doc-1']!.remainingExpenseLimit,
+        ReportMoney.fromMajor(880000),
+      );
+    });
   });
 }

@@ -81,3 +81,18 @@ class GetCashbookStockReceipts {
     CashbookReceiptFilter filter,
   ) => repository.getStockReceipts(range, filter);
 }
+
+class GetCashbookStockReceiptPayments {
+  const GetCashbookStockReceiptPayments(this.repository);
+  final CashbookRepository repository;
+  Future<Result<CashbookStockReceiptPayments>> call(String stockDocumentId) =>
+      repository.getStockReceiptPayments(stockDocumentId);
+}
+
+class GetCashbookStockReceiptPaymentSummaries {
+  const GetCashbookStockReceiptPaymentSummaries(this.repository);
+  final CashbookRepository repository;
+  Future<Result<CashbookStockReceiptSummaries>> call(
+    List<String> stockDocumentIds,
+  ) => repository.getStockReceiptPaymentSummaries(stockDocumentIds);
+}

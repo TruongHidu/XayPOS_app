@@ -3,12 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../screens/stock_document_detail_screen.dart';
 import '../../../../app/providers.dart';
+import '../../../../core/auth/access_policy.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/create_speed_dial_fab.dart';
 import '../../../../core/ui/widgets/responsive_columns.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../../../core/ui/widgets/list_states.dart';
+import '../../../cashbook/domain/entities/cashbook_enums.dart';
+import '../../../cashbook/domain/entities/cashbook_records.dart';
+import '../../../cashbook/presentation/widgets/receipt_payments_section.dart';
+import '../../../cashbook/presentation/widgets/stock_receipts_table.dart';
 import '../../domain/entities/stock_document.dart';
 import '../../domain/entities/stock_queries.dart';
 import 'inventory_widgets.dart';
@@ -22,6 +27,27 @@ class StockDocumentList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final c = ref.watch(stockDocumentListProvider), q = c.query;
+    final session = ref.watch(currentSessionProvider);
+    final canReconcile = AccessPolicy.canReconcileCashbookReceipts(session);
+    final confirmedReceiptIds = canReconcile
+        ? ([
+            for (final row in c.rows)
+              if (row.type == StockDocumentType.receipt &&
+                  row.status == StockDocumentStatus.confirmed &&
+                  row.totalCost.cents > BigInt.zero)
+                row.id,
+          ]..sort())
+        : const <String>[];
+    final paymentSummaries = confirmedReceiptIds.isEmpty
+        ? const <String, CashbookStockReceipt>{}
+        : ref
+                  .watch(
+                    stockReceiptPaymentSummariesProvider(
+                      confirmedReceiptIds.join(','),
+                    ),
+                  )
+                  .value ??
+              const <String, CashbookStockReceipt>{};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -211,7 +237,48 @@ class StockDocumentList extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            DataCell(StockStatusBadge(row.status)),
+                            DataCell(
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      StockStatusBadge(row.status),
+                                      if (paymentSummaries[row.id]
+                                          case final summary?
+                                          when summary.paymentStatus != null)
+                                        ReceiptPaymentStatusBadge(
+                                          status: summary.paymentStatus!,
+                                        ),
+                                    ],
+                                  ),
+                                  if (paymentSummaries[row.id]
+                                      case final summary?
+                                      when summary.paymentStatus ==
+                                          ReceiptPaymentStatus.partial)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        l10n.cashbookPaidOfTotal(
+                                          receiptRecorded(summary),
+                                          receiptMoney(summary),
+                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
                             DataCell(Text('${row.lineCount}')),
                             DataCell(Text(stockDisplay(row.totalCost))),
                             DataCell(Text(stockDay(row.createdAt))),
@@ -241,6 +308,7 @@ class StockDocumentList extends ConsumerWidget {
                   _DocumentRow(
                     key: ValueKey('stock-document-${row.id}'),
                     row: row,
+                    paymentSummary: paymentSummaries[row.id],
                     onOpen: () => showStockDocumentDetailOverlay(
                       context,
                       ref,
@@ -338,9 +406,15 @@ class StockDocumentCreateFab extends ConsumerWidget {
 /// One document: its type as an icon, the full code, the amount on the right.
 /// Tapping it opens the details.
 class _DocumentRow extends StatelessWidget {
-  const _DocumentRow({super.key, required this.row, required this.onOpen});
+  const _DocumentRow({
+    super.key,
+    required this.row,
+    required this.onOpen,
+    this.paymentSummary,
+  });
   final StockDocumentSummary row;
   final VoidCallback onOpen;
+  final CashbookStockReceipt? paymentSummary;
 
   @override
   Widget build(BuildContext context) {
@@ -385,10 +459,28 @@ class _DocumentRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // The whole code, never cut: it is what people search.
-                    Text(
-                      row.documentCode,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          Text(
+                            row.documentCode,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            stockDisplay(row.totalCost),
+                            textAlign: TextAlign.end,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
@@ -398,8 +490,21 @@ class _DocumentRow extends StatelessWidget {
                       children: [
                         InventoryBadge(stockDocumentTypeLabel(row.type, l10n)),
                         StockStatusBadge(row.status),
+                        if (paymentSummary?.paymentStatus case final payStatus?)
+                          ReceiptPaymentStatusBadge(status: payStatus),
                       ],
                     ),
+                    if (paymentSummary?.paymentStatus ==
+                        ReceiptPaymentStatus.partial) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        l10n.cashbookPaidOfTotal(
+                          receiptRecorded(paymentSummary!),
+                          receiptMoney(paymentSummary!),
+                        ),
+                        style: muted,
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       l10n.invDocRowSummary(
@@ -417,14 +522,6 @@ class _DocumentRow extends StatelessWidget {
                         style: muted,
                       ),
                   ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                stockDisplay(row.totalCost),
-                textAlign: TextAlign.end,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],

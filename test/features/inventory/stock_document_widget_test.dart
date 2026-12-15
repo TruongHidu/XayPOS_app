@@ -23,12 +23,20 @@ import 'package:pos_saas_app/features/inventory/presentation/widgets/stock_docum
 import 'package:pos_saas_app/features/inventory/presentation/widgets/stock_widgets.dart';
 import 'package:pos_saas_app/features/inventory/presentation/widgets/inventory_widgets.dart';
 import 'package:pos_saas_app/features/inventory/presentation/widgets/inventory_threshold_dialog.dart';
+import 'package:pos_saas_app/features/cashbook/domain/entities/cashbook_enums.dart';
+import 'package:pos_saas_app/features/cashbook/domain/entities/cashbook_inputs.dart';
+import 'package:pos_saas_app/features/cashbook/domain/entities/cashbook_records.dart';
+import 'package:pos_saas_app/features/cashbook/presentation/widgets/expense_detail_dialog.dart';
+import 'package:pos_saas_app/features/cashbook/presentation/widgets/expense_form_dialog.dart';
+import 'package:pos_saas_app/features/reports/domain/entities/report_money.dart';
 import '../../helpers/auth_fakes.dart';
+import '../cashbook/cashbook_fakes.dart';
 import 'inventory_fakes.dart';
 import 'stock_fakes.dart';
 
 Future<AuthController> _auth({
   Set<String> permissions = stockPermissions,
+  Set<String> features = const {'INVENTORY_MANAGEMENT'},
   SessionEvents? events,
 }) async {
   final auth = makeController(
@@ -36,7 +44,7 @@ Future<AuthController> _auth({
     authRepository: FakeAuthRepository()
       ..loginResult = Success(makeAuthSession(permissions: permissions)),
     entitlementRepository: FakeEntitlementRepository()
-      ..result = Success(makeEntitlement(features: {'INVENTORY_MANAGEMENT'})),
+      ..result = Success(makeEntitlement(features: features)),
   );
   await auth.login(
     const LoginCredentials(email: 'stock@example.com', password: 'password'),
@@ -50,6 +58,7 @@ Future<GoRouter> _pump(
   FakeStockTransactions? ledger,
   FakeWarehouses? wh,
   FakeBalances? balances,
+  FakeCashbookRepository? cashbook,
   AuthController? auth,
   String location = '/app/inventory?tab=documents',
   Widget? dialog,
@@ -137,6 +146,8 @@ Future<GoRouter> _pump(
           ledger ?? FakeStockTransactions(),
         ),
         stockKeyGeneratorProvider.overrideWithValue(FakeStockKeys()),
+        if (cashbook != null)
+          cashbookRepositoryProvider.overrideWithValue(cashbook),
       ],
       child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
     ),
@@ -925,4 +936,678 @@ void main() {
       expect(addBtn.onPressed, isNull);
     },
   );
+
+  group('post-confirm cashbook expense prompt (Scenario 1)', () {
+    Future<AuthController> ownerWithCashbook() => _auth(
+      permissions: {...stockPermissions, 'CASHBOOK_CREATE'},
+      features: const {'INVENTORY_MANAGEMENT', 'DETAIL_REPORT'},
+    );
+
+    testWidgets(
+      'confirming receipt prompts to record expense; Later skips; Record now prefills and submits transfer',
+      (tester) async {
+        final cashbook = FakeCashbookRepository();
+        final docs = FakeStockDocuments()
+          ..value = stockDetailJson(
+            id: 'rcv-1',
+            type: 'RECEIPT',
+            items: [stockItemJson(quantity: 2, cost: 1000000)],
+          );
+        await _pump(
+          tester,
+          docs: docs,
+          cashbook: cashbook,
+          auth: await ownerWithCashbook(),
+          location: '/app/inventory/stock-documents/rcv-1',
+        );
+
+        await _tap(tester, find.text('Xác nhận chứng từ'));
+        await _tap(tester, find.text('Xác nhận ghi nhận tồn'));
+        expect(find.text('Ghi nhận khoản chi vào Sổ quỹ?'), findsOneWidget);
+        expect(find.textContaining('RCV-20261018-rcv-1'), findsWidgets);
+        expect(find.text('Để sau'), findsOneWidget);
+        expect(find.text('Ghi chi ngay'), findsOneWidget);
+
+        // Tap "Ghi chi ngay" -> opens prefilled ExpenseFormDialog.
+        await _tap(tester, find.text('Ghi chi ngay'));
+        expect(find.byType(ExpenseFormDialog), findsOneWidget);
+        expect(find.text('Chi mua nguyên liệu'), findsOneWidget);
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const ValueKey('expense-form-amount')))
+              .controller!
+              .text,
+          '2.000.000',
+        );
+
+        // Switch payment method to Transfer and submit.
+        await _tap(tester, find.text('Chuyển khoản'));
+        await _tap(tester, find.byKey(const ValueKey('expense-form-submit')));
+        expect(find.byType(ExpenseFormDialog), findsNothing);
+        expect(cashbook.createInputs, hasLength(1));
+        final sent = cashbook.createInputs.single;
+        expect(sent.categoryCode, CashbookCategoryCodes.ingredientPurchase);
+        expect(sent.stockDocumentId, 'rcv-1');
+        expect(sent.amount, ReportMoney.fromMajor(2000000));
+        expect(sent.paymentMethod, CashbookPaymentMethod.transfer);
+      },
+    );
+
+    testWidgets(
+      'tapping Later dismisses prompt without creating expense; partial upfront edit saves edited amount',
+      (tester) async {
+        final cashbook = FakeCashbookRepository();
+        final docs = FakeStockDocuments()
+          ..value = stockDetailJson(
+            id: 'rcv-2',
+            type: 'RECEIPT',
+            items: [stockItemJson(quantity: 2, cost: 1000000)],
+          );
+        await _pump(
+          tester,
+          docs: docs,
+          cashbook: cashbook,
+          auth: await ownerWithCashbook(),
+          location: '/app/inventory/stock-documents/rcv-2',
+        );
+        await _tap(tester, find.text('Xác nhận chứng từ'));
+        await _tap(tester, find.text('Xác nhận ghi nhận tồn'));
+        await _tap(tester, find.text('Để sau'));
+        expect(find.byType(ExpenseFormDialog), findsNothing);
+        expect(cashbook.createInputs, isEmpty);
+
+        // Now confirm another receipt and pay half upfront.
+        final docs2 = FakeStockDocuments()
+          ..value = stockDetailJson(
+            id: 'rcv-3',
+            type: 'RECEIPT',
+            items: [stockItemJson(quantity: 2, cost: 1000000)],
+          );
+        await _pump(
+          tester,
+          docs: docs2,
+          cashbook: cashbook,
+          auth: await ownerWithCashbook(),
+          location: '/app/inventory/stock-documents/rcv-3',
+        );
+        await _tap(tester, find.text('Xác nhận chứng từ'));
+        await _tap(tester, find.text('Xác nhận ghi nhận tồn'));
+        await _tap(tester, find.text('Ghi chi ngay'));
+        await tester.enterText(
+          find.byKey(const ValueKey('expense-form-amount')),
+          '1000000',
+        );
+        await _tap(tester, find.byKey(const ValueKey('expense-form-submit')));
+        expect(cashbook.createInputs, hasLength(1));
+        expect(cashbook.createInputs.single.stockDocumentId, 'rcv-3');
+        expect(cashbook.createInputs.single.amount, ReportMoney.fromMajor(1000000));
+      },
+    );
+
+    testWidgets(
+      'does not prompt without CASHBOOK_CREATE, without DETAIL_REPORT, on 0-total receipt, on ISSUE, or on cancel',
+      (tester) async {
+        final cashbook = FakeCashbookRepository();
+
+        // 1. Missing CASHBOOK_CREATE permission (warehouse staff)
+        await _pump(
+          tester,
+          docs: FakeStockDocuments()
+            ..value = stockDetailJson(
+              id: 'rcv-noperm',
+              type: 'RECEIPT',
+              items: [stockItemJson(quantity: 1, cost: 500000)],
+            ),
+          cashbook: cashbook,
+          auth: await _auth(
+            permissions: stockPermissions,
+            features: const {'INVENTORY_MANAGEMENT', 'DETAIL_REPORT'},
+          ),
+          location: '/app/inventory/stock-documents/rcv-noperm',
+        );
+        await _tap(tester, find.text('Xác nhận chứng từ'));
+        await _tap(tester, find.text('Xác nhận ghi nhận tồn'));
+        expect(find.text('Ghi nhận khoản chi vào Sổ quỹ?'), findsNothing);
+
+        // 2. Missing DETAIL_REPORT feature
+        await _pump(
+          tester,
+          docs: FakeStockDocuments()
+            ..value = stockDetailJson(
+              id: 'rcv-nofeat',
+              type: 'RECEIPT',
+              items: [stockItemJson(quantity: 1, cost: 500000)],
+            ),
+          cashbook: cashbook,
+          auth: await _auth(
+            permissions: {...stockPermissions, 'CASHBOOK_CREATE'},
+            features: const {'INVENTORY_MANAGEMENT'},
+          ),
+          location: '/app/inventory/stock-documents/rcv-nofeat',
+        );
+        await _tap(tester, find.text('Xác nhận chứng từ'));
+        await _tap(tester, find.text('Xác nhận ghi nhận tồn'));
+        expect(find.text('Ghi nhận khoản chi vào Sổ quỹ?'), findsNothing);
+
+        // 3. Zero-total receipt (free/promotional goods)
+        await _pump(
+          tester,
+          docs: FakeStockDocuments()
+            ..value = stockDetailJson(
+              id: 'rcv-zero',
+              type: 'RECEIPT',
+              items: [stockItemJson(quantity: 2, cost: 0)],
+            ),
+          cashbook: cashbook,
+          auth: await ownerWithCashbook(),
+          location: '/app/inventory/stock-documents/rcv-zero',
+        );
+        await _tap(tester, find.text('Xác nhận chứng từ'));
+        await _tap(tester, find.text('Xác nhận ghi nhận tồn'));
+        expect(find.text('Ghi nhận khoản chi vào Sổ quỹ?'), findsNothing);
+
+        // 4. ISSUE document
+        await _pump(
+          tester,
+          docs: FakeStockDocuments()
+            ..value = stockDetailJson(
+              id: 'iss-1',
+              type: 'ISSUE',
+              items: [stockItemJson(quantity: 1, cost: 500000)],
+            ),
+          cashbook: cashbook,
+          auth: await ownerWithCashbook(),
+          location: '/app/inventory/stock-documents/iss-1',
+        );
+        await _tap(tester, find.text('Xác nhận chứng từ'));
+        await _tap(tester, find.text('Xác nhận ghi nhận tồn'));
+        expect(find.text('Ghi nhận khoản chi vào Sổ quỹ?'), findsNothing);
+
+        // 5. Cancelling a draft receipt
+        await _pump(
+          tester,
+          docs: FakeStockDocuments()
+            ..value = stockDetailJson(
+              id: 'rcv-cancel',
+              type: 'RECEIPT',
+              items: [stockItemJson(quantity: 1, cost: 500000)],
+            ),
+          cashbook: cashbook,
+          auth: await ownerWithCashbook(),
+          location: '/app/inventory/stock-documents/rcv-cancel',
+        );
+        await _tap(tester, find.text('Hủy phiếu nháp'));
+        await _tap(tester, find.text('Hủy phiếu'));
+        expect(find.text('Ghi nhận khoản chi vào Sổ quỹ?'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'prompt dialog and prefilled ExpenseFormDialog fit 320px at 200% text without overflow',
+      (tester) async {
+        final cashbook = FakeCashbookRepository();
+        await _pump(
+          tester,
+          docs: FakeStockDocuments()
+            ..value = stockDetailJson(
+              id: 'rcv-small',
+              type: 'RECEIPT',
+              items: [stockItemJson(quantity: 2, cost: 1000000)],
+            ),
+          cashbook: cashbook,
+          auth: await ownerWithCashbook(),
+          location: '/app/inventory/stock-documents/rcv-small',
+          width: 320,
+          scale: 2,
+        );
+        await _tap(tester, find.text('Xác nhận chứng từ'));
+        await _tap(tester, find.text('Xác nhận ghi nhận tồn'));
+        expect(find.text('Ghi nhận khoản chi vào Sổ quỹ?'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await _tap(tester, find.text('Ghi chi ngay'));
+        expect(find.byType(ExpenseFormDialog), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('receipt payment status on list and history on detail (Option B)', () {
+    Future<AuthController> cashbookUser({bool canCreate = true, bool canVoid = true}) =>
+        _auth(
+          permissions: {
+            ...stockPermissions,
+            'CASHBOOK_VIEW',
+            if (canCreate) 'CASHBOOK_CREATE',
+            if (canVoid) 'CASHBOOK_VOID',
+          },
+          features: const {'INVENTORY_MANAGEMENT', 'DETAIL_REPORT'},
+        );
+
+    CashbookStockReceipt makeSummary({
+      required String id,
+      required String code,
+      required int total,
+      required int recorded,
+      int count = 0,
+    }) => CashbookStockReceipt(
+      stockDocumentId: id,
+      documentCode: code,
+      warehouseId: 'w1',
+      warehouseName: 'Kho chính',
+      confirmedAt: DateTime.utc(2026, 12, 2, 9, 24),
+      totalCost: ReportMoney.fromMajor(total),
+      currencyCode: 'VND',
+      currencyStatus: CashbookCurrencyStatus.known,
+      linkedPostedExpenseCount: count,
+      recordedExpenseAmountAllTime: ReportMoney.fromMajor(recorded),
+    );
+
+    testWidgets(
+      'document list batches confirmed receipts into 1 summary call and displays Unpaid, Partial, Paid badges',
+      (tester) async {
+        final cashbook = FakeCashbookRepository()
+          ..receiptSummariesById = {
+            'r-unpaid': makeSummary(
+              id: 'r-unpaid',
+              code: 'RCV-UNPAID',
+              total: 500000,
+              recorded: 0,
+            ),
+            'r-partial': makeSummary(
+              id: 'r-partial',
+              code: 'RCV-PARTIAL',
+              total: 1880000,
+              recorded: 1000000,
+              count: 1,
+            ),
+            'r-paid': makeSummary(
+              id: 'r-paid',
+              code: 'RCV-PAID',
+              total: 260000,
+              recorded: 260000,
+              count: 1,
+            ),
+          };
+        final docs = FakeStockDocuments()
+          ..onList = (q) async => Success(
+            inventoryPage([
+              StockDocumentDto.summary(
+                stockDetailJson(
+                  id: 'r-unpaid',
+                  status: 'CONFIRMED',
+                  items: [stockItemJson(quantity: 1, cost: 500000)],
+                ),
+              ),
+              StockDocumentDto.summary(
+                stockDetailJson(
+                  id: 'r-partial',
+                  status: 'CONFIRMED',
+                  items: [stockItemJson(quantity: 1, cost: 1880000)],
+                ),
+              ),
+              StockDocumentDto.summary(
+                stockDetailJson(
+                  id: 'r-paid',
+                  status: 'CONFIRMED',
+                  items: [stockItemJson(quantity: 1, cost: 260000)],
+                ),
+              ),
+              StockDocumentDto.summary(
+                stockDetailJson(
+                  id: 'r-draft',
+                  status: 'DRAFT',
+                  items: [stockItemJson(quantity: 1, cost: 100000)],
+                ),
+              ),
+            ]),
+          );
+
+        await _pump(
+          tester,
+          docs: docs,
+          cashbook: cashbook,
+          auth: await cashbookUser(),
+          location: '/app/inventory/stock-documents',
+          width: 400,
+        );
+
+        // Exactly 1 batch call containing only the 3 confirmed receipts (excluding draft).
+        expect(cashbook.receiptSummaryBatches, hasLength(1));
+        expect(
+          cashbook.receiptSummaryBatches.single,
+          unorderedEquals(['r-unpaid', 'r-partial', 'r-paid']),
+        );
+        expect(find.text('Chưa chi'), findsOneWidget);
+        expect(find.text('Chi một phần'), findsOneWidget);
+        expect(find.text('Đã chi 1.000.000 VND / 1.880.000 VND'), findsOneWidget);
+        expect(find.text('Đã chi đủ'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'document list without CASHBOOK_VIEW makes zero cashbook requests and shows no payment badges',
+      (tester) async {
+        final cashbook = FakeCashbookRepository();
+        final docs = FakeStockDocuments()
+          ..onList = (q) async => Success(
+            inventoryPage([
+              StockDocumentDto.summary(
+                stockDetailJson(
+                  id: 'r-1',
+                  status: 'CONFIRMED',
+                  items: [stockItemJson(quantity: 1, cost: 500000)],
+                ),
+              ),
+            ]),
+          );
+        await _pump(
+          tester,
+          docs: docs,
+          cashbook: cashbook,
+          auth: await _auth(permissions: stockPermissions),
+          location: '/app/inventory/stock-documents',
+          width: 400,
+        );
+        expect(cashbook.receiptSummaryBatches, isEmpty);
+        expect(find.text('Chưa chi'), findsNothing);
+        expect(find.text('Đã chi đủ'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'detail shows payment history, prefills remaining amount, updates on create and VOID, and hides on 0-total/no-perm',
+      (tester) async {
+        final postedExp = CashbookExpense(
+          id: 'exp-1',
+          expenseCode: 'EXP-001',
+          categoryCode: CashbookCategoryCodes.ingredientPurchase,
+          categoryName: 'Chi mua nguyên liệu',
+          amount: ReportMoney.fromMajor(1000000),
+          currencyCode: 'VND',
+          paymentMethod: CashbookPaymentMethod.transfer,
+          expenseAt: DateTime.utc(2026, 12, 3, 3, 0),
+          status: CashbookExpenseStatus.posted,
+          createdAt: DateTime.utc(2026, 12, 3, 3, 1),
+          updatedAt: DateTime.utc(2026, 12, 3, 3, 1),
+          version: 0,
+          stockDocumentId: 'rcv-pay',
+          sourceDocumentCode: 'RCV-20261018-rcv-pay',
+          payeeName: 'NCC Thịt Bò',
+        );
+        final voidedExp = CashbookExpense(
+          id: 'exp-2',
+          expenseCode: 'EXP-002',
+          categoryCode: CashbookCategoryCodes.ingredientPurchase,
+          categoryName: 'Chi mua nguyên liệu',
+          amount: ReportMoney.fromMajor(200000),
+          currencyCode: 'VND',
+          paymentMethod: CashbookPaymentMethod.cash,
+          expenseAt: DateTime.utc(2026, 12, 2, 10, 0),
+          status: CashbookExpenseStatus.voided,
+          createdAt: DateTime.utc(2026, 12, 2, 10, 1),
+          updatedAt: DateTime.utc(2026, 12, 2, 10, 5),
+          version: 1,
+          stockDocumentId: 'rcv-pay',
+          sourceDocumentCode: 'RCV-20261018-rcv-pay',
+          voidReason: 'Nhập nhầm',
+        );
+
+        final cashbook = FakeCashbookRepository()
+          ..expenses = [postedExp, voidedExp];
+        cashbook.receiptPaymentsById['rcv-pay'] = CashbookStockReceiptPayments(
+          timezone: 'Asia/Ho_Chi_Minh',
+          currencyCode: 'VND',
+          receipt: makeSummary(
+            id: 'rcv-pay',
+            code: 'RCV-20261018-rcv-pay',
+            total: 1880000,
+            recorded: 1000000,
+            count: 1,
+          ),
+          expenses: [postedExp, voidedExp],
+        );
+
+        cashbook.onCreateExpense = (input) async {
+          final created = CashbookExpense(
+            id: 'exp-3',
+            expenseCode: 'EXP-003',
+            categoryCode: input.categoryCode,
+            categoryName: 'Chi mua nguyên liệu',
+            amount: input.amount,
+            currencyCode: 'VND',
+            paymentMethod: input.paymentMethod,
+            expenseAt: input.expenseAt,
+            status: CashbookExpenseStatus.posted,
+            createdAt: DateTime.utc(2026, 12, 4, 3, 0),
+            updatedAt: DateTime.utc(2026, 12, 4, 3, 0),
+            version: 0,
+            stockDocumentId: input.stockDocumentId,
+          );
+          cashbook.expenses = [created, postedExp, voidedExp];
+          cashbook.receiptPaymentsById['rcv-pay'] =
+              CashbookStockReceiptPayments(
+                timezone: 'Asia/Ho_Chi_Minh',
+                currencyCode: 'VND',
+                receipt: makeSummary(
+                  id: 'rcv-pay',
+                  code: 'RCV-20261018-rcv-pay',
+                  total: 1880000,
+                  recorded: 1880000,
+                  count: 2,
+                ),
+                expenses: [created, postedExp, voidedExp],
+              );
+          return Success(ExpenseCreateResult(expense: created, replayed: false));
+        };
+
+        cashbook.onVoidExpense = (id, input) async {
+          final voided = CashbookExpense(
+            id: id,
+            expenseCode: 'EXP-003',
+            categoryCode: CashbookCategoryCodes.ingredientPurchase,
+            categoryName: 'Chi mua nguyên liệu',
+            amount: ReportMoney.fromMajor(880000),
+            currencyCode: 'VND',
+            paymentMethod: CashbookPaymentMethod.cash,
+            expenseAt: DateTime.utc(2026, 12, 4, 3, 0),
+            status: CashbookExpenseStatus.voided,
+            createdAt: DateTime.utc(2026, 12, 4, 3, 0),
+            updatedAt: DateTime.utc(2026, 12, 4, 3, 5),
+            version: 1,
+            stockDocumentId: 'rcv-pay',
+            voidReason: input.reason,
+          );
+          cashbook.expenses = [voided, postedExp, voidedExp];
+          cashbook.receiptPaymentsById['rcv-pay'] =
+              CashbookStockReceiptPayments(
+                timezone: 'Asia/Ho_Chi_Minh',
+                currencyCode: 'VND',
+                receipt: makeSummary(
+                  id: 'rcv-pay',
+                  code: 'RCV-20261018-rcv-pay',
+                  total: 1880000,
+                  recorded: 1000000,
+                  count: 1,
+                ),
+                expenses: [voided, postedExp, voidedExp],
+              );
+          return Success(voided);
+        };
+
+        final docs = FakeStockDocuments()
+          ..value = stockDetailJson(
+            id: 'rcv-pay',
+            status: 'CONFIRMED',
+            items: [stockItemJson(quantity: 1, cost: 1880000)],
+          );
+
+        await _pump(
+          tester,
+          docs: docs,
+          cashbook: cashbook,
+          auth: await cashbookUser(),
+          location: '/app/inventory/stock-documents/rcv-pay',
+          width: 420,
+        );
+
+        expect(find.text('Thanh toán (Sổ quỹ)'), findsOneWidget);
+        expect(find.text('Chi một phần'), findsOneWidget);
+        expect(find.text('880.000 VND'), findsOneWidget);
+        expect(find.text('Đã hủy'), findsOneWidget);
+        expect(find.text('Nhập nhầm'), findsOneWidget);
+
+        // Tap "Ghi khoản chi" -> prefills remaining 880.000 (not full 1.880.000).
+        await _tap(tester, find.byKey(const ValueKey('receipt-record-expense-btn')));
+        expect(find.byType(ExpenseFormDialog), findsOneWidget);
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const ValueKey('expense-form-amount')))
+              .controller!
+              .text,
+          '880.000',
+        );
+        await _tap(tester, find.byKey(const ValueKey('expense-form-submit')));
+        expect(find.byType(ExpenseFormDialog), findsNothing);
+
+        // Payment section auto-refreshes to Paid and hides Record Expense button.
+        expect(find.text('Đã chi đủ'), findsOneWidget);
+        expect(find.byKey(const ValueKey('receipt-record-expense-btn')), findsNothing);
+
+        // Tap the new expense row -> opens ExpenseDetailDialog and VOIDs it.
+        await _tap(tester, find.byKey(const ValueKey('receipt-expense-exp-3')));
+        expect(find.byType(ExpenseDetailDialog), findsOneWidget);
+        await _tap(tester, find.text('Hủy phiếu ghi nhầm'));
+        await tester.enterText(
+          find.byType(TextField).last,
+          'Trả nhầm tài khoản',
+        );
+        await _tap(tester, find.text('Xác nhận hủy'));
+        await _tap(tester, find.text('Đóng'));
+
+        // Payment section refreshes back to Partial with Record Expense button restored.
+        expect(find.text('Chi một phần'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('receipt-record-expense-btn')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'zero-total receipt skips payment API and user without CASHBOOK_VIEW hides section',
+      (tester) async {
+        final cashbookZero = FakeCashbookRepository();
+        await _pump(
+          tester,
+          docs: FakeStockDocuments()
+            ..value = stockDetailJson(
+              id: 'rcv-zero-detail',
+              status: 'CONFIRMED',
+              items: [stockItemJson(quantity: 1, cost: 0)],
+            ),
+          cashbook: cashbookZero,
+          auth: await cashbookUser(),
+          location: '/app/inventory/stock-documents/rcv-zero-detail',
+        );
+        expect(cashbookZero.receiptPaymentCalls, isEmpty);
+        expect(
+          find.text('Phiếu nhập 0đ không thể tạo phiếu chi'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'detail without CASHBOOK_VIEW skips payment API and hides payment section',
+      (tester) async {
+        final cashbookNoPerm = FakeCashbookRepository();
+        await _pump(
+          tester,
+          docs: FakeStockDocuments()
+            ..value = stockDetailJson(
+              id: 'rcv-noperm-detail',
+              status: 'CONFIRMED',
+              items: [stockItemJson(quantity: 1, cost: 1880000)],
+            ),
+          cashbook: cashbookNoPerm,
+          auth: await _auth(permissions: stockPermissions),
+          location: '/app/inventory/stock-documents/rcv-noperm-detail',
+        );
+        expect(cashbookNoPerm.receiptPaymentCalls, isEmpty);
+        expect(
+          find.byKey(const ValueKey('receipt-payments-section')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'list badges and detail payment history fit 320px at 200% text without overflow',
+      (tester) async {
+        final exp = CashbookExpense(
+          id: 'exp-small',
+          expenseCode: 'EXP-DCA6AD4F2B094A9395FEE9FCD1079655',
+          categoryCode: CashbookCategoryCodes.ingredientPurchase,
+          categoryName: 'Chi mua nguyên liệu',
+          amount: ReportMoney.fromMajor(1000000),
+          currencyCode: 'VND',
+          paymentMethod: CashbookPaymentMethod.transfer,
+          expenseAt: DateTime.utc(2026, 12, 3, 3, 0),
+          status: CashbookExpenseStatus.posted,
+          createdAt: DateTime.utc(2026, 12, 3, 3, 1),
+          updatedAt: DateTime.utc(2026, 12, 3, 3, 1),
+          version: 0,
+          stockDocumentId: 'rcv-small-pay',
+          payeeName: 'Nhà cung cấp nguyên liệu dài cho kiểm thử giao diện',
+        );
+        final summary = makeSummary(
+          id: 'rcv-small-pay',
+          code: 'RCV-20261202-AB04C92F',
+          total: 1880000,
+          recorded: 1000000,
+          count: 1,
+        );
+        final cashbook = FakeCashbookRepository()
+          ..receiptSummariesById = {'rcv-small-pay': summary}
+          ..receiptPaymentsById = {
+            'rcv-small-pay': CashbookStockReceiptPayments(
+              timezone: 'Asia/Ho_Chi_Minh',
+              currencyCode: 'VND',
+              receipt: summary,
+              expenses: [exp],
+            ),
+          };
+        final docs = FakeStockDocuments()
+          ..value = stockDetailJson(
+            id: 'rcv-small-pay',
+            status: 'CONFIRMED',
+            items: [stockItemJson(quantity: 1, cost: 1880000)],
+          );
+
+        await _pump(
+          tester,
+          docs: docs,
+          cashbook: cashbook,
+          auth: await cashbookUser(),
+          location: '/app/inventory/stock-documents',
+          width: 320,
+          scale: 2,
+        );
+        expect(find.text('Chi một phần'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await _pump(
+          tester,
+          docs: docs,
+          cashbook: cashbook,
+          auth: await cashbookUser(),
+          location: '/app/inventory/stock-documents/rcv-small-pay',
+          width: 320,
+          scale: 2,
+        );
+        expect(find.text('Thanh toán (Sổ quỹ)'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
 }

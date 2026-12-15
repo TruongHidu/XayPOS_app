@@ -6251,6 +6251,47 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đã chi đủ hạn mức — cần Hủy (VOID) phiếu chi cũ trước nếu muốn ghi lại';
 
   @override
+  String get cashbookReceiptFullyPaidBadge => 'Đã chi đủ';
+
+  @override
+  String get cashbookPaymentStatusUnpaid => 'Chưa chi';
+
+  @override
+  String get cashbookPaymentStatusPartial => 'Chi một phần';
+
+  @override
+  String cashbookPaidOfTotal(String paid, String total) {
+    return 'Đã chi $paid / $total';
+  }
+
+  @override
+  String get cashbookReceiptPaymentsTitle => 'Thanh toán (Sổ quỹ)';
+
+  @override
+  String get cashbookReceiptPaymentsEmpty =>
+      'Chưa có khoản chi nào được ghi cho phiếu nhập này.';
+
+  @override
+  String get cashbookRecordExpenseAction => 'Ghi khoản chi';
+
+  @override
+  String get cashbookReceiptTotalLabel => 'Tổng phiếu';
+
+  @override
+  String get cashbookReceiptPaidLabel => 'Đã chi';
+
+  @override
+  String get cashbookReceiptRemainingLabel => 'Còn lại';
+
+  @override
+  String cashbookReceiptHistoryLabel(int count) {
+    return 'Lịch sử các lần chi ($count)';
+  }
+
+  @override
+  String get cashbookCategoryLoading => 'Đang tải danh mục chi…';
+
+  @override
   String get cashbookReceiptsEmpty =>
       'Không có phiếu nhập đã xác nhận nào trong kỳ này.';
 
@@ -8660,6 +8701,20 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get invDocMaxLinesTooltip => 'Phiếu kho thủ công tối đa 100 dòng';
+
+  @override
+  String get invPromptRecordExpenseTitle => 'Ghi nhận khoản chi vào Sổ quỹ?';
+
+  @override
+  String invPromptRecordExpenseMessage(String code, String amount) {
+    return 'Phiếu nhập $code ($amount) đã vào kho. Bạn có muốn ghi nhận khoản chi vào Sổ quỹ luôn không?';
+  }
+
+  @override
+  String get invPromptRecordExpenseLater => 'Để sau';
+
+  @override
+  String get invPromptRecordExpenseNow => 'Ghi chi ngay';
 
   @override
   String invProvisionalTotal(String amount) {

@@ -100,3 +100,46 @@ final expenseSubmitProvider =
         keys: ref.watch(cashbookKeyGeneratorProvider),
       );
     });
+
+/// Full payment summary and expense history for one confirmed stock receipt.
+/// Returns `null` when the current session lacks cashbook reconciliation access.
+final stockReceiptPaymentsProvider = FutureProvider.autoDispose
+    .family<CashbookStockReceiptPayments?, String>((
+      ref,
+      stockDocumentId,
+    ) async {
+      ref.watch(cashbookScopeProvider);
+      final session = ref.read(authControllerProvider).state.session;
+      if (!AccessPolicy.canReconcileCashbookReceipts(session)) return null;
+      ref.listen(cashbookChangesProvider, (_, _) => ref.invalidateSelf());
+      final result = await GetCashbookStockReceiptPayments(
+        ref.watch(cashbookRepositoryProvider),
+      )(stockDocumentId);
+      return switch (result) {
+        Success(:final value) => value,
+        Error(:final failure) => throw failure,
+      };
+    });
+
+/// Batch payment summaries for confirmed stock receipts shown on a list page.
+/// Expects a stable, sorted, comma-separated key of `stockDocumentId`s.
+/// Fails silently to an empty map so document lists stay usable offline.
+final stockReceiptPaymentSummariesProvider = FutureProvider.autoDispose
+    .family<Map<String, CashbookStockReceipt>, String>((ref, idsKey) async {
+      ref.watch(cashbookScopeProvider);
+      final session = ref.read(authControllerProvider).state.session;
+      if (!AccessPolicy.canReconcileCashbookReceipts(session)) return const {};
+      final ids = [
+        for (final part in idsKey.split(','))
+          if (part.trim().isNotEmpty) part.trim(),
+      ];
+      if (ids.isEmpty) return const {};
+      ref.listen(cashbookChangesProvider, (_, _) => ref.invalidateSelf());
+      final result = await GetCashbookStockReceiptPaymentSummaries(
+        ref.watch(cashbookRepositoryProvider),
+      )(ids);
+      return switch (result) {
+        Success(:final value) => value.items,
+        Error() => const {},
+      };
+    });

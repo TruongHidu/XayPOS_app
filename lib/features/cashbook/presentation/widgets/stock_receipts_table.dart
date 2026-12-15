@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/l10n/app_l10n.dart';
+import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../reports/domain/entities/report_money.dart';
 import '../../../reports/domain/entities/report_page.dart';
 import '../../domain/entities/cashbook_records.dart';
@@ -53,7 +54,9 @@ class StockReceiptPickList extends StatelessWidget {
             key: ValueKey(receipt.stockDocumentId),
             receipt: receipt,
             timezone: timezone,
-            onTap: receipt.isZeroTotal ? null : () => onPick(receipt),
+            onTap: receipt.isZeroTotal || receipt.isFullyExpensed
+                ? null
+                : () => onPick(receipt),
           ),
       ],
     );
@@ -96,15 +99,27 @@ class _ReceiptRow extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        receipt.documentCode,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: disabled ? colors.onSurfaceVariant : null,
-                        ),
+                      child: Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            receipt.documentCode,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: disabled ? colors.onSurfaceVariant : null,
+                            ),
+                          ),
+                          if (!receipt.isZeroTotal && receipt.isFullyExpensed)
+                            StatusBadge(
+                              label: l10n.cashbookReceiptFullyPaidBadge,
+                              tone: AppTone.success,
+                            ),
+                          if (receipt.currencyUnknown)
+                            CashbookBadge.unknownCurrency(colors, l10n),
+                        ],
                       ),
                     ),
-                    if (receipt.currencyUnknown)
-                      CashbookBadge.unknownCurrency(colors, l10n),
                     if (!disabled) const Icon(Icons.chevron_right),
                   ],
                 ),
@@ -133,13 +148,13 @@ class _ReceiptRow extends StatelessWidget {
                           ? muted
                           : const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    if (!disabled && remaining != null)
+                    if (!receipt.isZeroTotal && remaining != null)
                       Text(
                         l10n.cashbookReceiptRemainingPrefix(remaining),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                           color: receipt.isFullyExpensed
-                              ? warningTone.foreground
+                              ? colors.onSurfaceVariant
                               : colors.primary,
                         ),
                       ),

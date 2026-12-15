@@ -71,6 +71,9 @@ Future<ProviderContainer> pumpKitchen(
       child: router
           ? const App()
           : MaterialApp(
+              navigatorObservers: [
+                container.read(kitchenRouteObserverProvider),
+              ],
               home: Scaffold(
                 body: MediaQuery(
                   data: MediaQueryData.fromView(

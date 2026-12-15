@@ -138,4 +138,51 @@ class CashbookRemoteDataSource {
   ) async => CashbookDto.receipts(
     await _get('stock-receipts', CashbookRequests.receipts(range, filter)),
   );
+
+  Future<CashbookStockReceiptPayments> getStockReceiptPayments(
+    String stockDocumentId,
+  ) async => CashbookDto.receiptPayments(
+    await _get(
+      'stock-receipts/${Uri.encodeComponent(stockDocumentId)}/payments',
+    ),
+  );
+
+  Future<CashbookStockReceiptSummaries> getStockReceiptPaymentSummaries(
+    List<String> stockDocumentIds,
+  ) async {
+    final unique = [
+      for (final id in stockDocumentIds.toSet())
+        if (id.trim().isNotEmpty) id.trim(),
+    ];
+    if (unique.isEmpty) {
+      return CashbookStockReceiptSummaries(
+        timezone: '',
+        currencyCode: null,
+        items: const {},
+      );
+    }
+    const maxBatch = 100;
+    final merged = <String, CashbookStockReceipt>{};
+    var timezone = '';
+    String? currencyCode;
+    for (var start = 0; start < unique.length; start += maxBatch) {
+      final end = start + maxBatch > unique.length
+          ? unique.length
+          : start + maxBatch;
+      final chunk = unique.sublist(start, end);
+      final parsed = CashbookDto.receiptSummaries(
+        await _get('stock-receipts/payment-summaries', {
+          'stockDocumentIds': chunk.join(','),
+        }),
+      );
+      if (timezone.isEmpty) timezone = parsed.timezone;
+      currencyCode ??= parsed.currencyCode;
+      merged.addAll(parsed.items);
+    }
+    return CashbookStockReceiptSummaries(
+      timezone: timezone,
+      currencyCode: currencyCode,
+      items: merged,
+    );
+  }
 }

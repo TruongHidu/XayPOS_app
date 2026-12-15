@@ -6289,6 +6289,47 @@ class AppLocalizationsEn extends AppLocalizations {
       'Limit reached — void an existing expense voucher first to record again';
 
   @override
+  String get cashbookReceiptFullyPaidBadge => 'Fully paid';
+
+  @override
+  String get cashbookPaymentStatusUnpaid => 'Unpaid';
+
+  @override
+  String get cashbookPaymentStatusPartial => 'Partially paid';
+
+  @override
+  String cashbookPaidOfTotal(String paid, String total) {
+    return 'Paid $paid / $total';
+  }
+
+  @override
+  String get cashbookReceiptPaymentsTitle => 'Payments (Cashbook)';
+
+  @override
+  String get cashbookReceiptPaymentsEmpty =>
+      'No expenses have been recorded for this receipt yet.';
+
+  @override
+  String get cashbookRecordExpenseAction => 'Record expense';
+
+  @override
+  String get cashbookReceiptTotalLabel => 'Receipt total';
+
+  @override
+  String get cashbookReceiptPaidLabel => 'Paid';
+
+  @override
+  String get cashbookReceiptRemainingLabel => 'Remaining';
+
+  @override
+  String cashbookReceiptHistoryLabel(int count) {
+    return 'Payment history ($count)';
+  }
+
+  @override
+  String get cashbookCategoryLoading => 'Loading expense categories…';
+
+  @override
   String get cashbookReceiptsEmpty =>
       'No confirmed stock receipts in this period.';
 
@@ -8706,6 +8747,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get invDocMaxLinesTooltip =>
       'Manual stock documents can have at most 100 lines';
+
+  @override
+  String get invPromptRecordExpenseTitle => 'Record expense in Cashbook?';
+
+  @override
+  String invPromptRecordExpenseMessage(String code, String amount) {
+    return 'Receipt $code ($amount) has been added to stock. Do you want to record this expense in the Cashbook now?';
+  }
+
+  @override
+  String get invPromptRecordExpenseLater => 'Later';
+
+  @override
+  String get invPromptRecordExpenseNow => 'Record expense now';
 
   @override
   String invProvisionalTotal(String amount) {
