@@ -361,4 +361,105 @@ void main() {
     expect(find.text('Đơn ORD-o1 đã sẵn sàng.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'KDS reject button shows for PENDING/COOKING, hides for READY, and dialog handles chips & out-of-stock permission',
+    (tester) async {
+      final repo = FakeKitchen()
+        ..rows = [
+          KitchenDto.item(kitchenJson(itemId: 'i1', status: 'PENDING')),
+          KitchenDto.item(
+            kitchenJson(itemId: 'i2', name: 'Bún chả', status: 'COOKING'),
+          ),
+          KitchenDto.item(
+            kitchenJson(itemId: 'i3', name: 'Trà đá', status: 'READY'),
+          ),
+        ];
+      await pumpKitchen(
+        tester,
+        repo,
+        permissions: {
+          ...kitchenPermissions,
+          'KITCHEN_REJECT_ITEM',
+          'MENU_AVAILABILITY_UPDATE',
+        },
+        features: const {'KITCHEN_DISPLAY', 'MENU_MANAGEMENT'},
+      );
+      expect(
+        find.byKey(const ValueKey('kitchen-reject-o1/i1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('kitchen-reject-o1/i2')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('kitchen-reject-o1/i3')),
+        findsNothing,
+      );
+
+      // Open reject dialog on COOKING item: shows shrinkage warning + out-of-stock checkbox.
+      await tapKitchen(
+        tester,
+        find.byKey(const ValueKey('kitchen-reject-o1/i2')),
+      );
+      expect(find.text('Từ chối / Báo hết món'), findsOneWidget);
+      expect(
+        find.textContaining('ghi nhận là hao hụt'),
+        findsOneWidget,
+      );
+      final checkboxFinder = find.byKey(
+        const ValueKey('kitchen-reject-out-of-stock'),
+      );
+      expect(checkboxFinder, findsOneWidget);
+      expect(tester.widget<CheckboxListTile>(checkboxFinder).value, true);
+
+      // Selecting "Sự cố chế biến" defaults out-of-stock to false.
+      await tester.tap(find.text('Sự cố chế biến'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(checkboxFinder).value, false);
+
+      // Selecting "Hết món" defaults out-of-stock back to true.
+      await tester.tap(find.text('Hết món'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(checkboxFinder).value, true);
+
+      await tester.tap(find.byKey(const ValueKey('kitchen-reject-submit')));
+      await tester.pumpAndSettle();
+      expect(repo.rejectWrites.length, 1);
+      expect(repo.rejectWrites.first.orderItemId, 'i2');
+      expect(repo.rejectWrites.first.reason, 'Hết món');
+      expect(repo.rejectWrites.first.markOutOfStock, true);
+      expect(
+        find.text('Đã từ chối món Bún chả. Đã chuyển món sang Tạm hết hàng.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'KDS reject dialog hides out-of-stock checkbox when MENU_AVAILABILITY_UPDATE is denied',
+    (tester) async {
+      final repo = FakeKitchen()
+        ..rows = [KitchenDto.item(kitchenJson(itemId: 'i1', status: 'PENDING'))];
+      await pumpKitchen(
+        tester,
+        repo,
+        permissions: {...kitchenPermissions, 'KITCHEN_REJECT_ITEM'},
+        features: const {'KITCHEN_DISPLAY', 'MENU_MANAGEMENT'},
+      );
+      await tapKitchen(
+        tester,
+        find.byKey(const ValueKey('kitchen-reject-o1/i1')),
+      );
+      expect(
+        find.byKey(const ValueKey('kitchen-reject-out-of-stock')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('kitchen-reject-submit')));
+      await tester.pumpAndSettle();
+      expect(repo.rejectWrites.length, 1);
+      expect(repo.rejectWrites.first.markOutOfStock, false);
+    },
+  );
 }

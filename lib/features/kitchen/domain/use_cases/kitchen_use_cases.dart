@@ -33,3 +33,11 @@ class TransitionKitchenItem {
       ? repository.transition(input)
       : Future.value(const Error(_invalid));
 }
+
+class RejectKitchenItem {
+  const RejectKitchenItem(this.repository);
+  final KitchenRepository repository;
+  Future<Result<OrderDetail>> call(KitchenItemReject input) => input.valid
+      ? repository.rejectItem(input)
+      : Future.value(const Error(_invalid));
+}

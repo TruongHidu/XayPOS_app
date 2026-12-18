@@ -16584,6 +16584,172 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đổi mật khẩu thành công, vui lòng đăng nhập lại.'**
   String get authChangePasswordSuccess;
+
+  /// No description provided for @kitchenRejectItemAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Báo hết / Từ chối'**
+  String get kitchenRejectItemAction;
+
+  /// No description provided for @kitchenRejectDialogTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ chối / Báo hết món'**
+  String get kitchenRejectDialogTitle;
+
+  /// No description provided for @kitchenRejectReasonOutOfIngredients.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hết nguyên liệu'**
+  String get kitchenRejectReasonOutOfIngredients;
+
+  /// No description provided for @kitchenRejectReasonOutOfDish.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hết món'**
+  String get kitchenRejectReasonOutOfDish;
+
+  /// No description provided for @kitchenRejectReasonCookingIssue.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sự cố chế biến'**
+  String get kitchenRejectReasonCookingIssue;
+
+  /// No description provided for @kitchenRejectReasonLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lý do từ chối'**
+  String get kitchenRejectReasonLabel;
+
+  /// No description provided for @kitchenRejectReasonHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập lý do từ chối món…'**
+  String get kitchenRejectReasonHint;
+
+  /// No description provided for @kitchenRejectReasonRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập lý do từ chối hợp lệ.'**
+  String get kitchenRejectReasonRequired;
+
+  /// No description provided for @kitchenRejectReasonTooLong.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lý do từ chối không được vượt quá 1000 ký tự.'**
+  String get kitchenRejectReasonTooLong;
+
+  /// No description provided for @kitchenRejectMarkOutOfStock.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh dấu món tạm hết hàng trên thực đơn'**
+  String get kitchenRejectMarkOutOfStock;
+
+  /// No description provided for @kitchenRejectCookingWarning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nếu món có theo dõi tồn kho, nguyên liệu đã xuất sẽ được ghi nhận là hao hụt (không hoàn lại kho).'**
+  String get kitchenRejectCookingWarning;
+
+  /// No description provided for @kitchenRejectConfirmAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận từ chối'**
+  String get kitchenRejectConfirmAction;
+
+  /// No description provided for @kitchenToastItemRejected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã từ chối món {itemName}.'**
+  String kitchenToastItemRejected(String itemName);
+
+  /// No description provided for @kitchenToastItemRejectedOutOfStock.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã từ chối món {itemName}. Đã chuyển món sang Tạm hết hàng.'**
+  String kitchenToastItemRejectedOutOfStock(String itemName);
+
+  /// No description provided for @kitchenErrRejectTrackedCookingForbidden.
+  ///
+  /// In vi, this message translates to:
+  /// **'Món này đang chế biến và đã trừ nguyên liệu trong kho. Vui lòng báo Quản lý hoặc Chủ quán xác nhận hủy.'**
+  String get kitchenErrRejectTrackedCookingForbidden;
+
+  /// No description provided for @kitchenErrRejectNoMenuAvailabilityPermission.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn không có quyền thay đổi trạng thái còn/hết hàng trên thực đơn.'**
+  String get kitchenErrRejectNoMenuAvailabilityPermission;
+
+  /// No description provided for @kitchenErrRejectFeatureNotEntitled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gói dịch vụ hiện chưa bật Màn hình bếp hoặc Quản lý thực đơn.'**
+  String get kitchenErrRejectFeatureNotEntitled;
+
+  /// No description provided for @kitchenErrRejectPaidOrder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể từ chối món trên đơn đã thanh toán. Vui lòng liên hệ thu ngân hoặc quản lý.'**
+  String get kitchenErrRejectPaidOrder;
+
+  /// No description provided for @kitchenErrRejectItemNotEditable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Món đã hoàn thành hoặc đã phục vụ nên không thể từ chối. Đang tải lại danh sách.'**
+  String get kitchenErrRejectItemNotEditable;
+
+  /// No description provided for @kitchenErrRejectInvalidTransition.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đơn chưa gửi bếp hoặc đã kết thúc. Đang tải lại danh sách.'**
+  String get kitchenErrRejectInvalidTransition;
+
+  /// No description provided for @orderCancelCookingWarning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Món đang chế biến — nếu có theo dõi tồn kho, nguyên liệu đã xuất sẽ được tính là hao hụt và không cộng lại kho.'**
+  String get orderCancelCookingWarning;
+
+  /// No description provided for @orderLineCookingCancelNoPermission.
+  ///
+  /// In vi, this message translates to:
+  /// **'Món đang chế biến cần quyền hủy đơn (Quản lý / Chủ quán) để hủy.'**
+  String get orderLineCookingCancelNoPermission;
+
+  /// No description provided for @realtimeOrderItemRejected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bếp từ chối món {itemName} — {target} (Lý do: {reason})'**
+  String realtimeOrderItemRejected(
+    String itemName,
+    String target,
+    String reason,
+  );
+
+  /// No description provided for @realtimeOrderItemRejectedNoReason.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bếp từ chối món {itemName} — {target}'**
+  String realtimeOrderItemRejectedNoReason(String itemName, String target);
+
+  /// No description provided for @realtimeOrderItemRejectedFallback.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bếp vừa từ chối một món trong đơn hàng. Nhấn Xem đơn để kiểm tra.'**
+  String get realtimeOrderItemRejectedFallback;
+
+  /// No description provided for @realtimeOrderViewAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem đơn'**
+  String get realtimeOrderViewAction;
+
+  /// No description provided for @errItemOutOfStock.
+  ///
+  /// In vi, this message translates to:
+  /// **'Món đã tạm hết hàng. Đang cập nhật lại thực đơn.'**
+  String get errItemOutOfStock;
 }
 
 class _AppLocalizationsDelegate

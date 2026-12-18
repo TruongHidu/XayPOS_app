@@ -3,8 +3,11 @@ import '../../../../core/realtime/realtime_connection_service.dart';
 import '../../../../core/realtime/realtime_envelope.dart';
 import '../../../../core/realtime/realtime_event_window.dart';
 import '../../data/dto/order_realtime_payload.dart';
+import '../../domain/entities/order_change_kind.dart';
 import '../../domain/policies/order_table_policy.dart';
 import 'order_invalidation.dart';
+
+typedef RejectedOrderItems = ({String orderId, Set<String> itemIds});
 
 /// One cache per channel: order/kitchen fan-out must reach both consumers.
 class OrderRealtimeCoordinator {
@@ -14,18 +17,21 @@ class OrderRealtimeCoordinator {
     this.debounce = const Duration(milliseconds: 400),
     this.capacity = 512,
     this.onNewItems,
+    this.onItemsRejected,
     this.isCurrent,
     DateTime Function()? now,
   }) : window = RealtimeEventWindow(capacity: capacity, now: now);
   final String id;
   final void Function(OrderInvalidation) invalidate;
   final void Function(int)? onNewItems;
+  final void Function(List<RejectedOrderItems>)? onItemsRejected;
   final bool Function()? isCurrent;
   bool get _live => !_disposed && _active && (isCurrent?.call() ?? true);
   final Duration debounce;
   final int capacity;
   final RealtimeEventWindow window;
   final Set<String> _orders = {}, _sessions = {}, _freshEvents = {};
+  final Map<String, Set<String>> _rejectedItems = {};
   Timer? _timer;
   bool _all = false, _active = true, _disposed = false;
 
@@ -57,6 +63,13 @@ class OrderRealtimeCoordinator {
         _freshEvents.length < capacity) {
       _freshEvents.add(event.eventId);
     }
+    if (payload.kinds.contains(OrderChangeKind.itemRejected) &&
+        (_rejectedItems.containsKey(event.resourceId) ||
+            _rejectedItems.length < capacity)) {
+      (_rejectedItems[event.resourceId] ??= <String>{}).addAll(
+        payload.changedItemIds,
+      );
+    }
     _schedule();
   }
 
@@ -66,6 +79,7 @@ class OrderRealtimeCoordinator {
     _affectsTables = true; // After a gap nothing is known: reload everything.
     // Snapshot recovery is deliberately silent.
     _freshEvents.clear();
+    _rejectedItems.clear();
     _schedule();
   }
 
@@ -81,6 +95,7 @@ class OrderRealtimeCoordinator {
     _orders.clear();
     _sessions.clear();
     _freshEvents.clear();
+    _rejectedItems.clear();
     _all = false;
     _affectsTables = false;
   }
@@ -100,13 +115,19 @@ class OrderRealtimeCoordinator {
         affectsTables: _affectsTables,
       );
       final fresh = _freshEvents.length;
+      final rejected = [
+        for (final entry in _rejectedItems.entries)
+          (orderId: entry.key, itemIds: Set<String>.unmodifiable(entry.value)),
+      ];
       _orders.clear();
       _sessions.clear();
       _freshEvents.clear();
+      _rejectedItems.clear();
       _all = false;
       _affectsTables = false;
       invalidate(hint);
       if (_live && fresh > 0) onNewItems?.call(fresh);
+      if (_live && rejected.isNotEmpty) onItemsRejected?.call(rejected);
     });
   }
 

@@ -250,7 +250,7 @@ void main() {
     },
   );
   test(
-    'pending lines on preparing orders can cancel but cooking and paid lines cannot',
+    'pending and cooking lines on unpaid preparing orders can cancel, but ready and paid lines cannot',
     () {
       final pending = _order();
       expect(
@@ -260,6 +260,11 @@ void main() {
       final cooking = _order(line: 'COOKING');
       expect(
         OrderAccessPolicy.canCancelLine(cooking, cooking.items.single, true),
+        true,
+      );
+      final ready = _order(line: 'READY');
+      expect(
+        OrderAccessPolicy.canCancelLine(ready, ready.items.single, true),
         false,
       );
       final paid = _order(paid: true);

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_saas_app/core/errors/failure.dart';
 import 'package:pos_saas_app/core/result/result.dart';
 import 'package:pos_saas_app/features/kitchen/data/dto/kitchen_dto.dart';
 import 'package:pos_saas_app/features/kitchen/domain/entities/kitchen_queue.dart';
@@ -432,6 +433,95 @@ void main() {
       final hidden = rig.repo.queries.length;
       await tester.pump(const Duration(seconds: 10));
       expect(rig.repo.queries.length, hidden);
+    },
+  );
+  test(
+    'rejectItem removes item from queue and signals menu availability when markOutOfStock is true',
+    () async {
+      var menuSignals = 0;
+      final rig = KitchenRig(
+        permissions: {
+          ...kitchenPermissions,
+          'KITCHEN_REJECT_ITEM',
+          'MENU_AVAILABILITY_UPDATE',
+        },
+        features: const {'KITCHEN_DISPLAY', 'MENU_MANAGEMENT'},
+        onMenuAvailabilityChanged: () => menuSignals++,
+      );
+      addTearDown(rig.dispose);
+      await rig.display.refresh();
+      final row = rig.display.forOrder('o1').first;
+      expect(rig.actions.canReject(row), true);
+
+      final result = await rig.actions.rejectItem(
+        row,
+        reason: 'Hết nguyên liệu',
+        markOutOfStock: true,
+      );
+      expect(result, isA<Success<OrderDetail>>());
+      expect(rig.repo.rejectWrites.length, 1);
+      expect(rig.repo.rejectWrites.first.markOutOfStock, true);
+      expect(menuSignals, 1);
+      expect(rig.display.forOrder('o1'), isEmpty);
+    },
+  );
+  test(
+    'rejectItem on COOKING tracked dish receiving 403 shows clear manager message without triggering access recovery',
+    () async {
+      var accessDeniedCalls = 0;
+      final repo = FakeKitchen()
+        ..rows = [KitchenDto.item(kitchenJson(status: 'COOKING'))]
+        ..onRejectItem = (_) async => const Error(
+          Failure(
+            type: FailureType.forbidden,
+            code: 'FORBIDDEN',
+            message: 'Forbidden',
+          ),
+        );
+      final rig = KitchenRig(
+        repository: repo,
+        permissions: {...kitchenPermissions, 'KITCHEN_REJECT_ITEM'},
+        onAccessDenied: (_) async => accessDeniedCalls++,
+      );
+      addTearDown(rig.dispose);
+      await rig.display.refresh();
+      final row = rig.display.forOrder('o1').first;
+
+      final result = await rig.actions.rejectItem(
+        row,
+        reason: 'Hết nguyên liệu',
+      );
+      final failure = (result as Error<OrderDetail>).failure;
+      expect(failure.type, FailureType.forbidden);
+      expect(failure.message, contains('Quản lý hoặc Chủ quán'));
+      expect(accessDeniedCalls, 0);
+      expect(rig.actions.state('o1')?.needsReview, false);
+    },
+  );
+  test(
+    'rejectItem handles ORDER_HAS_FINANCIAL_OBLIGATIONS without locking cooking actions',
+    () async {
+      final repo = FakeKitchen()
+        ..onRejectItem = (_) async => const Error(
+          Failure(
+            type: FailureType.conflict,
+            code: 'ORDER_HAS_FINANCIAL_OBLIGATIONS',
+            message: 'Paid',
+          ),
+        );
+      final rig = KitchenRig(
+        repository: repo,
+        permissions: {...kitchenPermissions, 'KITCHEN_REJECT_ITEM'},
+      );
+      addTearDown(rig.dispose);
+      await rig.display.refresh();
+      final row = rig.display.forOrder('o1').first;
+
+      final result = await rig.actions.rejectItem(row, reason: 'Hết món');
+      final failure = (result as Error<OrderDetail>).failure;
+      expect(failure.code, 'ORDER_HAS_FINANCIAL_OBLIGATIONS');
+      expect(failure.message, contains('đã thanh toán'));
+      expect(rig.actions.state('o1')?.needsReview, false);
     },
   );
 }

@@ -284,13 +284,14 @@ class KitchenItemCard extends StatelessWidget {
     this.onStart,
     this.onReady,
     this.onServe,
+    this.onReject,
   });
   final KitchenQueueItem item;
 
   /// The board's clock; the waited time below refreshes each minute.
   final DateTime Function() clock;
   final bool busy;
-  final VoidCallback? onStart, onReady, onServe;
+  final VoidCallback? onStart, onReady, onServe, onReject;
 
   @override
   Widget build(BuildContext context) {
@@ -425,6 +426,24 @@ class KitchenItemCard extends StatelessWidget {
                           : context.l10n.kitchenMarkDone),
               ),
             ),
+          if (item.itemStatus != OrderItemStatus.ready && onReject != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton.icon(
+              key: ValueKey('kitchen-reject-${item.key}'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: Size(double.infinity, _buttonHeight(context) - 4),
+                foregroundColor: AppColors.danger,
+                side: BorderSide(
+                  color: busy
+                      ? colors.outlineVariant
+                      : AppColors.danger.withValues(alpha: 0.6),
+                ),
+              ),
+              onPressed: busy ? null : onReject,
+              icon: const Icon(Icons.block_outlined, size: 18),
+              label: Text(context.l10n.kitchenRejectItemAction),
+            ),
+          ],
         ],
       ),
     );
@@ -439,6 +458,7 @@ class KitchenOrderCard extends StatelessWidget {
     required this.complete,
     required this.busy,
     required this.actionFor,
+    this.rejectFor,
     this.onReadyOrder,
     this.onServeOrder,
     this.orderStatus,
@@ -454,6 +474,7 @@ class KitchenOrderCard extends StatelessWidget {
   /// Hands over the dishes that are ready; null when the user can't.
   final VoidCallback? onServeOrder;
   final VoidCallback? Function(KitchenQueueItem) actionFor;
+  final VoidCallback? Function(KitchenQueueItem)? rejectFor;
 
   @override
   Widget build(BuildContext context) {
@@ -537,7 +558,25 @@ class KitchenOrderCard extends StatelessWidget {
               children: [
                 KitchenStatusBadge(status: item.itemStatus),
                 if (item.itemStatus != OrderItemStatus.ready)
-                  _lineButton(context, item),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (rejectFor?.call(item) case final onReject?)
+                        TextButton.icon(
+                          key: ValueKey('kitchen-order-reject-${item.key}'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.danger,
+                            minimumSize: Size(48, _buttonHeight(context)),
+                          ),
+                          onPressed: busy ? null : onReject,
+                          icon: const Icon(Icons.block_outlined, size: 18),
+                          label: Text(context.l10n.kitchenRejectItemAction),
+                        ),
+                      _lineButton(context, item),
+                    ],
+                  ),
               ],
             ),
           ],

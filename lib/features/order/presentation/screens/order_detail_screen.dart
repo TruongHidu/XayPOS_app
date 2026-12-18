@@ -690,7 +690,13 @@ class OrderDetailScreen extends ConsumerWidget {
                                           vertical: 2,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: AppColors.grey100,
+                                          color:
+                                              line.status ==
+                                                  OrderItemStatus.cancelled
+                                              ? AppColors.danger.withValues(
+                                                  alpha: 0.12,
+                                                )
+                                              : AppColors.grey100,
                                           borderRadius: BorderRadius.circular(
                                             4,
                                           ),
@@ -700,9 +706,18 @@ class OrderDetailScreen extends ConsumerWidget {
                                             l10n,
                                             line.status,
                                           ),
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
-                                            color: AppColors.grey800,
+                                            fontWeight:
+                                                line.status ==
+                                                    OrderItemStatus.cancelled
+                                                ? FontWeight.w600
+                                                : FontWeight.normal,
+                                            color:
+                                                line.status ==
+                                                    OrderItemStatus.cancelled
+                                                ? AppColors.danger
+                                                : AppColors.grey800,
                                           ),
                                         ),
                                       ),

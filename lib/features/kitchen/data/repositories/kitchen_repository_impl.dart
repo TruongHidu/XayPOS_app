@@ -47,4 +47,7 @@ class KitchenRepositoryImpl implements KitchenRepository {
   @override
   Future<Result<OrderDetail>> readyOrder(KitchenOrderReady input) =>
       _result(() => remote.readyOrder(input));
+  @override
+  Future<Result<OrderDetail>> rejectItem(KitchenItemReject input) =>
+      _result(() => remote.rejectItem(input));
 }

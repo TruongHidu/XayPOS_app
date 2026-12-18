@@ -5898,5 +5898,69 @@
   "authChangePasswordConfirmLength": "Mật khẩu xác nhận phải từ 8 đến 100 ký tự.",
   "authChangePasswordSubmit": "Đổi mật khẩu",
   "authChangePasswordSubmitting": "Đang đổi mật khẩu…",
-  "authChangePasswordSuccess": "Đổi mật khẩu thành công, vui lòng đăng nhập lại."
+  "authChangePasswordSuccess": "Đổi mật khẩu thành công, vui lòng đăng nhập lại.",
+  "kitchenRejectItemAction": "Báo hết / Từ chối",
+  "kitchenRejectDialogTitle": "Từ chối / Báo hết món",
+  "kitchenRejectReasonOutOfIngredients": "Hết nguyên liệu",
+  "kitchenRejectReasonOutOfDish": "Hết món",
+  "kitchenRejectReasonCookingIssue": "Sự cố chế biến",
+  "kitchenRejectReasonLabel": "Lý do từ chối",
+  "kitchenRejectReasonHint": "Nhập lý do từ chối món…",
+  "kitchenRejectReasonRequired": "Vui lòng nhập lý do từ chối hợp lệ.",
+  "kitchenRejectReasonTooLong": "Lý do từ chối không được vượt quá 1000 ký tự.",
+  "kitchenRejectMarkOutOfStock": "Đánh dấu món tạm hết hàng trên thực đơn",
+  "kitchenRejectCookingWarning": "Nếu món có theo dõi tồn kho, nguyên liệu đã xuất sẽ được ghi nhận là hao hụt (không hoàn lại kho).",
+  "kitchenRejectConfirmAction": "Xác nhận từ chối",
+  "kitchenToastItemRejected": "Đã từ chối món {itemName}.",
+  "@kitchenToastItemRejected": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenToastItemRejectedOutOfStock": "Đã từ chối món {itemName}. Đã chuyển món sang Tạm hết hàng.",
+  "@kitchenToastItemRejectedOutOfStock": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenErrRejectTrackedCookingForbidden": "Món này đang chế biến và đã trừ nguyên liệu trong kho. Vui lòng báo Quản lý hoặc Chủ quán xác nhận hủy.",
+  "kitchenErrRejectNoMenuAvailabilityPermission": "Bạn không có quyền thay đổi trạng thái còn/hết hàng trên thực đơn.",
+  "kitchenErrRejectFeatureNotEntitled": "Gói dịch vụ hiện chưa bật Màn hình bếp hoặc Quản lý thực đơn.",
+  "kitchenErrRejectPaidOrder": "Không thể từ chối món trên đơn đã thanh toán. Vui lòng liên hệ thu ngân hoặc quản lý.",
+  "kitchenErrRejectItemNotEditable": "Món đã hoàn thành hoặc đã phục vụ nên không thể từ chối. Đang tải lại danh sách.",
+  "kitchenErrRejectInvalidTransition": "Đơn chưa gửi bếp hoặc đã kết thúc. Đang tải lại danh sách.",
+  "orderCancelCookingWarning": "Món đang chế biến — nếu có theo dõi tồn kho, nguyên liệu đã xuất sẽ được tính là hao hụt và không cộng lại kho.",
+  "orderLineCookingCancelNoPermission": "Món đang chế biến cần quyền hủy đơn (Quản lý / Chủ quán) để hủy.",
+  "realtimeOrderItemRejected": "Bếp từ chối món {itemName} — {target} (Lý do: {reason})",
+  "@realtimeOrderItemRejected": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "realtimeOrderItemRejectedNoReason": "Bếp từ chối món {itemName} — {target}",
+  "@realtimeOrderItemRejectedNoReason": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "realtimeOrderItemRejectedFallback": "Bếp vừa từ chối một món trong đơn hàng. Nhấn Xem đơn để kiểm tra.",
+  "realtimeOrderViewAction": "Xem đơn",
+  "errItemOutOfStock": "Món đã tạm hết hàng. Đang cập nhật lại thực đơn."
 }

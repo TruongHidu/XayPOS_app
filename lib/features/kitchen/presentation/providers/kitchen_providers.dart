@@ -84,6 +84,9 @@ final kitchenActionsProvider =
         readyOrderCommand: ReadyKitchenOrder(
           ref.watch(kitchenRepositoryProvider),
         ),
+        rejectItemCommand: RejectKitchenItem(
+          ref.watch(kitchenRepositoryProvider),
+        ),
         display: display,
         events: orders,
         externalBlocked: (sessionId, owner) =>
@@ -91,6 +94,8 @@ final kitchenActionsProvider =
             sessionId != null &&
                 tables.externalSessionBlocked(sessionId, except: owner),
         onSessionBlocked: tables.markExternalSessionBlocked,
+        onMenuAvailabilityChanged: () =>
+            ref.read(menuCatalogEventsProvider).itemChanged(null),
       );
       ref.listen(orderEventsProvider, (_, _) => controller.signalsChanged());
       ref.listen(tableEventsProvider, (_, _) => controller.signalsChanged());

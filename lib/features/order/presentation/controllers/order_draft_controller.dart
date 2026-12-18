@@ -40,9 +40,11 @@ class OrderDraftController extends OrderController implements OrderCartEditor {
     required this.createOrder,
     required this.keys,
     required this.context,
+    this.onMenuOutOfStock,
   }) : _sessionAlreadyOpen = context.sessionAlreadyOpen;
   final CreateOrder createOrder;
   final OrderKeyGenerator keys;
+  final void Function()? onMenuOutOfStock;
   final OrderCreationContext context;
   bool _sessionAlreadyOpen;
 
@@ -295,6 +297,10 @@ class OrderDraftController extends OrderController implements OrderCartEditor {
             previouslyUncertain: wasUncertain,
           );
           if (!uncertain) {
+            if (f.code == 'ITEM_OUT_OF_STOCK' ||
+                f.code == 'ITEM_NOT_SELLABLE') {
+              onMenuOutOfStock?.call();
+            }
             needsTableReview =
                 context.fromTable &&
                 const {

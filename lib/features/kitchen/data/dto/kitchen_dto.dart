@@ -61,4 +61,10 @@ abstract final class KitchenDto {
   static Map<String, Object> transition(KitchenCommand input) => {
     'expectedOrderVersion': input.expectedOrderVersion,
   };
+
+  static Map<String, Object> reject(KitchenItemReject input) => {
+    'expectedOrderVersion': input.expectedOrderVersion,
+    'reason': input.reason.trim(),
+    'markOutOfStock': input.markOutOfStock,
+  };
 }

@@ -9700,4 +9700,111 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get authChangePasswordSuccess =>
       'Đổi mật khẩu thành công, vui lòng đăng nhập lại.';
+
+  @override
+  String get kitchenRejectItemAction => 'Báo hết / Từ chối';
+
+  @override
+  String get kitchenRejectDialogTitle => 'Từ chối / Báo hết món';
+
+  @override
+  String get kitchenRejectReasonOutOfIngredients => 'Hết nguyên liệu';
+
+  @override
+  String get kitchenRejectReasonOutOfDish => 'Hết món';
+
+  @override
+  String get kitchenRejectReasonCookingIssue => 'Sự cố chế biến';
+
+  @override
+  String get kitchenRejectReasonLabel => 'Lý do từ chối';
+
+  @override
+  String get kitchenRejectReasonHint => 'Nhập lý do từ chối món…';
+
+  @override
+  String get kitchenRejectReasonRequired =>
+      'Vui lòng nhập lý do từ chối hợp lệ.';
+
+  @override
+  String get kitchenRejectReasonTooLong =>
+      'Lý do từ chối không được vượt quá 1000 ký tự.';
+
+  @override
+  String get kitchenRejectMarkOutOfStock =>
+      'Đánh dấu món tạm hết hàng trên thực đơn';
+
+  @override
+  String get kitchenRejectCookingWarning =>
+      'Nếu món có theo dõi tồn kho, nguyên liệu đã xuất sẽ được ghi nhận là hao hụt (không hoàn lại kho).';
+
+  @override
+  String get kitchenRejectConfirmAction => 'Xác nhận từ chối';
+
+  @override
+  String kitchenToastItemRejected(String itemName) {
+    return 'Đã từ chối món $itemName.';
+  }
+
+  @override
+  String kitchenToastItemRejectedOutOfStock(String itemName) {
+    return 'Đã từ chối món $itemName. Đã chuyển món sang Tạm hết hàng.';
+  }
+
+  @override
+  String get kitchenErrRejectTrackedCookingForbidden =>
+      'Món này đang chế biến và đã trừ nguyên liệu trong kho. Vui lòng báo Quản lý hoặc Chủ quán xác nhận hủy.';
+
+  @override
+  String get kitchenErrRejectNoMenuAvailabilityPermission =>
+      'Bạn không có quyền thay đổi trạng thái còn/hết hàng trên thực đơn.';
+
+  @override
+  String get kitchenErrRejectFeatureNotEntitled =>
+      'Gói dịch vụ hiện chưa bật Màn hình bếp hoặc Quản lý thực đơn.';
+
+  @override
+  String get kitchenErrRejectPaidOrder =>
+      'Không thể từ chối món trên đơn đã thanh toán. Vui lòng liên hệ thu ngân hoặc quản lý.';
+
+  @override
+  String get kitchenErrRejectItemNotEditable =>
+      'Món đã hoàn thành hoặc đã phục vụ nên không thể từ chối. Đang tải lại danh sách.';
+
+  @override
+  String get kitchenErrRejectInvalidTransition =>
+      'Đơn chưa gửi bếp hoặc đã kết thúc. Đang tải lại danh sách.';
+
+  @override
+  String get orderCancelCookingWarning =>
+      'Món đang chế biến — nếu có theo dõi tồn kho, nguyên liệu đã xuất sẽ được tính là hao hụt và không cộng lại kho.';
+
+  @override
+  String get orderLineCookingCancelNoPermission =>
+      'Món đang chế biến cần quyền hủy đơn (Quản lý / Chủ quán) để hủy.';
+
+  @override
+  String realtimeOrderItemRejected(
+    String itemName,
+    String target,
+    String reason,
+  ) {
+    return 'Bếp từ chối món $itemName — $target (Lý do: $reason)';
+  }
+
+  @override
+  String realtimeOrderItemRejectedNoReason(String itemName, String target) {
+    return 'Bếp từ chối món $itemName — $target';
+  }
+
+  @override
+  String get realtimeOrderItemRejectedFallback =>
+      'Bếp vừa từ chối một món trong đơn hàng. Nhấn Xem đơn để kiểm tra.';
+
+  @override
+  String get realtimeOrderViewAction => 'Xem đơn';
+
+  @override
+  String get errItemOutOfStock =>
+      'Món đã tạm hết hàng. Đang cập nhật lại thực đơn.';
 }

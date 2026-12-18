@@ -6,6 +6,7 @@ enum OrderChangeKind {
   itemsAdded,
   itemUpdated,
   itemCancelled,
+  itemRejected,
 
   /// The kitchen moved a dish along (cooking, ready, served). The bill and
   /// the order's place at its table stay the same.

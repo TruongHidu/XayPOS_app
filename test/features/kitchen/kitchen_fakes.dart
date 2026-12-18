@@ -107,7 +107,49 @@ class FakeKitchen implements KitchenRepository {
   Future<Result<OrderDetail>> Function(KitchenItemTransition)? onTransition;
   final orderWrites = <KitchenOrderReady>[];
   Future<Result<OrderDetail>> Function(KitchenOrderReady)? onReadyOrder;
+  final rejectWrites = <KitchenItemReject>[];
+  Future<Result<OrderDetail>> Function(KitchenItemReject)? onRejectItem;
   bool paid = false;
+
+  @override
+  Future<Result<OrderDetail>> rejectItem(KitchenItemReject input) async {
+    rejectWrites.add(input);
+    if (onRejectItem != null) return onRejectItem!(input);
+    return performReject(input);
+  }
+
+  Result<OrderDetail> performReject(KitchenItemReject input) {
+    final group = rows.where((r) => r.orderId == input.orderId).toList();
+    final line = group.where((r) => r.orderItemId == input.orderItemId).first;
+    if (line.orderVersion != input.expectedOrderVersion) {
+      return const Error(
+        Failure(
+          type: FailureType.conflict,
+          code: 'CONCURRENT_ORDER_UPDATE',
+          message: 'Đơn đã thay đổi.',
+        ),
+      );
+    }
+    final rest = group.where((r) => r.key != line.key).toList();
+    final order = kitchenOrder(
+      group,
+      version: input.expectedOrderVersion + 1,
+      paid: paid,
+      lineStatus: {line.orderItemId: 'CANCELLED'},
+      rootStatus: rest.isEmpty ? 'CANCELLED' : null,
+    );
+    rows = [
+      for (final row in rows)
+        if (row.key != line.key)
+          row.orderId == order.id
+              ? row.fromOrder(
+                  order,
+                  order.items.firstWhere((l) => l.id == row.orderItemId),
+                )
+              : row,
+    ];
+    return Success(order);
+  }
 
   @override
   Future<Result<OrderDetail>> readyOrder(KitchenOrderReady input) async {
@@ -251,27 +293,34 @@ class KitchenRig {
   KitchenRig({
     FakeKitchen? repository,
     Set<String> permissions = kitchenPermissions,
+    Set<String> features = const {'KITCHEN_DISPLAY'},
     Duration interval = const Duration(seconds: 12),
+    Future<void> Function(Failure)? onAccessDenied,
+    void Function()? onMenuAvailabilityChanged,
   }) : repo = repository ?? FakeKitchen() {
     appSession = makeAppSession(
       permissions: permissions,
-      features: {'KITCHEN_DISPLAY'},
+      features: features,
     );
     display = KitchenDisplayController(
       session: () => appSession,
+      onAccessDenied: onAccessDenied,
       getQueue: GetKitchenQueue(repo),
       pollInterval: interval,
     );
     actions = KitchenOrderActionController(
       session: () => appSession,
+      onAccessDenied: onAccessDenied,
       transition: TransitionKitchenItem(repo),
       readyOrderCommand: ReadyKitchenOrder(repo),
+      rejectItemCommand: RejectKitchenItem(repo),
       display: display,
       events: events,
       externalBlocked: (s, owner) =>
           tables.sessionTransferBlocked(s) ||
           s != null && tables.externalSessionBlocked(s, except: owner),
       onSessionBlocked: tables.markExternalSessionBlocked,
+      onMenuAvailabilityChanged: onMenuAvailabilityChanged,
     );
   }
   final FakeKitchen repo;

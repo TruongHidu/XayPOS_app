@@ -117,6 +117,7 @@ abstract final class AccessPolicy {
         'KITCHEN_VIEW',
         'KITCHEN_START_COOKING',
         'KITCHEN_MARK_READY',
+        'KITCHEN_REJECT_ITEM',
       }.contains(permission) &&
       session.permissions.contains(permission);
 
@@ -370,6 +371,7 @@ abstract final class AccessPolicy {
         'MENU_VIEW',
         'MENU_CREATE',
         'MENU_UPDATE',
+        'MENU_AVAILABILITY_UPDATE',
         'MENU_DELETE',
       }.contains(permission) &&
       session.permissions.contains(permission);

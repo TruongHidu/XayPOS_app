@@ -32,6 +32,7 @@ class OrderAppendController extends OrderController implements OrderCartEditor {
     this.blocked,
     this.retryBlocked,
     this.appliedSource,
+    this.onMenuOutOfStock,
   });
 
   final String id;
@@ -41,6 +42,7 @@ class OrderAppendController extends OrderController implements OrderCartEditor {
   final bool Function()? blocked;
   final bool Function()? retryBlocked;
   final Object? Function()? appliedSource;
+  final void Function()? onMenuOutOfStock;
   final SubmitOrderItems submitItems;
   final OrderKeyGenerator keys;
   final List<OrderDraftLine> _lines = [];
@@ -332,6 +334,10 @@ class OrderAppendController extends OrderController implements OrderCartEditor {
           needsReview = !uncertain;
           events.markUnresolved(id, uncertain);
           if (!uncertain) {
+            if (error.code == 'ITEM_OUT_OF_STOCK' ||
+                error.code == 'ITEM_NOT_SELLABLE') {
+              onMenuOutOfStock?.call();
+            }
             _intent = null;
             _key = null;
           }

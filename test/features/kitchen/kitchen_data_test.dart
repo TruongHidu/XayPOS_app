@@ -230,4 +230,56 @@ void main() {
       );
     },
   );
+  test('rejectItem posts exact JSON contract and validates reason', () async {
+    final adapter = KitchenAdapter();
+    final dio = Dio(BaseOptions(baseUrl: 'https://kitchen.invalid'))
+      ..httpClientAdapter = adapter;
+    addTearDown(dio.close);
+    final repo = KitchenRepositoryImpl(KitchenRemoteDataSource(dio));
+    adapter.data = orderJson(
+      status: 'CANCELLED',
+      lineStatus: 'CANCELLED',
+      version: 4,
+      confirmed: true,
+    );
+    final result = await RejectKitchenItem(repo)(
+      const KitchenItemReject(
+        orderId: 'o1',
+        orderItemId: 'line1',
+        expectedOrderVersion: 3,
+        reason: '  Hết nguyên liệu  ',
+        markOutOfStock: true,
+      ),
+    );
+    expect((result as Success<OrderDetail>).value.version, 4);
+    final request = adapter.requests.last;
+    expect(request.path, '/api/v1/orders/o1/items/line1/reject');
+    expect(request.data, {
+      'expectedOrderVersion': 3,
+      'reason': 'Hết nguyên liệu',
+      'markOutOfStock': true,
+    });
+    expect(request.contentType, Headers.jsonContentType);
+
+    final fake = FakeKitchen();
+    final blank = await RejectKitchenItem(fake)(
+      const KitchenItemReject(
+        orderId: 'o1',
+        orderItemId: 'i1',
+        expectedOrderVersion: 3,
+        reason: '   ',
+      ),
+    );
+    final tooLong = await RejectKitchenItem(fake)(
+      KitchenItemReject(
+        orderId: 'o1',
+        orderItemId: 'i1',
+        expectedOrderVersion: 3,
+        reason: 'a' * 1001,
+      ),
+    );
+    expect(blank, isA<Error<OrderDetail>>());
+    expect(tooLong, isA<Error<OrderDetail>>());
+    expect(fake.rejectWrites, isEmpty);
+  });
 }

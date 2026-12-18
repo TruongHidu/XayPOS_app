@@ -213,6 +213,8 @@ final orderDraftProvider = ChangeNotifierProvider.autoDispose
         context: context,
         createOrder: CreateOrder(ref.watch(orderRepositoryProvider)),
         keys: ref.watch(orderKeyGeneratorProvider),
+        onMenuOutOfStock: () =>
+            ref.read(menuCatalogEventsProvider).itemChanged(null),
       );
       void Function()? release;
       void retainIntent() {
@@ -277,6 +279,8 @@ final orderAppendProvider = ChangeNotifierProvider.autoDispose
         appliedSource: () => ref.read(orderDetailProvider(id)),
         submitItems: SubmitOrderItems(ref.watch(orderRepositoryProvider)),
         keys: ref.watch(orderKeyGeneratorProvider),
+        onMenuOutOfStock: () =>
+            ref.read(menuCatalogEventsProvider).itemChanged(null),
       );
       // Keep the selected read-side alive without rebuilding the append controller.
       ref.listen(orderDetailProvider(id), (_, _) => controller.rootChanged());

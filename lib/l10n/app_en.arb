@@ -5898,5 +5898,69 @@
   "authChangePasswordConfirmLength": "Password confirmation must be 8 to 100 characters.",
   "authChangePasswordSubmit": "Change password",
   "authChangePasswordSubmitting": "Changing password…",
-  "authChangePasswordSuccess": "Password changed successfully. Please sign in again."
+  "authChangePasswordSuccess": "Password changed successfully. Please sign in again.",
+  "kitchenRejectItemAction": "Reject / Out of stock",
+  "kitchenRejectDialogTitle": "Reject / Mark unavailable",
+  "kitchenRejectReasonOutOfIngredients": "Out of ingredients",
+  "kitchenRejectReasonOutOfDish": "Dish sold out",
+  "kitchenRejectReasonCookingIssue": "Cooking issue",
+  "kitchenRejectReasonLabel": "Rejection reason",
+  "kitchenRejectReasonHint": "Enter rejection reason…",
+  "kitchenRejectReasonRequired": "Please enter a valid rejection reason.",
+  "kitchenRejectReasonTooLong": "Rejection reason must not exceed 1000 characters.",
+  "kitchenRejectMarkOutOfStock": "Mark item out of stock on the menu",
+  "kitchenRejectCookingWarning": "If this item tracks inventory, issued ingredients will be recorded as shrinkage (not returned to stock).",
+  "kitchenRejectConfirmAction": "Confirm rejection",
+  "kitchenToastItemRejected": "Rejected {itemName}.",
+  "@kitchenToastItemRejected": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenToastItemRejectedOutOfStock": "Rejected {itemName}. Marked as out of stock on the menu.",
+  "@kitchenToastItemRejectedOutOfStock": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      }
+    }
+  },
+  "kitchenErrRejectTrackedCookingForbidden": "This dish is cooking and has already consumed inventory. Please ask a Manager or Owner to confirm cancellation.",
+  "kitchenErrRejectNoMenuAvailabilityPermission": "You do not have permission to change menu item availability.",
+  "kitchenErrRejectFeatureNotEntitled": "Your plan does not include Kitchen Display or Menu Management.",
+  "kitchenErrRejectPaidOrder": "Cannot reject an item on a paid order. Please contact the cashier or manager.",
+  "kitchenErrRejectItemNotEditable": "This item is already ready or served and can no longer be rejected. Refreshing queue.",
+  "kitchenErrRejectInvalidTransition": "This order is not in kitchen or has already ended. Refreshing queue.",
+  "orderCancelCookingWarning": "Dish is cooking — if inventory is tracked, consumed ingredients will be recorded as shrinkage and not restored.",
+  "orderLineCookingCancelNoPermission": "Cancelling a cooking item requires order cancellation permission (Manager / Owner).",
+  "realtimeOrderItemRejected": "Kitchen rejected {itemName} — {target} (Reason: {reason})",
+  "@realtimeOrderItemRejected": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "realtimeOrderItemRejectedNoReason": "Kitchen rejected {itemName} — {target}",
+  "@realtimeOrderItemRejectedNoReason": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "realtimeOrderItemRejectedFallback": "Kitchen rejected an item in an order. Tap View order to check.",
+  "realtimeOrderViewAction": "View order",
+  "errItemOutOfStock": "This item is temporarily out of stock. Refreshing the menu."
 }

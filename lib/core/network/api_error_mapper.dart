@@ -216,7 +216,11 @@ abstract final class ApiErrorMapper {
         FailureType.conflict,
         l10n.errTableSessionInUse,
       ),
-      'ITEM_NOT_SELLABLE' || 'ITEM_OUT_OF_STOCK' => (
+      'ITEM_OUT_OF_STOCK' => (
+        FailureType.conflict,
+        l10n.errItemOutOfStock,
+      ),
+      'ITEM_NOT_SELLABLE' => (
         FailureType.conflict,
         l10n.errItemNotSellable,
       ),

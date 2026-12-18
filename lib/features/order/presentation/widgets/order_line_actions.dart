@@ -135,8 +135,13 @@ class _LineDialog extends ConsumerWidget {
             const SizedBox(height: 12),
             if (order.summary.status == OrderStatus.open)
               Text(l10n.orderLineConfirmOrderFirst),
-            if (line.status == OrderItemStatus.cooking)
-              Text(l10n.orderLineCookingNoCancel),
+            if (line.status == OrderItemStatus.cooking &&
+                order.unpaid &&
+                !changed &&
+                !controller.busy &&
+                !controller.requiresVerification &&
+                !controller.lineCancellable(line))
+              Text(l10n.orderLineCookingCancelNoPermission),
             if (!order.unpaid) Text(l10n.orderLinePaidNoCancel),
             if (changed) Text(l10n.orderLineOrderChanged),
             if (action != null &&

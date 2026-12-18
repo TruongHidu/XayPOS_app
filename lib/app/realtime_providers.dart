@@ -12,11 +12,15 @@ import '../core/realtime/realtime_transport.dart';
 import '../core/realtime/realtime_preference_storage.dart';
 import '../core/realtime/realtime_settings_controller.dart';
 import '../core/realtime/stomp_websocket_transport.dart';
+import '../core/result/result.dart';
 import '../features/auth/domain/entities/user_role.dart';
 import '../features/auth/presentation/controllers/auth_state.dart';
 import '../features/inventory/presentation/controllers/inventory_alert_realtime_coordinator.dart';
 import '../features/inventory/presentation/controllers/inventory_alert_notice.dart';
 import '../features/inventory/presentation/controllers/inventory_alert_polling_controller.dart';
+import '../features/kitchen/presentation/providers/kitchen_providers.dart'
+    show alertSoundProvider;
+import '../features/order/domain/entities/order_entities.dart';
 import '../features/order/presentation/controllers/order_realtime_coordinator.dart';
 import '../features/order/presentation/controllers/order_invalidation.dart';
 import '../features/tables/presentation/controllers/table_events.dart';
@@ -26,6 +30,7 @@ import '../features/kitchen/presentation/controllers/kitchen_realtime_coordinato
 import '../features/kitchen/presentation/controllers/kitchen_events.dart';
 import 'realtime_notice.dart';
 import 'providers.dart';
+import 'router/app_router.dart';
 
 final realtimeConfigProvider = Provider((ref) => RealtimeConfig.environment);
 final realtimePreferenceStorageProvider = Provider<RealtimePreferenceStorage>(
@@ -147,13 +152,67 @@ final orderRealtimeCoordinatorProvider = Provider<OrderRealtimeCoordinator?>((
       // The wire has session IDs, not a trustworthy current table snapshot.
       // Only mounted table readers react; no background detail controllers.
       // Kitchen progress alone never changes a table, so it stays quiet.
-      if (hint.affectsTables) {
-        tables.emit(
-          const TableChange(TableChangeKind.refresh, '', remoteOrder: true),
-        );
-      }
-    },
-  );
+        if (hint.affectsTables) {
+          tables.emit(
+            const TableChange(TableChangeKind.refresh, '', remoteOrder: true),
+          );
+        }
+      },
+      onItemsRejected: (rejectedList) {
+        final session = auth.state.session;
+        if (!AccessPolicy.canOrders(session, 'ORDER_VIEW') ||
+            rejectedList.isEmpty) {
+          return;
+        }
+        final entry = rejectedList.last;
+        unawaited(() async {
+          final l10n = currentL10n;
+          String message = l10n.realtimeOrderItemRejectedFallback;
+          final response = await ref
+              .read(orderRepositoryProvider)
+              .detail(entry.orderId);
+          if (scope != AccessPolicy.orderScope(auth.state.session)) return;
+          if (response case Success(value: final order)) {
+            final rejectedLines = order.items
+                .where(
+                  (line) =>
+                      entry.itemIds.contains(line.id) ||
+                      (entry.itemIds.isEmpty &&
+                          line.status == OrderItemStatus.cancelled),
+                )
+                .toList();
+            final target = order.summary.serviceType == ServiceType.takeaway
+                ? '${l10n.orderLabelServiceTakeaway} #${order.summary.orderCode}'
+                : '#${order.summary.orderCode}';
+            if (rejectedLines.isNotEmpty) {
+              final names = rejectedLines
+                  .map((line) => line.itemName)
+                  .toSet()
+                  .join(', ');
+              final reason = rejectedLines
+                  .map((line) => line.cancelReason?.trim())
+                  .whereType<String>()
+                  .where((r) => r.isNotEmpty)
+                  .firstOrNull;
+              message = reason != null
+                  ? l10n.realtimeOrderItemRejected(names, target, reason)
+                  : l10n.realtimeOrderItemRejectedNoReason(names, target);
+            }
+          }
+          unawaited(ref.read(alertSoundProvider).play());
+          ref
+              .read(staffRealtimeNoticeProvider)
+              .show(
+                message,
+                urgent: true,
+                actionLabel: l10n.realtimeOrderViewAction,
+                onAction: () => ref
+                    .read(appRouterProvider)
+                    .push('/app/orders/${Uri.encodeComponent(entry.orderId)}'),
+              );
+        }());
+      },
+    );
   ref.onDispose(coordinator.dispose);
   return coordinator;
 });

@@ -63,4 +63,24 @@ class KitchenRemoteDataSource {
     }
     return order;
   }
+
+  Future<OrderDetail> rejectItem(KitchenItemReject input) async {
+    final response = await dio.post<Object?>(
+      '/api/v1/orders/${Uri.encodeComponent(input.orderId)}/items/${Uri.encodeComponent(input.orderItemId)}/reject',
+      data: KitchenDto.reject(input),
+      options: Options(
+        contentType: Headers.jsonContentType,
+        headers: {'Accept': 'application/json'},
+      ),
+    );
+    if (response.statusCode != 200) {
+      throw const FormatException('Invalid kitchen mutation status');
+    }
+    final order = OrderDto.detail(response.data);
+    if (order.id != input.orderId ||
+        !order.items.any((line) => line.id == input.orderItemId)) {
+      throw const FormatException('Kitchen mutation returned another resource');
+    }
+    return order;
+  }
 }

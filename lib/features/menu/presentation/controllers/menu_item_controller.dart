@@ -134,9 +134,12 @@ class MenuItemController extends MenuListController<MenuItem> {
         ),
       );
     }
+    final permission = can('MENU_AVAILABILITY_UPDATE')
+        ? 'MENU_AVAILABILITY_UPDATE'
+        : 'MENU_UPDATE';
     return mutate(
       baseline.id,
-      'MENU_UPDATE',
+      permission,
       () => _availability(baseline.id, status, baseline.version),
       onSuccess: (item) => _events.itemChanged(item.id),
     );

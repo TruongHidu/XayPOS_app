@@ -13,6 +13,7 @@ import '../controllers/kitchen_order_action_controller.dart';
 import '../providers/kitchen_providers.dart';
 import '../widgets/kitchen_cards.dart';
 import '../widgets/kitchen_action_confirmation_dialog.dart';
+import '../widgets/kitchen_reject_item_dialog.dart';
 import '../../../../app/theme/app_tokens.dart';
 
 class KitchenDisplayScreen extends ConsumerStatefulWidget {
@@ -102,6 +103,29 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _reject(KitchenQueueItem item) async {
+    final actions = ref.read(kitchenActionsProvider);
+    unawaited(HapticFeedback.mediumImpact());
+    final result = await showDialog<KitchenRejectItemResult>(
+      context: context,
+      builder: (_) => KitchenRejectItemDialog(
+        item: item,
+        scope: actions.scope,
+      ),
+    );
+    if (!mounted || result == null || !actions.current) return;
+    final l10n = context.l10n;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.markOutOfStock
+              ? l10n.kitchenToastItemRejectedOutOfStock(item.itemName)
+              : l10n.kitchenToastItemRejected(item.itemName),
+        ),
+      ),
+    );
   }
 
   /// Hands over the order's ready dishes. Low risk and undone by nobody, so
@@ -688,6 +712,7 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
       onServe: actions.canAct(row, KitchenAction.markServed)
           ? () => _act(row, KitchenAction.markServed)
           : null,
+      onReject: actions.canReject(row) ? () => _reject(row) : null,
     );
     if (!actions.canAct(row, next)) return card;
     // The queue moves the card itself once the action lands.
@@ -724,6 +749,7 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
           : KitchenAction.markReady;
       return actions.canAct(row, action) ? () => _act(row, action) : null;
     },
+    rejectFor: (row) => actions.canReject(row) ? () => _reject(row) : null,
     onReadyOrder: actions.canReadyOrder(group.first.orderId)
         ? () => _act(group.first, KitchenAction.markReady, wholeOrder: true)
         : null,

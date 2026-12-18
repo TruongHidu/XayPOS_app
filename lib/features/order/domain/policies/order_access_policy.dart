@@ -94,7 +94,10 @@ abstract final class OrderAccessPolicy {
         OrderStatus.ready,
         OrderStatus.served,
       }.contains(order.summary.status) &&
-      line.status == OrderItemStatus.pending;
+      const {
+        OrderItemStatus.pending,
+        OrderItemStatus.cooking,
+      }.contains(line.status);
   static bool canConfirm(OrderDetail order, bool updatePermission) =>
       canEdit(order, updatePermission) &&
       order.items.any((line) => line.status != OrderItemStatus.cancelled);

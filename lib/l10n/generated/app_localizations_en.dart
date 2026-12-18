@@ -9749,4 +9749,111 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get authChangePasswordSuccess =>
       'Password changed successfully. Please sign in again.';
+
+  @override
+  String get kitchenRejectItemAction => 'Reject / Out of stock';
+
+  @override
+  String get kitchenRejectDialogTitle => 'Reject / Mark unavailable';
+
+  @override
+  String get kitchenRejectReasonOutOfIngredients => 'Out of ingredients';
+
+  @override
+  String get kitchenRejectReasonOutOfDish => 'Dish sold out';
+
+  @override
+  String get kitchenRejectReasonCookingIssue => 'Cooking issue';
+
+  @override
+  String get kitchenRejectReasonLabel => 'Rejection reason';
+
+  @override
+  String get kitchenRejectReasonHint => 'Enter rejection reason…';
+
+  @override
+  String get kitchenRejectReasonRequired =>
+      'Please enter a valid rejection reason.';
+
+  @override
+  String get kitchenRejectReasonTooLong =>
+      'Rejection reason must not exceed 1000 characters.';
+
+  @override
+  String get kitchenRejectMarkOutOfStock =>
+      'Mark item out of stock on the menu';
+
+  @override
+  String get kitchenRejectCookingWarning =>
+      'If this item tracks inventory, issued ingredients will be recorded as shrinkage (not returned to stock).';
+
+  @override
+  String get kitchenRejectConfirmAction => 'Confirm rejection';
+
+  @override
+  String kitchenToastItemRejected(String itemName) {
+    return 'Rejected $itemName.';
+  }
+
+  @override
+  String kitchenToastItemRejectedOutOfStock(String itemName) {
+    return 'Rejected $itemName. Marked as out of stock on the menu.';
+  }
+
+  @override
+  String get kitchenErrRejectTrackedCookingForbidden =>
+      'This dish is cooking and has already consumed inventory. Please ask a Manager or Owner to confirm cancellation.';
+
+  @override
+  String get kitchenErrRejectNoMenuAvailabilityPermission =>
+      'You do not have permission to change menu item availability.';
+
+  @override
+  String get kitchenErrRejectFeatureNotEntitled =>
+      'Your plan does not include Kitchen Display or Menu Management.';
+
+  @override
+  String get kitchenErrRejectPaidOrder =>
+      'Cannot reject an item on a paid order. Please contact the cashier or manager.';
+
+  @override
+  String get kitchenErrRejectItemNotEditable =>
+      'This item is already ready or served and can no longer be rejected. Refreshing queue.';
+
+  @override
+  String get kitchenErrRejectInvalidTransition =>
+      'This order is not in kitchen or has already ended. Refreshing queue.';
+
+  @override
+  String get orderCancelCookingWarning =>
+      'Dish is cooking — if inventory is tracked, consumed ingredients will be recorded as shrinkage and not restored.';
+
+  @override
+  String get orderLineCookingCancelNoPermission =>
+      'Cancelling a cooking item requires order cancellation permission (Manager / Owner).';
+
+  @override
+  String realtimeOrderItemRejected(
+    String itemName,
+    String target,
+    String reason,
+  ) {
+    return 'Kitchen rejected $itemName — $target (Reason: $reason)';
+  }
+
+  @override
+  String realtimeOrderItemRejectedNoReason(String itemName, String target) {
+    return 'Kitchen rejected $itemName — $target';
+  }
+
+  @override
+  String get realtimeOrderItemRejectedFallback =>
+      'Kitchen rejected an item in an order. Tap View order to check.';
+
+  @override
+  String get realtimeOrderViewAction => 'View order';
+
+  @override
+  String get errItemOutOfStock =>
+      'This item is temporarily out of stock. Refreshing the menu.';
 }

@@ -109,6 +109,12 @@ enum KitchenAction {
     'ORDER_MARK_SERVED',
     OrderItemStatus.ready,
     OrderItemStatus.served,
+  ),
+  rejectItem(
+    'reject',
+    'KITCHEN_REJECT_ITEM',
+    OrderItemStatus.pending,
+    OrderItemStatus.cancelled,
   );
 
   const KitchenAction(this.path, this.permission, this.source, this.target);
@@ -162,6 +168,36 @@ class KitchenOrderReady extends KitchenCommand {
   KitchenAction get action => KitchenAction.markReady;
   @override
   bool get valid => orderId.trim().isNotEmpty && expectedOrderVersion >= 0;
+}
+
+class KitchenItemReject extends KitchenCommand {
+  const KitchenItemReject({
+    required this.orderId,
+    required this.orderItemId,
+    required this.expectedOrderVersion,
+    required this.reason,
+    this.markOutOfStock = false,
+    this.sourceStatus = OrderItemStatus.pending,
+  });
+  @override
+  final String orderId;
+  final String orderItemId;
+  @override
+  final int expectedOrderVersion;
+  final String reason;
+  final bool markOutOfStock;
+  final OrderItemStatus sourceStatus;
+  @override
+  KitchenAction get action => KitchenAction.rejectItem;
+  @override
+  bool get valid {
+    final trimmed = reason.trim();
+    return orderId.trim().isNotEmpty &&
+        orderItemId.trim().isNotEmpty &&
+        expectedOrderVersion >= 0 &&
+        trimmed.isNotEmpty &&
+        trimmed.length <= 1000;
+  }
 }
 
 class KitchenDishSummary {

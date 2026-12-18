@@ -29,6 +29,7 @@ class OrderRealtimePayload {
     'ITEMS_ADDED': OrderChangeKind.itemsAdded,
     'ITEM_UPDATED': OrderChangeKind.itemUpdated,
     'ITEM_CANCELLED': OrderChangeKind.itemCancelled,
+    'ITEM_REJECTED': OrderChangeKind.itemRejected,
     'ITEM_STATUS_CHANGED': OrderChangeKind.itemStatusChanged,
     'CANCELLED': OrderChangeKind.cancelled,
     'COMPLETED': OrderChangeKind.completed,

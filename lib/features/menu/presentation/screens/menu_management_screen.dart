@@ -57,6 +57,10 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
         ? 'MENU_VIEW'
         : action == 'delete'
         ? 'MENU_DELETE'
+        : action == 'availability'
+        ? (controller.can('MENU_AVAILABILITY_UPDATE')
+              ? 'MENU_AVAILABILITY_UPDATE'
+              : 'MENU_UPDATE')
         : 'MENU_UPDATE';
     if (!controller.can(permission) ||
         controller.isPending(row.id) ||
@@ -132,6 +136,10 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
         ? 'MENU_VIEW'
         : action == 'delete'
         ? 'MENU_DELETE'
+        : action == 'availability'
+        ? (controller.can('MENU_AVAILABILITY_UPDATE')
+              ? 'MENU_AVAILABILITY_UPDATE'
+              : 'MENU_UPDATE')
         : 'MENU_UPDATE';
     if (!controller.can(permission) ||
         controller.isPending(row.id) ||
@@ -285,6 +293,9 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
 
     final canMenuCreate = AccessPolicy.canMenu(session, 'MENU_CREATE');
     final canMenuUpdate = AccessPolicy.canMenu(session, 'MENU_UPDATE');
+    final canMenuAvailability =
+        AccessPolicy.canMenu(session, 'MENU_AVAILABILITY_UPDATE') ||
+        canMenuUpdate;
     final canMenuDelete = AccessPolicy.canMenu(session, 'MENU_DELETE');
 
     final canIngredientCreate = AccessPolicy.canIngredient(
@@ -556,6 +567,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                     sliver: _buildItemGrid(
                       itemController!,
                       canMenuUpdate,
+                      canMenuAvailability,
                       canMenuDelete,
                     ),
                   ),
@@ -677,6 +689,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
   Widget _buildItemGrid(
     dynamic itemController,
     bool canUpdate,
+    bool canAvailability,
     bool canDelete,
   ) {
     final List<MenuItem> rows = itemController.state.rows;
@@ -689,6 +702,7 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
       itemBuilder: (context, i) => _itemCard(
         rows[i],
         canUpdate,
+        canAvailability,
         canDelete,
         itemController.isPending(rows[i].id) || _opening.contains(rows[i].id),
       ),
@@ -698,7 +712,13 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
   // ══════════════════════════════════════════════════════════════════
   // ── Redesigned Menu Item Card ──
   // ══════════════════════════════════════════════════════════════════
-  Widget _itemCard(MenuItem item, bool update, bool delete, bool busy) {
+  Widget _itemCard(
+    MenuItem item,
+    bool update,
+    bool availability,
+    bool delete,
+    bool busy,
+  ) {
     final l10n = context.l10n;
     return MenuItemCard(
       item: item,
@@ -719,6 +739,8 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
               item.active ? l10n.menuStatusInactive : l10n.menuActionEnableItem,
             ),
           ),
+        ],
+        if (availability)
           PopupMenuItem(
             value: 'availability',
             enabled: item.active,
@@ -730,8 +752,8 @@ class _MenuManagementScreenState extends ConsumerState<MenuManagementScreen> {
                   : l10n.menuActionMarkAvailable,
             ),
           ),
+        if (update)
           PopupMenuItem(value: 'group', child: Text(l10n.menuActionMoveGroup)),
-        ],
         // Kept apart and in red so it is never tapped instead of a neighbour.
         if (delete) ...[
           const PopupMenuDivider(),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
@@ -24,18 +25,22 @@ class KitchenOrderActionController extends KitchenController {
     super.onAccessDenied,
     required this.transition,
     required this.readyOrderCommand,
+    required this.rejectItemCommand,
     required this.display,
     required this.events,
     this.externalBlocked,
     this.onSessionBlocked,
+    this.onMenuAvailabilityChanged,
   });
   final TransitionKitchenItem transition;
   final ReadyKitchenOrder readyOrderCommand;
+  final RejectKitchenItem rejectItemCommand;
   final KitchenDisplayController display;
   final OrderEvents events;
   final bool Function(String? sessionId, Object owner)? externalBlocked;
   final void Function(Object owner, String? sessionId, bool blocked)?
   onSessionBlocked;
+  final VoidCallback? onMenuAvailabilityChanged;
   final Map<String, KitchenOrderActionState> _states = {};
   Map<String, KitchenOrderActionState> get states => Map.unmodifiable(_states);
   KitchenOrderActionState? state(String id) => _states[id];
@@ -57,6 +62,12 @@ class KitchenOrderActionController extends KitchenController {
       can('KITCHEN_VIEW') &&
       can(action.permission) &&
       row.itemStatus == action.source &&
+      _fresh(row);
+
+  bool canReject(KitchenQueueItem row) =>
+      can('KITCHEN_VIEW') &&
+      can('KITCHEN_REJECT_ITEM') &&
+      _unfinished(row) &&
       _fresh(row);
 
   static bool _unfinished(KitchenQueueItem row) =>
@@ -139,6 +150,7 @@ class KitchenOrderActionController extends KitchenController {
     final result = await switch (intent) {
       KitchenItemTransition() => transition(intent),
       KitchenOrderReady() => readyOrderCommand(intent),
+      KitchenItemReject() => rejectItemCommand(intent),
     };
     if (!current) return Error(KitchenController.denied);
     switch (result) {
@@ -151,7 +163,16 @@ class KitchenOrderActionController extends KitchenController {
         events.markUnresolved(intent.orderId, false);
         display.applyOrder(order);
         events.emit(order.id, order.summary.tableSessionId, source: this);
-      case Error(failure: final f):
+        if (intent is KitchenItemReject && intent.markOutOfStock) {
+          onMenuAvailabilityChanged?.call();
+        }
+        changed();
+        return result;
+      case Error(failure: final rawFailure):
+        final mapped = intent is KitchenItemReject
+            ? _mapRejectFailure(intent, rawFailure)
+            : (failure: rawFailure, skipReport: false, skipNeedsReview: false);
+        final f = mapped.failure;
         s.failure = f;
         // Loss of authority on a retry does not prove the first POST failed.
         s.uncertain =
@@ -159,13 +180,144 @@ class KitchenOrderActionController extends KitchenController {
         if (!s.uncertain) {
           s.intent = null;
           s.needsReview =
-              f.type == FailureType.conflict || f.type == FailureType.notFound;
+              !mapped.skipNeedsReview &&
+              (f.type == FailureType.conflict ||
+                  f.type == FailureType.notFound);
         }
         events.markUnresolved(intent.orderId, s.uncertain);
-        await report(f);
+        if (!mapped.skipReport) {
+          await report(f);
+        }
+        changed();
+        return Error(f);
     }
-    changed();
-    return result;
+  }
+
+  ({Failure failure, bool skipReport, bool skipNeedsReview}) _mapRejectFailure(
+    KitchenItemReject intent,
+    Failure f,
+  ) {
+    final l10n = currentL10n;
+    if (f.type == FailureType.forbidden) {
+      if (intent.sourceStatus == OrderItemStatus.cooking &&
+          !canCancelTrackedCooking &&
+          (!intent.markOutOfStock || canMarkMenuOutOfStock)) {
+        return (
+          failure: Failure(
+            type: FailureType.forbidden,
+            code: f.code,
+            message: l10n.kitchenErrRejectTrackedCookingForbidden,
+          ),
+          skipReport: true,
+          skipNeedsReview: true,
+        );
+      }
+      if (intent.markOutOfStock && !canMarkMenuOutOfStock) {
+        return (
+          failure: Failure(
+            type: FailureType.forbidden,
+            code: f.code,
+            message: l10n.kitchenErrRejectNoMenuAvailabilityPermission,
+          ),
+          skipReport: true,
+          skipNeedsReview: true,
+        );
+      }
+    }
+    if (f.type == FailureType.featureNotEntitled) {
+      return (
+        failure: Failure(
+          type: FailureType.featureNotEntitled,
+          code: f.code,
+          message: l10n.kitchenErrRejectFeatureNotEntitled,
+        ),
+        skipReport: false,
+        skipNeedsReview: true,
+      );
+    }
+    if (f.code == 'ORDER_HAS_FINANCIAL_OBLIGATIONS') {
+      return (
+        failure: Failure(
+          type: FailureType.conflict,
+          code: f.code,
+          message: l10n.kitchenErrRejectPaidOrder,
+        ),
+        skipReport: false,
+        skipNeedsReview: true,
+      );
+    }
+    if (f.code == 'ORDER_ITEM_NOT_EDITABLE') {
+      return (
+        failure: Failure(
+          type: FailureType.conflict,
+          code: f.code,
+          message: l10n.kitchenErrRejectItemNotEditable,
+        ),
+        skipReport: false,
+        skipNeedsReview: false,
+      );
+    }
+    if (f.code == 'INVALID_ORDER_ITEM_TRANSITION') {
+      return (
+        failure: Failure(
+          type: FailureType.conflict,
+          code: f.code,
+          message: l10n.kitchenErrRejectInvalidTransition,
+        ),
+        skipReport: false,
+        skipNeedsReview: false,
+      );
+    }
+    return (failure: f, skipReport: false, skipNeedsReview: false);
+  }
+
+  Future<Result<OrderDetail>> rejectItem(
+    KitchenQueueItem row, {
+    required String reason,
+    bool markOutOfStock = false,
+  }) async {
+    if (!canReject(row)) return Error(KitchenController.busy);
+    final trimmed = reason.trim();
+    if (trimmed.isEmpty) {
+      return Error(
+        Failure(
+          type: FailureType.validation,
+          code: 'VALIDATION_ERROR',
+          message: currentL10n.kitchenRejectReasonRequired,
+          fieldErrors: {'reason': currentL10n.kitchenRejectReasonRequired},
+        ),
+      );
+    }
+    if (trimmed.length > 1000) {
+      return Error(
+        Failure(
+          type: FailureType.validation,
+          code: 'VALIDATION_ERROR',
+          message: currentL10n.kitchenRejectReasonTooLong,
+          fieldErrors: {'reason': currentL10n.kitchenRejectReasonTooLong},
+        ),
+      );
+    }
+    if (markOutOfStock && !canMarkMenuOutOfStock) {
+      return Error(
+        Failure(
+          type: FailureType.forbidden,
+          code: 'FORBIDDEN',
+          message: currentL10n.kitchenErrRejectNoMenuAvailabilityPermission,
+        ),
+      );
+    }
+    final s = _states.putIfAbsent(row.orderId, KitchenOrderActionState.new);
+    s.sessionId = row.sessionId;
+    final intent = KitchenItemReject(
+      orderId: row.orderId,
+      orderItemId: row.orderItemId,
+      expectedOrderVersion: row.orderVersion,
+      reason: trimmed,
+      markOutOfStock: markOutOfStock,
+      sourceStatus: row.itemStatus,
+    );
+    return _run(s, intent);
   }
 
   void _release(KitchenOrderActionState s, String id) {

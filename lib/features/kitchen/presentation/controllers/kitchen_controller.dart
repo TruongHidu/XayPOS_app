@@ -20,6 +20,12 @@ class KitchenController extends ChangeNotifier {
       (permission == 'ORDER_MARK_SERVED'
           ? AccessPolicy.canOrders(session(), permission)
           : AccessPolicy.canKitchen(session(), permission));
+
+  bool get canMarkMenuOutOfStock =>
+      current && AccessPolicy.canMenu(session(), 'MENU_AVAILABILITY_UPDATE');
+
+  bool get canCancelTrackedCooking =>
+      current && AccessPolicy.canOrders(session(), 'ORDER_CANCEL');
   void changed() {
     if (current) notifyListeners();
   }

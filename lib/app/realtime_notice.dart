@@ -7,18 +7,36 @@ import 'providers.dart';
 
 class StaffRealtimeNoticeController extends ChangeNotifier {
   String? message;
+  bool urgent = false;
+  String? actionLabel;
+  VoidCallback? onAction;
   Timer? _timer;
-  void show(String value) {
+  void show(
+    String value, {
+    bool urgent = false,
+    String? actionLabel,
+    VoidCallback? onAction,
+    Duration? duration,
+  }) {
     _timer?.cancel();
     message = value;
+    this.urgent = urgent;
+    this.actionLabel = actionLabel;
+    this.onAction = onAction;
     notifyListeners();
-    _timer = Timer(const Duration(seconds: 5), dismiss);
+    _timer = Timer(
+      duration ?? Duration(seconds: urgent ? 12 : 5),
+      dismiss,
+    );
   }
 
   void dismiss() {
     _timer?.cancel();
     _timer = null;
     message = null;
+    urgent = false;
+    actionLabel = null;
+    onAction = null;
     notifyListeners();
   }
 

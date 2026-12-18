@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/ui/widgets/responsive_dialog.dart';
@@ -234,6 +236,41 @@ class _OrderMutationFormState extends ConsumerState<OrderMutationForm> {
                     },
                   ),
                   field(_note, l10n.orderItemNoteLabel, max: 2000, lines: 3),
+                ],
+                if (widget.action == OrderFormAction.cancelLine &&
+                    widget.line?.status == OrderItemStatus.cooking) ...[
+                  Builder(
+                    builder: (context) {
+                      final warning = context.tone(AppTone.warning);
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(AppSpacing.sm),
+                        decoration: BoxDecoration(
+                          color: warning.background,
+                          borderRadius: AppRadius.smAll,
+                          border: Border.all(color: warning.border),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              size: 18,
+                              color: warning.foreground,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: Text(
+                                l10n.orderCancelCookingWarning,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: warning.foreground),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 ],
                 if (const {
                   OrderFormAction.cancel,
