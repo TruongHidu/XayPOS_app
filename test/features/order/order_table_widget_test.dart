@@ -30,7 +30,8 @@ void main() {
       );
       container.read(appRouterProvider).go('/app/order-create');
       await tester.pumpAndSettle();
-      expect(find.text('Tổng: 0 USD'), findsOneWidget);
+      expect(find.text('Tổng'), findsOneWidget);
+      expect(find.text('0 USD'), findsOneWidget);
       expect(find.text('Mang đi'), findsNothing);
       await tester.tap(find.text('Window table'));
       await tester.pumpAndSettle();
@@ -215,7 +216,7 @@ void main() {
       container.read(appRouterProvider).go('/app/order-create');
       await tester.pumpAndSettle();
       expect(find.text('Chưa tải được tiền đơn'), findsOneWidget);
-      expect(find.text('Tổng: 0 VND'), findsNothing);
+      expect(find.text('0 VND'), findsNothing);
       await tester.tap(find.text('Window table'));
       await tester.pumpAndSettle();
       expect(find.byType(OrderComposer), findsNothing);

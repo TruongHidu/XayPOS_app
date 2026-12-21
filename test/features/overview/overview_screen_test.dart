@@ -141,11 +141,16 @@ void main() {
       tester,
       permissions: {...orderPermissions, 'REPORT_DAILY_VIEW'},
       features: {...orderFeatures, 'DAILY_REVENUE'},
-      qr: FakeQrRequests()..rows = [QrRequestDto.request(qrJson())],
+      qr: FakeQrRequests()
+        ..rows = [
+          QrRequestDto.request(qrJson()),
+          QrRequestDto.request(takeawayQrJson(id: 'qr-t')),
+        ],
     );
     final qr = find.byKey(const ValueKey('overview-qr'));
     final tables = find.byKey(const ValueKey('overview-tables'));
     expect(qr, findsOneWidget);
+    expect(find.descendant(of: qr, matching: find.text('2')), findsOneWidget);
     expect(tester.getTopLeft(qr).dy, lessThan(tester.getTopLeft(tables).dy));
     expect(tester.takeException(), isNull);
   });

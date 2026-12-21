@@ -3756,6 +3756,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orderTableInUse => 'In use';
 
   @override
+  String get orderCardTotalLabel => 'Total';
+
+  @override
   String orderTotalPrefix(String amount) {
     return 'Total: $amount';
   }
@@ -3784,6 +3787,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String orderTakeawayWaitingCount(int count) {
     return '$count pending orders';
   }
+
+  @override
+  String get orderTakeawayQuantityPrefix => 'Qty:';
+
+  @override
+  String get orderTakeawayOrderUnit => 'Orders';
+
+  @override
+  String get orderTakeawayStatusWaiting => 'Waiting';
+
+  @override
+  String get orderTakeawayStatusInProgress => 'In progress';
+
+  @override
+  String get orderTakeawayStatusEmpty => 'No orders';
 
   @override
   String orderGuestsCount(int count) {
@@ -4111,6 +4129,34 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String orderRemainingLine(String amount) {
+    return 'Remaining: $amount';
+  }
+
+  @override
+  String get orderSubtotalLabel => 'Subtotal';
+
+  @override
+  String get orderDiscountLabel => 'Discount';
+
+  @override
+  String get orderTaxLabel => 'Tax';
+
+  @override
+  String get orderServiceChargeLabel => 'Service charge';
+
+  @override
+  String get orderPaidLabel => 'Paid';
+
+  @override
+  String get orderRemainingLabel => 'Remaining';
+
+  @override
+  String orderLineDiscountNote(String amount) {
+    return 'Discount $amount';
+  }
+
+  @override
   String get orderOpenAppendCart => 'Open add-items cart';
 
   @override
@@ -4309,10 +4355,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get qrInboxAllTitle => 'QR requests';
+
+  @override
   String get qrInboxTakeawayTitle => 'Takeaway QR requests';
 
   @override
   String get qrInboxTableTitle => 'Table QR requests';
+
+  @override
+  String qrInboxFilterWithCount(String label, int count) {
+    return '$label ($count)';
+  }
 
   @override
   String qrInboxTableNamedTitle(String name) {
@@ -4337,6 +4391,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get qrInboxReload => 'Reload requests';
+
+  @override
+  String get qrInboxOpenTable => 'Open table';
 
   @override
   String get qrInboxStaleNotice =>

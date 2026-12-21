@@ -82,7 +82,8 @@ void main() {
         features: qrFeatures,
       );
       expect(find.text('QR · 1 yêu cầu mới'), findsOneWidget);
-      expect(find.text('Tổng: 100.000 VND'), findsOneWidget);
+      expect(find.text('Tổng'), findsOneWidget);
+      expect(find.text('100.000 VND'), findsOneWidget);
       expect(orders.creates, isEmpty);
       expect(orders.submissions, isEmpty);
       await _open(tester);
@@ -99,7 +100,8 @@ void main() {
       expect(find.byKey(const ValueKey('qr-request-qr-1')), findsNothing);
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
-      expect(find.text('Tổng: 200.000 VND'), findsOneWidget);
+      expect(find.text('Tổng'), findsOneWidget);
+      expect(find.text('200.000 VND'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -250,10 +252,11 @@ void main() {
       router.go('/app/order-create');
       await tester.pumpAndSettle();
       final initial = qr.pages.length;
-      expect(initial, greaterThan(0));
+      expect(initial, greaterThanOrEqualTo(2));
       await tester.pump(const Duration(seconds: 12));
       await tester.pumpAndSettle();
-      expect(qr.pages.length, initial + 1);
+      // Both table and takeaway QR inboxes poll together once per cycle.
+      expect(qr.pages.length, initial + 2);
       final pushed = router.push('/app/orders/o1');
       await tester.pumpAndSettle();
       final covered = qr.pages.length;
@@ -271,7 +274,7 @@ void main() {
       expect(qr.pages.length, resumed);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(qr.pages.length, resumed + 1);
+      expect(qr.pages.length, resumed + 2);
       expect(tester.takeException(), isNull);
     },
   );
@@ -553,25 +556,78 @@ void main() {
       expect(find.text('Bếp không kịp làm'), findsWidgets);
     });
   }
-  testWidgets('the table inbox never lists takeaway menu requests', (
-    tester,
-  ) async {
-    final qr = FakeQrRequests()
-      ..rows = [
-        QrRequestDto.request(qrJson()),
-        QrRequestDto.request(takeawayQrJson(id: 'qr-t')),
-      ];
-    await pumpOrder(
-      tester,
-      tables: TableServer()..table = tableData(),
-      orders: FakeOrders()..current = serving(),
-      qrRequests: qr,
-      features: qrFeatures,
-    );
-    expect(find.text('Yêu cầu QR (1)'), findsOneWidget);
-    await _tap(tester, find.text('Yêu cầu QR (1)'));
-    expect(find.byKey(const ValueKey('qr-request-qr-1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('qr-request-qr-t')), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'unified QR inbox syncs and filters both table and takeaway requests, and takeaway card shows QR badge',
+    (tester) async {
+      final qr = FakeQrRequests()
+        ..rows = [
+          QrRequestDto.request(qrJson()),
+          QrRequestDto.request(takeawayQrJson(id: 'qr-t')),
+        ]
+        ..onReview = (id) async => Success(
+          QrRequestDto.review(
+            id == 'qr-t'
+                ? takeawayReviewJson(request: takeawayQrJson(id: 'qr-t'))
+                : qrReviewJson(),
+          ),
+        );
+      await pumpOrder(
+        tester,
+        tables: TableServer()..table = tableData(),
+        orders: FakeOrders()..current = serving(),
+        qrRequests: qr,
+        features: {...qrFeatures, 'QR_STATIC_ORDER'},
+      );
+      // Header button sums both table and takeaway pending requests.
+      expect(find.text('Yêu cầu QR (2)'), findsOneWidget);
+      // Takeaway card shows its own QR badge pill.
+      expect(find.byKey(const ValueKey('takeaway-qr-requests')), findsOneWidget);
+
+      // Opening the unified inbox shows both requests with channel filters.
+      await _tap(tester, find.text('Yêu cầu QR (2)'));
+      expect(find.byKey(const ValueKey('qr-request-qr-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('qr-request-qr-t')), findsOneWidget);
+      expect(find.text('Tất cả (2)'), findsOneWidget);
+      expect(find.text('Tại bàn (1)'), findsOneWidget);
+      expect(find.text('Mang đi (1)'), findsOneWidget);
+
+      // Filter to table-only.
+      await _tap(tester, find.byKey(const ValueKey('qr-inbox-filter-table')));
+      expect(find.byKey(const ValueKey('qr-request-qr-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('qr-request-qr-t')), findsNothing);
+
+      // Filter to takeaway-only and open takeaway review dialog directly.
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('qr-inbox-filter-takeaway')),
+      );
+      expect(find.byKey(const ValueKey('qr-request-qr-1')), findsNothing);
+      expect(find.byKey(const ValueKey('qr-request-qr-t')), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('qr-request-qr-t')));
+      expect(find.byType(QrRequestReviewDialog), findsOneWidget);
+      expect(find.text('QR mang đi · Anh Nam'), findsOneWidget);
+      await _tap(tester, find.byTooltip('Đóng chi tiết QR'));
+      await _tap(tester, find.byTooltip('Đóng yêu cầu QR'));
+
+      // Tapping a specific table's QR badge remains scoped to that table.
+      await _tap(tester, find.byKey(const ValueKey('table-qr-requests')));
+      expect(find.byKey(const ValueKey('qr-request-qr-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('qr-request-qr-t')), findsNothing);
+      await _tap(tester, find.byTooltip('Đóng yêu cầu QR'));
+
+      // Tapping the takeaway card's QR badge opens takeaway QR requests.
+      await _tap(tester, find.byKey(const ValueKey('takeaway-qr-requests')));
+      expect(find.byKey(const ValueKey('qr-request-qr-t')), findsOneWidget);
+      expect(find.byKey(const ValueKey('qr-request-qr-1')), findsNothing);
+      await _tap(tester, find.byTooltip('Đóng yêu cầu QR'));
+
+      // Tapping anywhere on a table card with pending QR opens its QR inbox
+      // directly (not only the pill) and still lets staff open the table.
+      await _tap(tester, find.text('Window table'));
+      expect(find.byType(QrRequestInbox), findsOneWidget);
+      expect(find.byKey(const ValueKey('qr-request-qr-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('qr-inbox-open-table')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

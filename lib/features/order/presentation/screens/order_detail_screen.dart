@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_status_colors.dart';
+import '../../../../app/theme/app_typography.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/app_network_image.dart';
+import '../../../../core/ui/widgets/status_badge.dart';
 import '../../domain/entities/order_entities.dart';
 import '../../domain/policies/order_access_policy.dart';
 import '../../domain/policies/order_table_policy.dart';
@@ -18,6 +21,7 @@ import '../widgets/order_line_actions.dart';
 import '../widgets/order_ingredient_dialog.dart';
 import '../widgets/order_mutation_forms.dart';
 import '../widgets/order_payment_dialog.dart';
+import '../widgets/order_price_breakdown.dart';
 import '../widgets/order_widgets.dart';
 import '../../../../app/theme/app_tokens.dart';
 
@@ -139,33 +143,13 @@ class OrderDetailScreen extends ConsumerWidget {
                       ),
                     ),
                 const Divider(),
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      Text(
-                        l10n.orderTotalPaymentLabel,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        orderMoney(
-                          BigInt.from(s.totalAmount.minorUnits),
-                          currency: s.currencyCode,
-                        ),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: OrderPalette.primary,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ],
-                  ),
+                OrderPriceBreakdown(
+                  order: order,
+                  showTotal: true,
+                  showPaymentSummary: false,
+                  embedded: true,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 Text(
                   l10n.orderProvisionalBillDisclaimer,
                   style: const TextStyle(
@@ -618,285 +602,37 @@ class OrderDetailScreen extends ConsumerWidget {
 
                         // ── Saved lines cards ────────────────────────────
                         for (final line in order.items)
-                          Card(
-                            color: Colors.white,
-                            elevation: 0,
-                            margin: const EdgeInsets.only(bottom: 8),
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: AppRadius.mdAll,
-                              side: BorderSide(color: AppColors.grey200),
-                            ),
-                            child: OrderLineActions(
-                              order: order,
+                          _SavedOrderLineCard(
+                            order: order,
+                            line: line,
+                            thumbnail: _lineThumbnail(line.itemId),
+                            editable:
+                                c.editable &&
+                                line.status == OrderItemStatus.pending,
+                            cancellable: c.lineCancellable(line),
+                            busy: c.busy,
+                            onEdit: () => _form(
+                              context,
+                              ref,
+                              order,
+                              OrderFormAction.line,
                               line: line,
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: OrderLineLayout(
-                                  thumbnail: _lineThumbnail(line.itemId),
-                                  details: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        line.itemName,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 14,
-                                          decoration:
-                                              line.status ==
-                                                  OrderItemStatus.cancelled
-                                              ? TextDecoration.lineThrough
-                                              : null,
-                                          color:
-                                              line.status ==
-                                                  OrderItemStatus.cancelled
-                                              ? AppColors.grey500
-                                              : null,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        '${line.quantity} ${line.unit} × ${orderMoney(BigInt.from(line.unitPrice.minorUnits), currency: s.currencyCode)}',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.grey700,
-                                        ),
-                                      ),
-                                      if (line.note != null &&
-                                          line.note!.isNotEmpty) ...[
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          l10n.orderNotePrefix(line.note!),
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.warning,
-                                          ),
-                                        ),
-                                      ],
-                                      if (line.cancelReason != null)
-                                        Text(
-                                          l10n.orderCancelReasonPrefix(
-                                            line.cancelReason!,
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.danger,
-                                          ),
-                                        ),
-                                      const SizedBox(height: 4),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color:
-                                              line.status ==
-                                                  OrderItemStatus.cancelled
-                                              ? AppColors.danger.withValues(
-                                                  alpha: 0.12,
-                                                )
-                                              : AppColors.grey100,
-                                          borderRadius: BorderRadius.circular(
-                                            4,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          orderItemStatusLabel(
-                                            l10n,
-                                            line.status,
-                                          ),
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight:
-                                                line.status ==
-                                                    OrderItemStatus.cancelled
-                                                ? FontWeight.w600
-                                                : FontWeight.normal,
-                                            color:
-                                                line.status ==
-                                                    OrderItemStatus.cancelled
-                                                ? AppColors.danger
-                                                : AppColors.grey800,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  actions: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Text(
-                                        orderMoney(
-                                          BigInt.from(
-                                            line.lineTotal.minorUnits,
-                                          ),
-                                          currency: s.currencyCode,
-                                        ),
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
-                                          decoration:
-                                              line.status ==
-                                                  OrderItemStatus.cancelled
-                                              ? TextDecoration.lineThrough
-                                              : null,
-                                          color:
-                                              line.status ==
-                                                  OrderItemStatus.cancelled
-                                              ? AppColors.grey500
-                                              : OrderPalette.primary,
-                                        ),
-                                      ),
-                                      OrderIngredientsButton(
-                                        order: order,
-                                        line: line,
-                                      ),
-                                      if (c.editable &&
-                                          line.status ==
-                                              OrderItemStatus.pending)
-                                        TextButton(
-                                          onPressed: c.busy
-                                              ? null
-                                              : () => _form(
-                                                  context,
-                                                  ref,
-                                                  order,
-                                                  OrderFormAction.line,
-                                                  line: line,
-                                                ),
-                                          style: TextButton.styleFrom(
-                                            padding: EdgeInsets.zero,
-                                            minimumSize: const Size(40, 28),
-                                          ),
-                                          child: Text(l10n.commonEdit),
-                                        ),
-                                      if (c.lineCancellable(line))
-                                        TextButton(
-                                          onPressed: c.busy
-                                              ? null
-                                              : () => _form(
-                                                  context,
-                                                  ref,
-                                                  order,
-                                                  OrderFormAction.cancelLine,
-                                                  line: line,
-                                                ),
-                                          style: TextButton.styleFrom(
-                                            padding: EdgeInsets.zero,
-                                            minimumSize: const Size(40, 28),
-                                            foregroundColor: AppColors.danger,
-                                          ),
-                                          child: Text(l10n.orderCancelItem),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                            ),
+                            onCancel: () => _form(
+                              context,
+                              ref,
+                              order,
+                              OrderFormAction.cancelLine,
+                              line: line,
                             ),
                           ),
 
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
 
-                        // ── Financial breakdown card ─────────────────────
-                        Card(
-                          color: Colors.white,
-                          elevation: 0,
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: AppRadius.mdAll,
-                            side: BorderSide(color: AppColors.grey200),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l10n.orderSubtotalLine(
-                                    orderMoney(
-                                      BigInt.from(
-                                        order.subtotalAmount.minorUnits,
-                                      ),
-                                      currency: s.currencyCode,
-                                    ),
-                                  ),
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  l10n.orderDiscountLine(
-                                    orderMoney(
-                                      BigInt.from(
-                                        order.discountAmount.minorUnits,
-                                      ),
-                                      currency: s.currencyCode,
-                                    ),
-                                  ),
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  l10n.orderTaxLine(
-                                    orderMoney(
-                                      BigInt.from(order.taxAmount.minorUnits),
-                                      currency: s.currencyCode,
-                                    ),
-                                  ),
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  l10n.orderServiceChargeLine(
-                                    orderMoney(
-                                      BigInt.from(
-                                        order.serviceChargeAmount.minorUnits,
-                                      ),
-                                      currency: s.currencyCode,
-                                    ),
-                                  ),
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                                const Divider(height: 16),
-                                Wrap(
-                                  alignment: WrapAlignment.spaceBetween,
-                                  spacing: 8,
-                                  runSpacing: 4,
-                                  children: [
-                                    Text(
-                                      l10n.orderTotalPrefix(
-                                        orderMoney(
-                                          BigInt.from(s.totalAmount.minorUnits),
-                                          currency: s.currencyCode,
-                                        ),
-                                      ),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                            color: OrderPalette.primary,
-                                          ),
-                                    ),
-                                    Text(
-                                      l10n.orderPaidLine(
-                                        orderMoney(
-                                          BigInt.from(s.paidAmount.minorUnits),
-                                          currency: s.currencyCode,
-                                        ),
-                                      ),
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: AppColors.grey700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                        // ── Financial breakdown (hidden when plain bill) ─
+                        OrderPriceBreakdown(order: order),
 
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.md),
 
                         // ── Actions row (preserved for regression compatibility) ──
                         Wrap(
@@ -1024,20 +760,50 @@ class OrderDetailScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            l10n.orderTotalPrefix(
-                              orderMoney(
-                                BigInt.from(s.totalAmount.minorUnits),
-                                currency: s.currencyCode,
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.xs,
+                            children: [
+                              Text(
+                                l10n.orderTotalPrefix(
+                                  orderMoney(
+                                    BigInt.from(s.totalAmount.minorUnits),
+                                    currency: s.currencyCode,
+                                  ),
+                                ),
+                                style: Theme.of(context).textTheme.moneyLarge
+                                    .copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                    ),
                               ),
-                            ),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: OrderPalette.primary,
-                            ),
+                              if (s.paidAmount.minorUnits > 0 &&
+                                  s.paidAmount.minorUnits <
+                                      s.totalAmount.minorUnits)
+                                Text(
+                                  l10n.orderRemainingLine(
+                                    orderMoney(
+                                      BigInt.from(
+                                        s.totalAmount.minorUnits -
+                                            s.paidAmount.minorUnits,
+                                      ),
+                                      currency: s.currencyCode,
+                                    ),
+                                  ),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: context
+                                            .tone(AppTone.warning)
+                                            .foreground,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: AppSpacing.sm),
                           Wrap(
                             spacing: 12,
                             runSpacing: 8,
@@ -1074,6 +840,195 @@ class OrderDetailScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SavedOrderLineCard extends StatelessWidget {
+  const _SavedOrderLineCard({
+    required this.order,
+    required this.line,
+    required this.thumbnail,
+    required this.editable,
+    required this.cancellable,
+    required this.busy,
+    required this.onEdit,
+    required this.onCancel,
+  });
+
+  final OrderDetail order;
+  final OrderLine line;
+  final Widget thumbnail;
+  final bool editable;
+  final bool cancellable;
+  final bool busy;
+  final VoidCallback onEdit;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final currency = order.summary.currencyCode;
+    final cancelled = line.status == OrderItemStatus.cancelled;
+    final lineTotal = orderMoney(
+      BigInt.from(line.lineTotal.minorUnits),
+      currency: currency,
+    );
+    final unitPrice = orderMoney(
+      BigInt.from(line.unitPrice.minorUnits),
+      currency: currency,
+    );
+    final nameText = Text(
+      line.itemName,
+      style: theme.textTheme.titleSmall?.copyWith(
+        decoration: cancelled ? TextDecoration.lineThrough : null,
+        color: cancelled ? colors.onSurfaceVariant : colors.onSurface,
+      ),
+    );
+    final totalText = Text(
+      lineTotal,
+      style: theme.textTheme.money.copyWith(
+        fontWeight: FontWeight.w700,
+        decoration: cancelled ? TextDecoration.lineThrough : null,
+        color: cancelled ? colors.onSurfaceVariant : colors.primary,
+      ),
+    );
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
+    return Card(
+      color: colors.surface,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: OrderLineActions(
+        order: order,
+        line: line,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  thumbnail,
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (largeText) ...[
+                          nameText,
+                          const SizedBox(height: 2),
+                          totalText,
+                        ] else
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: nameText),
+                              const SizedBox(width: AppSpacing.sm),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: totalText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${line.quantity} ${line.unit} × $unitPrice',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        if (line.discountAmount.minorUnits > 0) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.orderLineDiscountNote(
+                              orderMoney(
+                                BigInt.from(line.discountAmount.minorUnits),
+                                currency: currency,
+                              ),
+                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: context.tone(AppTone.success).foreground,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                        if (line.note != null && line.note!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.orderNotePrefix(line.note!),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: context.tone(AppTone.warning).foreground,
+                            ),
+                          ),
+                        ],
+                        if (line.cancelReason != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.orderCancelReasonPrefix(line.cancelReason!),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: context.tone(AppTone.danger).foreground,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.xs),
+                        StatusBadge(
+                          label: orderItemStatusLabel(l10n, line.status),
+                          tone: cancelled ? AppTone.danger : AppTone.neutral,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  OrderIngredientsButton(order: order, line: line),
+                  if (editable)
+                    TextButton(
+                      onPressed: busy ? null : onEdit,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(l10n.commonEdit),
+                    ),
+                  if (cancellable)
+                    TextButton(
+                      onPressed: busy ? null : onCancel,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        foregroundColor: context.tone(AppTone.danger).foreground,
+                      ),
+                      child: Text(l10n.orderCancelItem),
+                    ),
+                ],
               ),
             ],
           ),

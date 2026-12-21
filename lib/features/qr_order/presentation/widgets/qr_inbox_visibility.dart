@@ -7,22 +7,19 @@ import '../providers/qr_request_providers.dart';
 /// Each visible route owns its subscription, so closing a dialog cannot stop
 /// polling for the workspace that becomes visible underneath it.
 class QrInboxVisibility extends ConsumerStatefulWidget {
-  const QrInboxVisibility({
-    super.key,
-    required this.child,
-    this.entryType = QrEntryType.table,
-  });
+  const QrInboxVisibility({super.key, required this.child, this.entryType});
   final Widget child;
 
-  /// Which inbox polls while this route is visible.
-  final QrEntryType entryType;
+  /// Which inbox polls while this route is visible; null keeps both table and
+  /// takeaway QR inboxes synced together.
+  final QrEntryType? entryType;
   @override
   ConsumerState<QrInboxVisibility> createState() => _QrInboxVisibilityState();
 }
 
 class _QrInboxVisibilityState extends ConsumerState<QrInboxVisibility>
     with WidgetsBindingObserver, RouteAware {
-  QrInboxController? _inbox;
+  List<QrInboxController> _inboxes = const [];
   ModalRoute<void>? _route;
   RouteObserver<ModalRoute<void>>? _observer;
   @override
@@ -42,34 +39,63 @@ class _QrInboxVisibilityState extends ConsumerState<QrInboxVisibility>
     if (route != null) _observer!.subscribe(this, route);
   }
 
+  void _setVisibleAll(List<QrInboxController> targets, bool visible) {
+    for (final inbox in targets) {
+      inbox.setVisible(this, visible);
+    }
+  }
+
   @override
-  void didPushNext() => _inbox?.setVisible(this, false);
+  void didPushNext() => _setVisibleAll(_inboxes, false);
   @override
   void didPopNext() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && (_route?.isCurrent ?? false)) {
-        _inbox?.setVisible(this, true);
+        _setVisibleAll(_inboxes, true);
       }
     });
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) =>
-      _inbox?.setForeground(state == AppLifecycleState.resumed);
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    for (final inbox in _inboxes) {
+      inbox.setForeground(resumed);
+    }
+  }
+
+  bool _sameInboxes(List<QrInboxController> a, List<QrInboxController> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final inbox = ref.watch(qrInboxFor(widget.entryType));
-    if (!identical(_inbox, inbox)) {
-      _inbox?.setVisible(this, false);
-      _inbox = inbox;
+    final types = widget.entryType == null
+        ? QrEntryType.values
+        : [widget.entryType!];
+    final next = [for (final type in types) ref.watch(qrInboxFor(type))];
+    if (!_sameInboxes(_inboxes, next)) {
+      for (final old in _inboxes) {
+        if (!next.any((n) => identical(n, old))) {
+          old.setVisible(this, false);
+        }
+      }
+      _inboxes = next;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !identical(_inbox, inbox)) return;
-        inbox.setForeground(
-          WidgetsBinding.instance.lifecycleState == null ||
-              WidgetsBinding.instance.lifecycleState ==
-                  AppLifecycleState.resumed,
-        );
-        inbox.setVisible(this, _route?.isCurrent ?? true);
+        if (!mounted || !_sameInboxes(_inboxes, next)) return;
+        final foreground =
+            WidgetsBinding.instance.lifecycleState == null ||
+            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+        final visible = _route?.isCurrent ?? true;
+        for (final inbox in next) {
+          inbox
+            ..setForeground(foreground)
+            ..setVisible(this, visible);
+        }
       });
     }
     return widget.child;
@@ -78,7 +104,7 @@ class _QrInboxVisibilityState extends ConsumerState<QrInboxVisibility>
   @override
   void dispose() {
     _observer?.unsubscribe(this);
-    _inbox?.setVisible(this, false);
+    _setVisibleAll(_inboxes, false);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

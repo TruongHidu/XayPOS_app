@@ -2083,6 +2083,7 @@
   "orderTableInconsistent": "Sync session/order",
   "orderTableUnconfirmed": "Unconfirmed",
   "orderTableInUse": "In use",
+  "orderCardTotalLabel": "Total",
   "orderTotalPrefix": "Total: {amount}",
   "@orderTotalPrefix": {
     "placeholders": {
@@ -2112,6 +2113,11 @@
       }
     }
   },
+  "orderTakeawayQuantityPrefix": "Qty:",
+  "orderTakeawayOrderUnit": "Orders",
+  "orderTakeawayStatusWaiting": "Waiting",
+  "orderTakeawayStatusInProgress": "In progress",
+  "orderTakeawayStatusEmpty": "No orders",
   "orderGuestsCount": "{count} guests",
   "@orderGuestsCount": {
     "placeholders": {
@@ -2383,6 +2389,28 @@
       }
     }
   },
+  "orderRemainingLine": "Remaining: {amount}",
+  "@orderRemainingLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "orderSubtotalLabel": "Subtotal",
+  "orderDiscountLabel": "Discount",
+  "orderTaxLabel": "Tax",
+  "orderServiceChargeLabel": "Service charge",
+  "orderPaidLabel": "Paid",
+  "orderRemainingLabel": "Remaining",
+  "orderLineDiscountNote": "Discount {amount}",
+  "@orderLineDiscountNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "orderOpenAppendCart": "Open add-items cart",
   "orderCreateNewOrder": "New order",
   "orderProvisionalBillBtn": "Provisional",
@@ -2514,8 +2542,20 @@
       }
     }
   },
+  "qrInboxAllTitle": "QR requests",
   "qrInboxTakeawayTitle": "Takeaway QR requests",
   "qrInboxTableTitle": "Table QR requests",
+  "qrInboxFilterWithCount": "{label} ({count})",
+  "@qrInboxFilterWithCount": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "qrInboxTableNamedTitle": "QR Requests · {name}",
   "@qrInboxTableNamedTitle": {
     "placeholders": {
@@ -2536,6 +2576,7 @@
     }
   },
   "qrInboxReload": "Reload requests",
+  "qrInboxOpenTable": "Open table",
   "qrInboxStaleNotice": "Showing data from the previous load. Reload before reconciling.",
   "qrInboxEmpty": "No pending QR requests.",
   "qrStatusPending": "Pending",

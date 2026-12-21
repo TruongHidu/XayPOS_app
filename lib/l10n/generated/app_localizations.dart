@@ -6392,6 +6392,12 @@ abstract class AppLocalizations {
   /// **'Đang sử dụng'**
   String get orderTableInUse;
 
+  /// No description provided for @orderCardTotalLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng'**
+  String get orderCardTotalLabel;
+
   /// No description provided for @orderTotalPrefix.
   ///
   /// In vi, this message translates to:
@@ -6439,6 +6445,36 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'{count} đơn đang chờ'**
   String orderTakeawayWaitingCount(int count);
+
+  /// No description provided for @orderTakeawayQuantityPrefix.
+  ///
+  /// In vi, this message translates to:
+  /// **'SL:'**
+  String get orderTakeawayQuantityPrefix;
+
+  /// No description provided for @orderTakeawayOrderUnit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đơn'**
+  String get orderTakeawayOrderUnit;
+
+  /// No description provided for @orderTakeawayStatusWaiting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ'**
+  String get orderTakeawayStatusWaiting;
+
+  /// No description provided for @orderTakeawayStatusInProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang xử lý'**
+  String get orderTakeawayStatusInProgress;
+
+  /// No description provided for @orderTakeawayStatusEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có đơn'**
+  String get orderTakeawayStatusEmpty;
 
   /// No description provided for @orderGuestsCount.
   ///
@@ -6962,6 +6998,54 @@ abstract class AppLocalizations {
   /// **'Đã trả: {amount}'**
   String orderPaidLine(String amount);
 
+  /// No description provided for @orderRemainingLine.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn lại: {amount}'**
+  String orderRemainingLine(String amount);
+
+  /// No description provided for @orderSubtotalLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiền hàng'**
+  String get orderSubtotalLabel;
+
+  /// No description provided for @orderDiscountLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm giá'**
+  String get orderDiscountLabel;
+
+  /// No description provided for @orderTaxLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thuế'**
+  String get orderTaxLabel;
+
+  /// No description provided for @orderServiceChargeLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phí phục vụ'**
+  String get orderServiceChargeLabel;
+
+  /// No description provided for @orderPaidLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã trả'**
+  String get orderPaidLabel;
+
+  /// No description provided for @orderRemainingLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn lại'**
+  String get orderRemainingLabel;
+
+  /// No description provided for @orderLineDiscountNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm {amount}'**
+  String orderLineDiscountNote(String amount);
+
   /// No description provided for @orderOpenAppendCart.
   ///
   /// In vi, this message translates to:
@@ -7310,6 +7394,12 @@ abstract class AppLocalizations {
   /// **'Bàn {id}'**
   String qrTablePrefix(String id);
 
+  /// No description provided for @qrInboxAllTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu QR'**
+  String get qrInboxAllTitle;
+
   /// No description provided for @qrInboxTakeawayTitle.
   ///
   /// In vi, this message translates to:
@@ -7321,6 +7411,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Yêu cầu QR tại bàn'**
   String get qrInboxTableTitle;
+
+  /// No description provided for @qrInboxFilterWithCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{label} ({count})'**
+  String qrInboxFilterWithCount(String label, int count);
 
   /// No description provided for @qrInboxTableNamedTitle.
   ///
@@ -7357,6 +7453,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Tải lại yêu cầu'**
   String get qrInboxReload;
+
+  /// No description provided for @qrInboxOpenTable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vào bàn / Xem đơn'**
+  String get qrInboxOpenTable;
 
   /// No description provided for @qrInboxStaleNotice.
   ///

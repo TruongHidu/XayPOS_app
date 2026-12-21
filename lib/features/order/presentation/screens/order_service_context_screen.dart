@@ -14,6 +14,7 @@ import '../../../../core/ui/widgets/elapsed_text.dart';
 import '../../../../core/ui/widgets/list_states.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
 import '../../../tables/domain/entities/table_entities.dart';
+import '../../../qr_order/domain/entities/qr_request.dart';
 import '../../../qr_order/presentation/widgets/qr_request_inbox.dart';
 import '../../../qr_order/presentation/widgets/qr_inbox_visibility.dart';
 import '../../domain/entities/order_entities.dart';
@@ -52,10 +53,14 @@ class OrderServiceContextScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final c = ref.watch(orderServiceContextProvider);
     final qr = ref.watch(qrInboxProvider);
+    final takeawayQr = ref.watch(qrTakeawayInboxProvider);
     final session = ref.watch(currentSessionProvider);
     final menuAllowed = AccessPolicy.canMenu(session, 'MENU_VIEW');
     // Each part shows only to someone who can use it, instead of a notice.
     final qrAllowed = AccessPolicy.canHandleQrRequests(session);
+    final qrPendingTotal = qr.pending.length + takeawayQr.pending.length;
+    final qrFailure = qr.failure ?? takeawayQr.failure;
+    final qrArrivals = qr.arrivals + takeawayQr.arrivals;
     // Filters scroll away with the tables and float back on a small scroll
     // up, so a short phone or large text keeps room for the tables. Opaque,
     // so cards never show through it while it floats over them.
@@ -112,23 +117,21 @@ class OrderServiceContextScreen extends ConsumerWidget {
                         },
                       ),
                       icon: Icon(
-                        qr.failure == null
+                        qrFailure == null
                             ? Icons.qr_code_2
                             : Icons.sync_problem,
                       ),
-                      label: Text(
-                        l10n.orderQrRequestsCount(qr.pending.length),
-                      ),
+                      label: Text(l10n.orderQrRequestsCount(qrPendingTotal)),
                     ),
-                    if (qr.failure != null)
+                    if (qrFailure != null)
                       StatusBadge(
                         label: l10n.orderQrNotSynced,
                         tone: AppTone.warning,
                         icon: Icons.sync_problem,
                       ),
-                    if (qr.arrivals > 0 && qr.failure == null)
+                    if (qrArrivals > 0 && qrFailure == null)
                       StatusBadge(
-                        label: l10n.orderQrNewArrivals(qr.arrivals),
+                        label: l10n.orderQrNewArrivals(qrArrivals),
                         tone: AppTone.info,
                         dot: true,
                       ),
@@ -200,6 +203,9 @@ class OrderServiceContextScreen extends ConsumerWidget {
               builder: (context, constraints) {
                 final tables = c.tables;
                 final takeaway = c.takeawayAllowed;
+                final scaled14 = MediaQuery.textScalerOf(context).scale(14);
+                final extraText = (scaled14 - 14).clamp(0.0, 20.0);
+                final hasQr = qrAllowed && qrPendingTotal > 0;
                 return CustomScrollView(
                   key: const ValueKey('order-table-grid'),
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -209,11 +215,7 @@ class OrderServiceContextScreen extends ConsumerWidget {
                       padding: const EdgeInsets.all(AppSpacing.md),
                       sliver: SliverGrid.builder(
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount:
-                              qrAllowed &&
-                                  qr.pending.isNotEmpty &&
-                                  MediaQuery.textScalerOf(context).scale(14) >
-                                      22
+                          crossAxisCount: hasQr && scaled14 > 22
                               ? (constraints.maxWidth / 320).floor().clamp(1, 6)
                               : constraints.maxWidth < 300
                               ? 1
@@ -225,26 +227,28 @@ class OrderServiceContextScreen extends ConsumerWidget {
                                 ),
                           crossAxisSpacing: AppSpacing.md,
                           mainAxisSpacing: AppSpacing.md,
-                          // Includes the status strip and badge; 22 of it is the
-                          // guests · seated-for line.
                           mainAxisExtent:
-                              192 +
-                              (MediaQuery.textScalerOf(context).scale(14) -
-                                      14) *
-                                  8 +
-                              (!qrAllowed || qr.pending.isEmpty
-                                  ? 0
-                                  : 52 +
-                                        (MediaQuery.textScalerOf(
-                                                  context,
-                                                ).scale(14) -
-                                                14) *
-                                            2),
+                              208 +
+                              extraText * 13 +
+                              (hasQr ? 60 + extraText * 3 : 0),
                         ),
                         itemCount: tables.length + (takeaway ? 1 : 0),
                         itemBuilder: (context, index) {
                           if (takeaway && index == 0) {
-                            return _TakeawayCard(menuAllowed: menuAllowed);
+                            final takeawayQrCount = qrAllowed
+                                ? takeawayQr.pending.length
+                                : 0;
+                            return _TakeawayCard(
+                              menuAllowed: menuAllowed,
+                              qrRequests: takeawayQrCount,
+                              onQrTap: takeawayQrCount == 0
+                                  ? null
+                                  : () => showQrRequestInbox(
+                                      context,
+                                      ref,
+                                      entryType: QrEntryType.restaurant,
+                                    ),
+                            );
                           }
                           final table = tables[index - (takeaway ? 1 : 0)];
                           final tile = c.tile(table);
@@ -269,13 +273,16 @@ class OrderServiceContextScreen extends ConsumerWidget {
                               l10n.orderTableUnconfirmed,
                             _ => l10n.orderTableInUse,
                           };
-                          final amount = switch (tile.billState) {
-                            TableBillState.ready => l10n.orderTotalPrefix(
-                              orderMoney(
-                                BigInt.from(tile.order!.totalAmount.minorUnits),
-                                currency: tile.order!.currencyCode,
-                              ),
-                            ),
+                          final billAmount =
+                              tile.billState == TableBillState.ready
+                              ? orderMoney(
+                                  BigInt.from(
+                                    tile.order!.totalAmount.minorUnits,
+                                  ),
+                                  currency: tile.order!.currencyCode,
+                                )
+                              : null;
+                          final amountNote = switch (tile.billState) {
                             TableBillState.loading => l10n.orderLoadingBill,
                             TableBillState.unknown => l10n.orderBillUnavailable,
                             TableBillState.forbidden =>
@@ -283,28 +290,34 @@ class OrderServiceContextScreen extends ConsumerWidget {
                             TableBillState.inconsistent => '—',
                             _ => null,
                           };
+                          void openTableQr() => showQrRequestInbox(
+                            context,
+                            ref,
+                            tableId: table.id,
+                            tableNames: {table.id: table.name},
+                            entryType: QrEntryType.table,
+                            onOpenTable: c.canSelect(table)
+                                ? () => _select(context, ref, table)
+                                : null,
+                          );
                           return OrderContextCard(
                             key: ValueKey('order-table-${table.id}'),
                             name: table.name,
-                            icon: Icons.table_restaurant,
+                            code: table.code,
                             hasOrder: tile.order != null,
                             hasUnconfirmedOrder: hasUnconfirmedOrder,
                             guests: table.currentSession?.guestCount,
                             seatedSince: table.currentSession?.openedAt,
                             qrRequests: qrRequests,
-                            onQrTap: qrRequests == 0
-                                ? null
-                                : () => showQrRequestInbox(
-                                    context,
-                                    ref,
-                                    tableId: table.id,
-                                    tableNames: {table.id: table.name},
-                                  ),
+                            onQrTap: qrRequests == 0 ? null : openTableQr,
                             subtitle: table.area?.active == false
                                 ? l10n.orderAreaInactiveSuffix(subtitle)
                                 : subtitle,
-                            amount: amount,
-                            onTap: c.canSelect(table)
+                            amount: billAmount,
+                            amountNote: amountNote,
+                            onTap: qrRequests > 0
+                                ? openTableQr
+                                : c.canSelect(table)
                                 ? () => _select(context, ref, table)
                                 : null,
                           );
@@ -335,12 +348,20 @@ class OrderServiceContextScreen extends ConsumerWidget {
 /// Entry to takeaway orders: shows how many are in progress and opens the
 /// takeaway board; the "+" button still starts a new order in one tap.
 class _TakeawayCard extends ConsumerWidget {
-  const _TakeawayCard({required this.menuAllowed});
+  const _TakeawayCard({
+    required this.menuAllowed,
+    this.qrRequests = 0,
+    this.onQrTap,
+  });
   final bool menuAllowed;
+  final int qrRequests;
+  final VoidCallback? onQrTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final session = ref.watch(currentSessionProvider);
     final canView = AccessPolicy.canTakeawayOrders(session);
     final counts = canView
@@ -356,30 +377,241 @@ class _TakeawayCard extends ConsumerWidget {
           )
         : null;
     void create() => context.push('/app/order-create?serviceType=TAKEAWAY');
-    return OrderContextCard(
-      name: l10n.orderLabelServiceTakeaway,
-      icon: Icons.shopping_bag_outlined,
-      hasOrder: (counts?.$1 ?? 0) > 0,
-      hasUnconfirmedOrder: (counts?.$2 ?? 0) > 0,
-      subtitle: counts == null
-          ? null
-          : counts.$1 == 0
-          ? l10n.orderTakeawayNoneWaiting
-          : l10n.orderTakeawayWaitingCount(counts.$1),
-      onTap: canView
-          ? () => context.push('/app/takeaway')
-          : menuAllowed
-          ? create
+    final onTap = canView
+        ? () => context.push('/app/takeaway')
+        : menuAllowed
+        ? create
+        : null;
+    final activeCount = counts?.$1 ?? 0;
+    final waitingCount = counts?.$2 ?? 0;
+    final hasActive = activeCount > 0;
+    final orangeTone = context.tone(AppTone.orange);
+    final warningTone = context.tone(AppTone.warning);
+    final background = hasActive ? orangeTone.background : colors.surface;
+    final borderColor = hasActive
+        ? (waitingCount > 0 ? warningTone.foreground : orangeTone.foreground)
+              .withValues(alpha: 0.38)
+        : orangeTone.foreground.withValues(alpha: 0.24);
+    final foreground = hasActive
+        ? orangeTone.foreground
+        : colors.onSurfaceVariant;
+    final actionColor = orangeTone.foreground;
+    final statusLabel = counts == null
+        ? null
+        : waitingCount > 0
+        ? l10n.orderTakeawayStatusWaiting
+        : hasActive
+        ? l10n.orderTakeawayStatusInProgress
+        : l10n.orderTakeawayStatusEmpty;
+    final statusColors = counts == null
+        ? null
+        : waitingCount > 0
+        ? ToneColors(
+            foreground: warningTone.foreground,
+            background: colors.surface,
+            border: warningTone.border,
+          )
+        : hasActive
+        ? ToneColors(
+            foreground: orangeTone.foreground,
+            background: colors.surface,
+            border: orangeTone.foreground.withValues(alpha: 0.25),
+          )
+        : ToneColors(
+            foreground: colors.onSurfaceVariant,
+            background: colors.surfaceContainer,
+            border: colors.outlineVariant,
+          );
+    final showCreateButton = canView && menuAllowed;
+    final hasChildButtons = showCreateButton || qrRequests > 0;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      excludeSemantics: !hasChildButtons,
+      label: !hasChildButtons
+          ? [
+              l10n.orderLabelServiceTakeaway,
+              if (counts != null)
+                activeCount == 0
+                    ? l10n.orderTakeawayNoneWaiting
+                    : l10n.orderTakeawayWaitingCount(activeCount),
+            ].join(', ')
           : null,
-      action: canView && menuAllowed
-          ? IconButton(
-              key: const ValueKey('takeaway-create'),
-              tooltip: l10n.orderCreateTakeawayTooltip,
-              visualDensity: VisualDensity.compact,
-              onPressed: create,
-              icon: const Icon(Icons.add_circle_outline),
-            )
-          : null,
+      child: Material(
+        color: background,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.lgAll,
+          side: BorderSide(color: borderColor, width: hasActive ? 1.5 : 1),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: hasActive ? colors.surface : orangeTone.background,
+                      borderRadius: AppRadius.mdAll,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.xs,
+                        AppSpacing.xs,
+                        AppSpacing.sm,
+                        AppSpacing.xs,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: hasActive
+                                  ? orangeTone.background
+                                  : colors.surface,
+                              borderRadius: AppRadius.smAll,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpacing.xs),
+                              child: Icon(
+                                Icons.shopping_bag_outlined,
+                                size: 18,
+                                color: orangeTone.foreground,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Flexible(
+                            child: Text(
+                              l10n.orderLabelServiceTakeaway,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: orangeTone.foreground,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (qrRequests > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: _QrBadgeButton(
+                      buttonKey: const ValueKey('takeaway-qr-requests'),
+                      count: qrRequests,
+                      onPressed: onQrTap,
+                    ),
+                  ),
+                const Spacer(),
+                if (counts != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            l10n.orderTakeawayQuantityPrefix,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: foreground,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: hasActive
+                                  ? colors.surface
+                                  : colors.surfaceContainer,
+                              borderRadius: AppRadius.smAll,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                '$activeCount',
+                                style: theme.textTheme.headlineMedium?.copyWith(
+                                  color: hasActive
+                                      ? colors.primary
+                                      : colors.onSurface,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Text(
+                            l10n.orderTakeawayOrderUnit,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: foreground,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (statusLabel != null && statusColors != null)
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: StatusBadge(
+                            label: statusLabel,
+                            dot: true,
+                            colors: statusColors,
+                            maxLines: 1,
+                          ),
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                    if (showCreateButton)
+                      IconButton(
+                        key: const ValueKey('takeaway-create'),
+                        tooltip: l10n.orderCreateTakeawayTooltip,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
+                        onPressed: create,
+                        icon: Icon(
+                          Icons.add_circle_outline,
+                          color: actionColor,
+                        ),
+                      ),
+                    if (onTap == null)
+                      Icon(
+                        Icons.lock_outline,
+                        size: 16,
+                        color: foreground,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -388,7 +620,7 @@ class OrderContextCard extends StatelessWidget {
   const OrderContextCard({
     super.key,
     required this.name,
-    required this.icon,
+    this.code,
     this.hasOrder = false,
     this.hasUnconfirmedOrder = false,
     this.guests,
@@ -397,11 +629,11 @@ class OrderContextCard extends StatelessWidget {
     this.onQrTap,
     this.subtitle,
     this.amount,
+    this.amountNote,
     this.onTap,
-    this.action,
   });
   final String name;
-  final IconData icon;
+  final String? code;
   final bool hasOrder;
   final bool hasUnconfirmedOrder;
 
@@ -410,11 +642,14 @@ class OrderContextCard extends StatelessWidget {
   final DateTime? seatedSince;
   final int qrRequests;
   final VoidCallback? onQrTap;
-  final String? subtitle, amount;
-  final VoidCallback? onTap;
+  final String? subtitle;
 
-  /// Optional secondary button in the bottom row (e.g. create a new order).
-  final Widget? action;
+  /// Ready bill total (e.g. "150.000 VND"), rendered inside the total pill.
+  final String? amount;
+
+  /// Non-monetary bill status (loading / unavailable / forbidden).
+  final String? amountNote;
+  final VoidCallback? onTap;
 
   /// Waiting for confirmation stands out most, then a running bill; a free
   /// table stays quiet so busy tables are found at a glance.
@@ -430,7 +665,57 @@ class OrderContextCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final tone = context.tone(_tone);
-    final active = hasOrder || hasUnconfirmedOrder;
+    final successTone = context.tone(AppTone.success);
+    final hasActiveOrder = hasOrder || hasUnconfirmedOrder;
+    final isOccupiedNoOrder = !hasActiveOrder && seatedSince != null;
+    final background = hasActiveOrder
+        ? tone.background
+        : isOccupiedNoOrder
+        ? Color.lerp(colors.surface, successTone.background, 0.35)!
+        : colors.surface;
+    final borderColor = hasActiveOrder
+        ? tone.foreground.withValues(alpha: 0.34)
+        : isOccupiedNoOrder
+        ? successTone.border
+        : colors.outline.withValues(alpha: 0.38);
+    final primaryFg = hasActiveOrder
+        ? tone.foreground
+        : isOccupiedNoOrder
+        ? successTone.foreground
+        : colors.onSurface;
+    final mutedFg = hasActiveOrder
+        ? tone.foreground.withValues(alpha: 0.84)
+        : isOccupiedNoOrder
+        ? successTone.foreground
+        : colors.onSurfaceVariant;
+    final badgeColors = hasActiveOrder
+        ? ToneColors(
+            foreground: tone.foreground,
+            background: colors.surface,
+            border: tone.border,
+          )
+        : isOccupiedNoOrder
+        ? ToneColors(
+            foreground: successTone.foreground,
+            background: colors.surface,
+            border: successTone.border,
+          )
+        : ToneColors(
+            foreground: colors.onSurfaceVariant,
+            background: colors.surfaceContainer,
+            border: colors.outlineVariant,
+          );
+    final codeBg = hasActiveOrder || isOccupiedNoOrder
+        ? colors.surface.withValues(alpha: 0.85)
+        : colors.surfaceContainerHighest;
+    final codeFg = hasActiveOrder || isOccupiedNoOrder
+        ? primaryFg
+        : colors.onSurface;
+    final trimmedCode = code?.trim() ?? '';
+    final showCode =
+        trimmedCode.isNotEmpty &&
+        trimmedCode.toLowerCase() != name.trim().toLowerCase();
+    final hasBottomBox = amount != null || amountNote != null;
     return Semantics(
       button: true,
       enabled: onTap != null,
@@ -438,154 +723,268 @@ class OrderContextCard extends StatelessWidget {
       label: qrRequests == 0
           ? [
               name,
+              if (showCode) trimmedCode,
               subtitle,
               if (guests != null) l10n.orderGuestsCount(guests!),
               if (seatedSince != null)
                 l10n.orderSeatedDuration(
                   formatElapsed(DateTime.now().difference(seatedSince!)),
                 ),
-              amount,
+              if (amount != null) l10n.orderTotalPrefix(amount!),
+              amountNote,
             ].whereType<String>().join(', ')
           : null,
       child: Material(
-        color: colors.surface,
+        color: background,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.mdAll,
+          borderRadius: AppRadius.lgAll,
           side: BorderSide(
-            color: active ? tone.border : colors.outlineVariant,
-            width: active ? 1.5 : 1,
+            color: borderColor,
+            width: hasActiveOrder || isOccupiedNoOrder ? 1.5 : 1.2,
           ),
         ),
         child: InkWell(
           onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Status strip: colour reads before any text does.
-              ColoredBox(
-                color: active ? tone.foreground : colors.surface,
-                child: const SizedBox(height: 4),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                  ),
-                  child: Column(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (subtitle != null || showCode)
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          DecoratedBox(
+                      if (subtitle != null)
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: StatusBadge(
+                              label: subtitle!,
+                              dot: true,
+                              colors: badgeColors,
+                              maxLines: 2,
+                            ),
+                          ),
+                        )
+                      else
+                        const Spacer(),
+                      if (showCode) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 64),
+                          child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: active
-                                  ? tone.background
-                                  : colors.surfaceContainer,
+                              color: codeBg,
                               borderRadius: AppRadius.smAll,
                             ),
                             child: Padding(
-                              padding: const EdgeInsets.all(5),
-                              child: Icon(
-                                icon,
-                                size: 18,
-                                color: active
-                                    ? tone.foreground
-                                    : colors.primary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 3),
-                              child: Text(
-                                name,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (qrRequests > 0)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: TextButton(
-                            key: const ValueKey('table-qr-requests'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: context
-                                  .tone(AppTone.info)
-                                  .foreground,
-                              backgroundColor: context
-                                  .tone(AppTone.info)
-                                  .background,
-                              minimumSize: const Size(0, 40),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6,
-                                vertical: 4,
+                                vertical: 2,
                               ),
-                            ),
-                            onPressed: onQrTap,
-                            child: Text(
-                              l10n.orderQrNewCountBadge(qrRequests),
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelMedium,
-                            ),
-                          ),
-                        ),
-                      if (subtitle != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.sm),
-                          child: StatusBadge(
-                            label: subtitle!,
-                            tone: _tone,
-                            dot: true,
-                            maxLines: 3,
-                          ),
-                        ),
-                      if (seatedSince != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: _SeatedInfo(
-                            guests: guests,
-                            since: seatedSince!,
-                          ),
-                        ),
-                      const Spacer(),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          if (amount != null)
-                            Expanded(
                               child: Text(
-                                amount!,
-                                maxLines: 2,
+                                trimmedCode,
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.money,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: codeFg,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          if (amount == null && action != null) const Spacer(),
-                          if (action != null) action!,
-                          if (onTap == null)
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: primaryFg,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                  ),
+                ),
+                if (seatedSince != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  _SeatedInfo(
+                    guests: guests,
+                    since: seatedSince!,
+                    color: mutedFg,
+                  ),
+                ],
+                if (qrRequests > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: _QrBadgeButton(
+                      buttonKey: const ValueKey('table-qr-requests'),
+                      count: qrRequests,
+                      onPressed: onQrTap,
+                    ),
+                  ),
+                const Spacer(),
+                if (amount != null) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.orderCardTotalLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: primaryFg,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      if (onTap == null)
+                        Icon(
+                          Icons.lock_outline,
+                          size: 16,
+                          color: mutedFg,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: AppRadius.smAll,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 6,
+                      ),
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            amount!,
+                            maxLines: 1,
+                            style: theme.textTheme.money.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ] else if (amountNote != null) ...[
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: AppRadius.smAll,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              amountNote!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (onTap == null) ...[
+                            const SizedBox(width: AppSpacing.xs),
                             Icon(
                               Icons.lock_outline,
                               size: 16,
                               color: colors.onSurfaceVariant,
                             ),
+                          ],
                         ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-            ],
+                ] else if (!hasBottomBox && onTap == null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Icon(
+                      Icons.lock_outline,
+                      size: 16,
+                      color: mutedFg,
+                    ),
+                  )
+                else if (!hasBottomBox && !hasActiveOrder && !isOccupiedNoOrder)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainer,
+                        borderRadius: AppRadius.smAll,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Icon(
+                          Icons.table_restaurant_outlined,
+                          size: 18,
+                          color: colors.outline,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shared QR request count pill used on both table cards and the takeaway card.
+class _QrBadgeButton extends StatelessWidget {
+  const _QrBadgeButton({
+    required this.buttonKey,
+    required this.count,
+    required this.onPressed,
+  });
+  final Key buttonKey;
+  final int count;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final infoTone = context.tone(AppTone.info);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        key: buttonKey,
+        style: TextButton.styleFrom(
+          foregroundColor: infoTone.foreground,
+          backgroundColor: infoTone.background,
+          minimumSize: const Size(0, 36),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadius.pillAll,
+          ),
+        ),
+        onPressed: onPressed,
+        child: Text(
+          context.l10n.orderQrNewCountBadge(count),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: infoTone.foreground,
           ),
         ),
       ),
@@ -677,21 +1076,25 @@ class _OccupancyTab extends StatelessWidget {
 /// "6 khách · 45 phút" for a table in use; the time moves on by itself with
 /// the shared minute clock instead of a timer per table.
 class _SeatedInfo extends StatelessWidget {
-  const _SeatedInfo({required this.guests, required this.since});
+  const _SeatedInfo({
+    required this.guests,
+    required this.since,
+    required this.color,
+  });
   final int? guests;
   final DateTime since;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
     // One line, so the card height stays predictable at large text.
     return Row(
       key: const ValueKey('table-seated-info'),
       children: [
-        Icon(Icons.schedule, size: 14, color: muted),
-        const SizedBox(width: 4),
+        Icon(Icons.schedule, size: 14, color: color),
+        const SizedBox(width: AppSpacing.xs),
         Expanded(
           child: MinuteTickerBuilder(
             builder: (context, now) {
@@ -705,7 +1108,7 @@ class _SeatedInfo extends StatelessWidget {
                     : l10n.orderSeatedGuestsAndTime(guests!, seated),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                style: theme.textTheme.bodySmall?.copyWith(color: color),
               );
             },
           ),

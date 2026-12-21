@@ -258,7 +258,8 @@ void main() {
       final router = container.read(appRouterProvider);
       router.go('/app/order-create');
       await tester.pumpAndSettle();
-      expect(find.text('Tổng: 100.000 VND'), findsOneWidget);
+      expect(find.text('Tổng'), findsOneWidget);
+      expect(find.text('100.000 VND'), findsOneWidget);
       await tester.tap(find.text('Window table'));
       await tester.pumpAndSettle();
       // Imperative push retains the base configuration URI; assert the visible route.

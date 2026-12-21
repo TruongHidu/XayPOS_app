@@ -3731,6 +3731,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get orderTableInUse => 'Đang sử dụng';
 
   @override
+  String get orderCardTotalLabel => 'Tổng';
+
+  @override
   String orderTotalPrefix(String amount) {
     return 'Tổng: $amount';
   }
@@ -3759,6 +3762,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String orderTakeawayWaitingCount(int count) {
     return '$count đơn đang chờ';
   }
+
+  @override
+  String get orderTakeawayQuantityPrefix => 'SL:';
+
+  @override
+  String get orderTakeawayOrderUnit => 'Đơn';
+
+  @override
+  String get orderTakeawayStatusWaiting => 'Đang chờ';
+
+  @override
+  String get orderTakeawayStatusInProgress => 'Đang xử lý';
+
+  @override
+  String get orderTakeawayStatusEmpty => 'Chưa có đơn';
 
   @override
   String orderGuestsCount(int count) {
@@ -4085,6 +4103,34 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String orderRemainingLine(String amount) {
+    return 'Còn lại: $amount';
+  }
+
+  @override
+  String get orderSubtotalLabel => 'Tiền hàng';
+
+  @override
+  String get orderDiscountLabel => 'Giảm giá';
+
+  @override
+  String get orderTaxLabel => 'Thuế';
+
+  @override
+  String get orderServiceChargeLabel => 'Phí phục vụ';
+
+  @override
+  String get orderPaidLabel => 'Đã trả';
+
+  @override
+  String get orderRemainingLabel => 'Còn lại';
+
+  @override
+  String orderLineDiscountNote(String amount) {
+    return 'Giảm $amount';
+  }
+
+  @override
   String get orderOpenAppendCart => 'Mở giỏ gọi thêm';
 
   @override
@@ -4283,10 +4329,18 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get qrInboxAllTitle => 'Yêu cầu QR';
+
+  @override
   String get qrInboxTakeawayTitle => 'Yêu cầu QR mang đi';
 
   @override
   String get qrInboxTableTitle => 'Yêu cầu QR tại bàn';
+
+  @override
+  String qrInboxFilterWithCount(String label, int count) {
+    return '$label ($count)';
+  }
 
   @override
   String qrInboxTableNamedTitle(String name) {
@@ -4311,6 +4365,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get qrInboxReload => 'Tải lại yêu cầu';
+
+  @override
+  String get qrInboxOpenTable => 'Vào bàn / Xem đơn';
 
   @override
   String get qrInboxStaleNotice =>

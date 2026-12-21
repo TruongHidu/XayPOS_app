@@ -2083,6 +2083,7 @@
   "orderTableInconsistent": "Cần đồng bộ phiên/đơn",
   "orderTableUnconfirmed": "Chưa xác nhận",
   "orderTableInUse": "Đang sử dụng",
+  "orderCardTotalLabel": "Tổng",
   "orderTotalPrefix": "Tổng: {amount}",
   "@orderTotalPrefix": {
     "placeholders": {
@@ -2112,6 +2113,11 @@
       }
     }
   },
+  "orderTakeawayQuantityPrefix": "SL:",
+  "orderTakeawayOrderUnit": "Đơn",
+  "orderTakeawayStatusWaiting": "Đang chờ",
+  "orderTakeawayStatusInProgress": "Đang xử lý",
+  "orderTakeawayStatusEmpty": "Chưa có đơn",
   "orderGuestsCount": "{count} khách",
   "@orderGuestsCount": {
     "placeholders": {
@@ -2383,6 +2389,28 @@
       }
     }
   },
+  "orderRemainingLine": "Còn lại: {amount}",
+  "@orderRemainingLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "orderSubtotalLabel": "Tiền hàng",
+  "orderDiscountLabel": "Giảm giá",
+  "orderTaxLabel": "Thuế",
+  "orderServiceChargeLabel": "Phí phục vụ",
+  "orderPaidLabel": "Đã trả",
+  "orderRemainingLabel": "Còn lại",
+  "orderLineDiscountNote": "Giảm {amount}",
+  "@orderLineDiscountNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "orderOpenAppendCart": "Mở giỏ gọi thêm",
   "orderCreateNewOrder": "Tạo đơn mới",
   "orderProvisionalBillBtn": "Tạm tính",
@@ -2514,8 +2542,20 @@
       }
     }
   },
+  "qrInboxAllTitle": "Yêu cầu QR",
   "qrInboxTakeawayTitle": "Yêu cầu QR mang đi",
   "qrInboxTableTitle": "Yêu cầu QR tại bàn",
+  "qrInboxFilterWithCount": "{label} ({count})",
+  "@qrInboxFilterWithCount": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "qrInboxTableNamedTitle": "Yêu cầu QR · {name}",
   "@qrInboxTableNamedTitle": {
     "placeholders": {
@@ -2536,6 +2576,7 @@
     }
   },
   "qrInboxReload": "Tải lại yêu cầu",
+  "qrInboxOpenTable": "Vào bàn / Xem đơn",
   "qrInboxStaleNotice": "Danh sách đang giữ dữ liệu lần tải trước. Hãy tải lại trước khi đối chiếu.",
   "qrInboxEmpty": "Không có yêu cầu QR chờ duyệt.",
   "qrStatusPending": "Chờ duyệt",

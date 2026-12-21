@@ -79,7 +79,10 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     // What needs doing now goes first: QR requests waiting, stock running out.
     final qrWaiting =
         qrAllowed &&
-        ref.watch(qrInboxProvider.select((inbox) => inbox.pending.isNotEmpty));
+        (ref.watch(qrInboxProvider.select((inbox) => inbox.pending.isNotEmpty)) ||
+            ref.watch(
+              qrTakeawayInboxProvider.select((inbox) => inbox.pending.isNotEmpty),
+            ));
     final lowStock =
         lowStockAllowed &&
         (ref.watch(inventoryLowStockCountProvider.select((c) => c.count)) ??
@@ -599,14 +602,16 @@ class _QrRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final inbox = ref.watch(qrInboxProvider);
-    final pending = inbox.pending.length;
+    final tableInbox = ref.watch(qrInboxProvider);
+    final takeawayInbox = ref.watch(qrTakeawayInboxProvider);
+    final pending = tableInbox.pending.length + takeawayInbox.pending.length;
+    final hasFailure = tableInbox.failure != null || takeawayInbox.failure != null;
     return _LiveRow(
       rowKey: 'qr',
       icon: Icons.qr_code_2,
       label: l10n.overviewQrPending,
-      value: inbox.failure != null && pending == 0 ? '—' : '$pending',
-      hint: inbox.failure != null
+      value: hasFailure && pending == 0 ? '—' : '$pending',
+      hint: hasFailure
           ? l10n.overviewNotSynced
           : l10n.overviewApproveInOrder,
       route: AppRoutes.orderCreate,
