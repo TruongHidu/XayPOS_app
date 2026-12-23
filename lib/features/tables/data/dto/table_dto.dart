@@ -26,12 +26,37 @@ abstract final class TableDto {
 
   static CurrentTableSessionSummary currentTableSessionSummary(Object? value) {
     final j = _object(value);
+    final rawCount = j['tableCount'];
+    final tableCount = rawCount == null
+        ? 1
+        : _integer(j, 'tableCount');
+    if (tableCount < 1) {
+      throw const FormatException('Invalid tableCount');
+    }
     return CurrentTableSessionSummary(
       id: _string(j, 'id'),
       sessionCode: _string(j, 'sessionCode'),
       guestCount: _integer(j, 'guestCount'),
       openedAt: _date(j, 'openedAt'),
       version: _integer(j, 'version'),
+      primaryTable: j['primaryTable'] == null
+          ? true
+          : _boolean(j, 'primaryTable'),
+      tableCount: tableCount,
+      displayTableLabel: j.containsKey('displayTableLabel')
+          ? _nullableString(j, 'displayTableLabel')
+          : null,
+    );
+  }
+
+  static TableSessionTable tableSessionTable(Object? value) {
+    final j = _object(value);
+    return TableSessionTable(
+      tableId: _string(j, 'tableId'),
+      code: _string(j, 'code'),
+      name: _string(j, 'name'),
+      primary: _boolean(j, 'primary'),
+      attachedAt: _date(j, 'attachedAt'),
     );
   }
 
@@ -58,6 +83,10 @@ abstract final class TableDto {
 
   static TableSession tableSession(Object? value) {
     final j = _object(value);
+    final rawTables = j['tables'];
+    if (rawTables != null && rawTables is! List) {
+      throw const FormatException('Invalid session tables');
+    }
     return TableSession(
       id: _string(j, 'id'),
       sessionCode: _string(j, 'sessionCode'),
@@ -75,6 +104,12 @@ abstract final class TableDto {
       version: _integer(j, 'version'),
       createdAt: _date(j, 'createdAt'),
       updatedAt: _date(j, 'updatedAt'),
+      tables: rawTables == null
+          ? const []
+          : [for (final item in rawTables) tableSessionTable(item)],
+      displayTableLabel: j.containsKey('displayTableLabel')
+          ? _nullableString(j, 'displayTableLabel')
+          : null,
     );
   }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_status_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../app/theme/app_typography.dart';
@@ -36,8 +37,13 @@ class OrderServiceContextScreen extends ConsumerWidget {
     if (result case Success(value: final selection)) {
       switch (selection) {
         case ViewTableOrder(order: final order):
+          final label =
+              table.currentSession?.isMerged == true &&
+                  table.currentSession?.displayTableLabel != null
+              ? table.currentSession!.displayTableLabel!
+              : table.name;
           await context.push(
-            '/app/order-create/bill/${Uri.encodeComponent(order.id)}?tableName=${Uri.encodeQueryComponent(table.name)}',
+            '/app/order-create/bill/${Uri.encodeComponent(order.id)}?tableName=${Uri.encodeQueryComponent(label)}',
           );
         case ComposeTableOrder(context: final target):
           await context.push(
@@ -58,6 +64,7 @@ class OrderServiceContextScreen extends ConsumerWidget {
     final menuAllowed = AccessPolicy.canMenu(session, 'MENU_VIEW');
     // Each part shows only to someone who can use it, instead of a notice.
     final qrAllowed = AccessPolicy.canHandleQrRequests(session);
+    final canGroupPay = AccessPolicy.canCreatePaymentGroup(session);
     final qrPendingTotal = qr.pending.length + takeawayQr.pending.length;
     final qrFailure = qr.failure ?? takeawayQr.failure;
     final qrArrivals = qr.arrivals + takeawayQr.arrivals;
@@ -98,7 +105,7 @@ class OrderServiceContextScreen extends ConsumerWidget {
             ),
             const Divider(height: 1),
           ],
-          if (qrAllowed)
+          if (qrAllowed || canGroupPay)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: Align(
@@ -108,28 +115,36 @@ class OrderServiceContextScreen extends ConsumerWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: () => showQrRequestInbox(
-                        context,
-                        ref,
-                        tableNames: {
-                          for (final table in c.tables) table.id: table.name,
-                        },
+                    if (qrAllowed)
+                      OutlinedButton.icon(
+                        onPressed: () => showQrRequestInbox(
+                          context,
+                          ref,
+                          tableNames: {
+                            for (final table in c.tables) table.id: table.name,
+                          },
+                        ),
+                        icon: Icon(
+                          qrFailure == null
+                              ? Icons.qr_code_2
+                              : Icons.sync_problem,
+                        ),
+                        label: Text(l10n.orderQrRequestsCount(qrPendingTotal)),
                       ),
-                      icon: Icon(
-                        qrFailure == null
-                            ? Icons.qr_code_2
-                            : Icons.sync_problem,
+                    if (canGroupPay)
+                      OutlinedButton.icon(
+                        key: const ValueKey('order-context-group-pay-btn'),
+                        onPressed: () => context.push(AppRoutes.paymentGroupNew),
+                        icon: const Icon(Icons.payments_outlined),
+                        label: Text(l10n.paymentGroupActionButton),
                       ),
-                      label: Text(l10n.orderQrRequestsCount(qrPendingTotal)),
-                    ),
-                    if (qrFailure != null)
+                    if (qrAllowed && qrFailure != null)
                       StatusBadge(
                         label: l10n.orderQrNotSynced,
                         tone: AppTone.warning,
                         icon: Icons.sync_problem,
                       ),
-                    if (qrArrivals > 0 && qrFailure == null)
+                    if (qrAllowed && qrArrivals > 0 && qrFailure == null)
                       StatusBadge(
                         label: l10n.orderQrNewArrivals(qrArrivals),
                         tone: AppTone.info,
@@ -206,6 +221,9 @@ class OrderServiceContextScreen extends ConsumerWidget {
                 final scaled14 = MediaQuery.textScalerOf(context).scale(14);
                 final extraText = (scaled14 - 14).clamp(0.0, 20.0);
                 final hasQr = qrAllowed && qrPendingTotal > 0;
+                final hasMerged = tables.any(
+                  (t) => t.currentSession?.isMerged == true,
+                );
                 return CustomScrollView(
                   key: const ValueKey('order-table-grid'),
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -230,7 +248,8 @@ class OrderServiceContextScreen extends ConsumerWidget {
                           mainAxisExtent:
                               208 +
                               extraText * 13 +
-                              (hasQr ? 60 + extraText * 3 : 0),
+                              (hasQr ? 60 + extraText * 3 : 0) +
+                              (hasMerged ? 36 + extraText * 3 : 0),
                         ),
                         itemCount: tables.length + (takeaway ? 1 : 0),
                         itemBuilder: (context, index) {
@@ -308,6 +327,11 @@ class OrderServiceContextScreen extends ConsumerWidget {
                             hasUnconfirmedOrder: hasUnconfirmedOrder,
                             guests: table.currentSession?.guestCount,
                             seatedSince: table.currentSession?.openedAt,
+                            mergedLabel: table.currentSession?.isMerged == true
+                                ? table.currentSession!.displayTableLabel
+                                : null,
+                            isPrimaryTable:
+                                table.currentSession?.primaryTable ?? true,
                             qrRequests: qrRequests,
                             onQrTap: qrRequests == 0 ? null : openTableQr,
                             subtitle: table.area?.active == false
@@ -625,6 +649,8 @@ class OrderContextCard extends StatelessWidget {
     this.hasUnconfirmedOrder = false,
     this.guests,
     this.seatedSince,
+    this.mergedLabel,
+    this.isPrimaryTable = true,
     this.qrRequests = 0,
     this.onQrTap,
     this.subtitle,
@@ -640,6 +666,8 @@ class OrderContextCard extends StatelessWidget {
   /// Guests and opening time of the table's serving session, if any.
   final int? guests;
   final DateTime? seatedSince;
+  final String? mergedLabel;
+  final bool isPrimaryTable;
   final int qrRequests;
   final VoidCallback? onQrTap;
   final String? subtitle;
@@ -726,6 +754,8 @@ class OrderContextCard extends StatelessWidget {
               if (showCode) trimmedCode,
               subtitle,
               if (guests != null) l10n.orderGuestsCount(guests!),
+              if (mergedLabel != null && mergedLabel!.trim().isNotEmpty)
+                l10n.tableMergeMergedWith(mergedLabel!),
               if (seatedSince != null)
                 l10n.orderSeatedDuration(
                   formatElapsed(DateTime.now().difference(seatedSince!)),
@@ -815,6 +845,20 @@ class OrderContextCard extends StatelessWidget {
                     guests: guests,
                     since: seatedSince!,
                     color: mutedFg,
+                  ),
+                ],
+                if (mergedLabel != null && mergedLabel!.trim().isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: StatusBadge(
+                      label: isPrimaryTable
+                          ? mergedLabel!
+                          : '${mergedLabel!} · ${l10n.tableMergeSecondaryBadge}',
+                      tone: AppTone.info,
+                      icon: Icons.link,
+                      maxLines: 1,
+                    ),
                   ),
                 ],
                 if (qrRequests > 0)

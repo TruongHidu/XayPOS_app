@@ -14,6 +14,7 @@ import '../../domain/entities/order_entities.dart';
 import '../../domain/policies/order_access_policy.dart';
 import '../../domain/policies/order_table_policy.dart';
 import '../../../tables/domain/entities/table_entities.dart';
+import '../../../tables/presentation/widgets/table_merge_dialog.dart';
 import '../../../tables/presentation/widgets/table_transfer_dialog.dart';
 import '../widgets/order_append_navigation.dart';
 import '../widgets/order_labels.dart';
@@ -23,6 +24,7 @@ import '../widgets/order_mutation_forms.dart';
 import '../widgets/order_payment_dialog.dart';
 import '../widgets/order_price_breakdown.dart';
 import '../widgets/order_widgets.dart';
+import '../widgets/payment_group_detail_dialog.dart';
 import '../../../../app/theme/app_tokens.dart';
 
 class OrderDetailScreen extends ConsumerWidget {
@@ -223,17 +225,33 @@ class OrderDetailScreen extends ConsumerWidget {
     final transfer = tableSessionId == null
         ? null
         : ref.watch(tableTransferControllerProvider(tableSessionId));
-    final currentTableName = transfer?.currentSession?.tableName ?? tableName;
+    final currentSession = transfer?.currentSession;
+    final currentTableName = currentSession != null
+        ? (currentSession.isMerged
+              ? currentSession.effectiveTableLabel
+              : currentSession.tableName)
+        : tableName;
     final canViewTables = AccessPolicy.canTables(session, 'TABLE_VIEW');
     final canTransferTables = AccessPolicy.canTables(session, 'TABLE_TRANSFER');
+    final canMergeTables = AccessPolicy.canMergeTables(session);
+    final canShowMerge =
+        tableSessionId != null &&
+        canViewTables &&
+        canMergeTables &&
+        currentSession?.status == TableSessionStatus.open;
     final canShowTransfer =
         tableSessionId != null &&
         canViewTables &&
         canTransferTables &&
         (transfer?.uncertain == true ||
-            transfer?.currentSession?.status == TableSessionStatus.open);
+            currentSession?.status == TableSessionStatus.open);
     final transferBlocked =
         transfer?.busy == true || transfer?.uncertain == true;
+    final paymentGroupId =
+        s.paymentStatus == OrderPaymentStatus.paid &&
+            AccessPolicy.canViewPaymentGroups(session)
+        ? ref.watch(orderPaymentGroupIdProvider(order.id)).value
+        : null;
     final canAppend =
         !c.loading &&
         !c.busy &&
@@ -370,36 +388,55 @@ class OrderDetailScreen extends ConsumerWidget {
                       if (c.editable ||
                           c.confirmable ||
                           c.cancellable ||
+                          canShowMerge ||
                           canShowTransfer)
                         PopupMenuButton<String>(
                           icon: const Icon(Icons.more_vert),
                           tooltip: l10n.orderMoreActions,
-                          onSelected: (val) {
+                          onSelected: (val) async {
                             switch (val) {
                               case 'edit':
-                                _form(
+                                await _form(
                                   context,
                                   ref,
                                   order,
                                   OrderFormAction.metadata,
                                 );
                               case 'confirm':
-                                _form(
+                                await _form(
                                   context,
                                   ref,
                                   order,
                                   OrderFormAction.confirm,
                                 );
                               case 'cancel':
-                                _form(
+                                await _form(
                                   context,
                                   ref,
                                   order,
                                   OrderFormAction.cancel,
                                 );
+                              case 'merge':
+                                if (tableSessionId != null) {
+                                  await showTableMergeDialog(
+                                    context,
+                                    ref,
+                                    sessionId: tableSessionId,
+                                    tableId: currentSession?.tableId,
+                                  );
+                                  if (context.mounted) {
+                                    await ref
+                                        .read(
+                                          tableTransferControllerProvider(
+                                            tableSessionId,
+                                          ),
+                                        )
+                                        .loadSession();
+                                  }
+                                }
                               case 'transfer':
                                 if (tableSessionId != null) {
-                                  showTableTransferDialog(
+                                  await showTableTransferDialog(
                                     context,
                                     ref,
                                     sessionId: tableSessionId,
@@ -422,6 +459,19 @@ class OrderDetailScreen extends ConsumerWidget {
                               PopupMenuItem(
                                 value: 'cancel',
                                 child: Text(l10n.orderFormCancelTitle),
+                              ),
+                            if (canShowMerge)
+                              PopupMenuItem(
+                                value: 'merge',
+                                enabled:
+                                    !c.busy &&
+                                    !c.requiresVerification &&
+                                    !append.busy &&
+                                    !append.uncertain &&
+                                    !settlement.ownsMutationBlock &&
+                                    !settlement.busy &&
+                                    transfer?.busy != true,
+                                child: Text(l10n.tableMergeTitle),
                               ),
                             if (canShowTransfer)
                               PopupMenuItem(
@@ -639,6 +689,19 @@ class OrderDetailScreen extends ConsumerWidget {
                           spacing: 8,
                           runSpacing: 8,
                           children: [
+                            if (paymentGroupId != null)
+                              OutlinedButton.icon(
+                                key: const ValueKey(
+                                  'order-detail-payment-group-link',
+                                ),
+                                onPressed: () => showPaymentGroupDetailDialog(
+                                  context,
+                                  ref,
+                                  groupId: paymentGroupId,
+                                ),
+                                icon: const Icon(Icons.receipt_long, size: 18),
+                                label: Text(l10n.paymentGroupViewGroupBill),
+                              ),
                             if (c.editable)
                               OutlinedButton(
                                 onPressed: c.busy

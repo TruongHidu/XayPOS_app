@@ -199,6 +199,42 @@ abstract final class AccessPolicy {
       session.permissions.contains('PAYMENT_CREATE') &&
       session.permissions.contains('PAYMENT_CONFIRM');
 
+  static bool canPreviewPaymentGroup(AppSession? session) =>
+      session != null &&
+      session.authenticatedUser.restaurantId?.trim().isNotEmpty == true &&
+      !const {
+        UserRole.cashier,
+        UserRole.superAdmin,
+        UserRole.unsupported,
+      }.contains(session.authenticatedUser.role) &&
+      session.subscriptionStatus == SubscriptionStatus.active &&
+      session.features.contains('PAYMENT_MANAGEMENT') &&
+      session.permissions.contains('PAYMENT_CREATE');
+
+  static bool canCreatePaymentGroup(AppSession? session) =>
+      canRecordOrderPayment(session);
+
+  static bool canViewPaymentGroups(AppSession? session) =>
+      session != null &&
+      session.authenticatedUser.restaurantId?.trim().isNotEmpty == true &&
+      !const {
+        UserRole.cashier,
+        UserRole.superAdmin,
+        UserRole.unsupported,
+      }.contains(session.authenticatedUser.role) &&
+      session.subscriptionStatus == SubscriptionStatus.active &&
+      session.features.contains('PAYMENT_MANAGEMENT') &&
+      session.permissions.contains('PAYMENT_VIEW');
+
+  static bool canCompletePaymentGroupOrders(AppSession? session) =>
+      session != null &&
+      session.features.contains('PAYMENT_MANAGEMENT') &&
+      canOrders(session, 'ORDER_COMPLETE') &&
+      canTables(session, 'TABLE_CLOSE');
+
+  static bool canMergeTables(AppSession? session) =>
+      canTables(session, 'TABLE_MERGE');
+
   /// Self-service account deletion is available to all restaurant roles
   /// regardless of RBAC permissions or subscription state, but never to
   /// `SUPER_ADMIN` or unsupported/unassigned accounts.
@@ -274,6 +310,7 @@ abstract final class AccessPolicy {
         'TABLE_OPEN',
         'TABLE_CLOSE',
         'TABLE_TRANSFER',
+        'TABLE_MERGE',
       }.contains(permission) &&
       session.permissions.contains(permission);
   static Object? menuScope(AppSession? session) {
@@ -613,6 +650,9 @@ abstract final class AccessPolicy {
       return canOrders(session, 'ORDER_UPDATE') &&
           canMenu(session, 'MENU_VIEW') &&
           (!path.startsWith('/app/takeaway/') || canTakeawayOrders(session));
+    }
+    if (path == '/app/payment-groups/new') {
+      return canCreatePaymentGroup(session);
     }
     if (path.startsWith('/app/orders/')) {
       return canOrders(session, 'ORDER_VIEW');

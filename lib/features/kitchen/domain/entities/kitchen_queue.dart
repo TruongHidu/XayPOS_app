@@ -25,24 +25,36 @@ class KitchenQueueItem {
     required this.tableId,
     required this.tableCode,
     required this.tableName,
+    this.tableCodes = const [],
+    this.tableLabel,
   });
 
   final String orderId, orderCode, orderItemId, itemName, unit;
   final int orderVersion;
   final OrderQuantity quantity;
-  final String? note, sessionId, tableId, tableCode, tableName;
+  final String? note, sessionId, tableId, tableCode, tableName, tableLabel;
+  final List<String> tableCodes;
   final OrderItemStatus itemStatus;
   final ServiceType serviceType;
   final DateTime createdAt;
   final DateTime? sentToKitchenAt;
   String get key => '$orderId/$orderItemId';
   DateTime get queuedAt => sentToKitchenAt ?? createdAt;
-  String get seating => serviceType == ServiceType.takeaway
-      ? 'Mang đi'
-      : [
-          tableName,
-          tableCode,
-        ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · ');
+  String get seating {
+    if (serviceType == ServiceType.takeaway) return 'Mang đi';
+    final label = tableLabel?.trim();
+    if (label != null &&
+        label.isNotEmpty &&
+        (tableCodes.length > 1 ||
+            tableName == null ||
+            tableName!.trim().isEmpty)) {
+      return label;
+    }
+    return [
+      tableName,
+      tableCode,
+    ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · ');
+  }
 
   KitchenQueueItem fromOrder(OrderDetail order, OrderLine line) =>
       KitchenQueueItem(
@@ -62,6 +74,8 @@ class KitchenQueueItem {
         tableId: tableId,
         tableCode: tableCode,
         tableName: tableName,
+        tableCodes: tableCodes,
+        tableLabel: tableLabel,
       );
 }
 

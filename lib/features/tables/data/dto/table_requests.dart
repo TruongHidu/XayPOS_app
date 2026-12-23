@@ -37,6 +37,24 @@ abstract final class TableRequests {
     'note': input.note,
     'expectedVersion': input.expectedVersion,
   };
+  static Map<String, dynamic> openMultiTableSession(
+    OpenMultiTableSessionInput input,
+  ) => {
+    'tableIds': input.tableIds,
+    'guestCount': input.guestCount,
+    if (input.note != null && input.note!.trim().isNotEmpty)
+      'note': input.note!.trim(),
+  };
+  static Map<String, dynamic> attachSessionTables(
+    AttachSessionTablesInput input,
+  ) => {'tableIds': input.tableIds, 'expectedVersion': input.expectedVersion};
+  static Map<String, dynamic> detachSessionTable(
+    DetachSessionTableInput input,
+  ) => {
+    'expectedVersion': input.expectedVersion,
+    if (input.reason != null && input.reason!.trim().isNotEmpty)
+      'reason': input.reason!.trim(),
+  };
   static Map<String, dynamic> updateTableSession(
     UpdateTableSessionInput input,
   ) => {

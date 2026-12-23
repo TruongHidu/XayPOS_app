@@ -141,6 +141,8 @@ abstract final class CashbookDto {
       createdBy: _optionalText(j, 'createdBy'),
       orderId: _optionalText(j, 'orderId'),
       orderCode: _optionalText(j, 'orderCode'),
+      paymentGroupId: _optionalText(j, 'paymentGroupId'),
+      paymentGroupCode: _optionalText(j, 'paymentGroupCode'),
       stockDocumentId: _optionalText(j, 'stockDocumentId'),
       sourceDocumentCode: _optionalText(j, 'sourceDocumentCode'),
     );

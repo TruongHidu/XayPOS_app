@@ -13,6 +13,7 @@ import 'table_dialogs.dart';
 import 'table_actions.dart';
 import 'table_area_picker.dart';
 import 'table_navigation.dart';
+import 'table_merge_dialog.dart';
 import 'table_session_form.dart';
 import 'table_transfer_dialog.dart';
 
@@ -243,6 +244,15 @@ class _TableSessionCardState extends ConsumerState<TableSessionCard> {
         return;
       }
       final b = (result as Success<TableSession>).value;
+      if (action == 'merge') {
+        await showTableMergeDialog(
+          context,
+          ref,
+          sessionId: b.id,
+          tableId: b.tableId,
+        );
+        return;
+      }
       if (action == 'transfer') {
         await showTableTransferDialog(context, ref, sessionId: b.id);
         return;
@@ -280,6 +290,22 @@ class _TableSessionCardState extends ConsumerState<TableSessionCard> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
+                          if (b.status == TableSessionStatus.open &&
+                              ref
+                                  .read(
+                                    tableSessionControllerProvider(b.tableId),
+                                  )
+                                  .can('TABLE_MERGE'))
+                            FilledButton.tonalIcon(
+                              onPressed: () => showTableMergeDialog(
+                                context,
+                                ref,
+                                sessionId: b.id,
+                                tableId: b.tableId,
+                              ),
+                              icon: const Icon(Icons.link),
+                              label: Text(l10n.tableMergeTitle),
+                            ),
                           if (b.status == TableSessionStatus.open &&
                               ref
                                   .read(
@@ -344,6 +370,14 @@ class _TableSessionCardState extends ConsumerState<TableSessionCard> {
                         : () => _action('edit'),
                     child: Text(l10n.tableEditSession),
                   ),
+                if (s.status == TableSessionStatus.open && c.can('TABLE_MERGE'))
+                  TextButton.icon(
+                    onPressed: _opening || c.pending('session:${s.id}')
+                        ? null
+                        : () => _action('merge'),
+                    icon: const Icon(Icons.link),
+                    label: Text(l10n.tableMergeTitle),
+                  ),
                 if (s.status == TableSessionStatus.open &&
                     c.can('TABLE_TRANSFER'))
                   TextButton.icon(
@@ -381,9 +415,15 @@ List<Widget> sessionInfo(TableSession s, [AppLocalizations? l10n]) {
   final t = l10n ?? currentL10n;
   return [
     Text(
-      '${s.tableCode} • ${s.tableName}',
+      s.isMerged ? s.effectiveTableLabel : '${s.tableCode} • ${s.tableName}',
       style: const TextStyle(fontWeight: FontWeight.bold),
     ),
+    if (s.isMerged && s.tables.isNotEmpty)
+      Text(
+        t.tableMergeMergedWith(
+          s.tables.map((e) => '${e.code} (${e.name})').join(', '),
+        ),
+      ),
     Text(s.sessionCode),
     Text(
       '${switch (s.status) {

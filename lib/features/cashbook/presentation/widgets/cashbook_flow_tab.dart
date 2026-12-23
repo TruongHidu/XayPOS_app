@@ -8,6 +8,7 @@ import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/ui/widgets/endless_list_footer.dart';
 import '../../../inventory/presentation/widgets/stock_widgets.dart'
     show stockDetailLocation;
+import '../../../order/presentation/widgets/payment_group_detail_dialog.dart';
 import '../../domain/entities/cashbook_enums.dart';
 import '../../domain/entities/cashbook_records.dart';
 import '../controllers/cashbook_flow_controller.dart';
@@ -75,8 +76,8 @@ class CashbookFlowTab extends ConsumerWidget {
                   sortBy: c.filter.sortBy,
                   direction: c.filter.direction,
                   onSort: c.setSort,
-                  onOpen: (entry) => _open(context, entry, session),
-                  sourceLink: (entry) => _link(context, entry, session),
+                  onOpen: (entry) => _open(context, ref, entry, session),
+                  sourceLink: (entry) => _link(context, ref, entry, session),
                 ),
                 if (value.data.isNotEmpty)
                   EndlessListFooter(
@@ -95,21 +96,50 @@ class CashbookFlowTab extends ConsumerWidget {
     );
   }
 
-  void _open(BuildContext context, CashbookEntry entry, AppSession? session) {
+  void _open(
+    BuildContext context,
+    WidgetRef ref,
+    CashbookEntry entry,
+    AppSession? session,
+  ) {
     if (entry.sourceType == CashbookSourceType.expenseVoucher) {
       showExpenseDetailDialog(context, expenseId: entry.sourceId);
       return;
     }
-    _link(context, entry, session)?.open?.call();
+    _link(context, ref, entry, session)?.open?.call();
   }
 
   /// Opening a source still needs that screen's own permission.
   CashbookSourceLink? _link(
     BuildContext context,
+    WidgetRef ref,
     CashbookEntry entry,
     AppSession? session,
   ) {
     final l10n = context.l10n;
+    if (entry.paymentGroupId != null) {
+      final label = entry.paymentGroupCode ?? l10n.paymentGroupBadge;
+      final canViewGroup = AccessPolicy.canViewPaymentGroups(session);
+      if (canViewGroup) {
+        return (
+          label: label,
+          open: () => showPaymentGroupDetailDialog(
+            context,
+            ref,
+            groupId: entry.paymentGroupId!,
+          ),
+        );
+      }
+      if (entry.orderId != null && AccessPolicy.canOrders(session, 'ORDER_VIEW')) {
+        return (
+          label: label,
+          open: () => context.push(
+            '/app/orders/${Uri.encodeComponent(entry.orderId!)}',
+          ),
+        );
+      }
+      return (label: label, open: null);
+    }
     if (entry.orderId != null) {
       final label = entry.orderCode ?? l10n.cashbookSourceOrderFallback;
       return (

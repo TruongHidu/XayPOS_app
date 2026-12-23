@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
+import '../../../../app/theme/app_tokens.dart';
+import '../../../../core/auth/access_policy.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/table_entities.dart';
 import '../../domain/entities/table_inputs.dart';
+import '../../domain/entities/table_query.dart';
+import '../../domain/use_cases/restaurant_table_use_cases.dart';
 import '../../domain/validation/table_validation.dart';
 import 'table_dialogs.dart';
 
@@ -30,6 +34,8 @@ class _TableSessionFormState extends ConsumerState<TableSessionForm> {
       _reason = TextEditingController();
   RestaurantTable? _table;
   TableSession? _session;
+  List<RestaurantTable> _extraCandidates = const [];
+  final Set<String> _extraTableIds = {};
   bool _busy = false;
   Failure? _failure;
   final _errors = <String, String>{};
@@ -41,12 +47,38 @@ class _TableSessionFormState extends ConsumerState<TableSessionForm> {
     _table = widget.table;
     _session = widget.session;
     _apply();
+    if (_session == null && !widget.cancel) {
+      Future.microtask(_loadExtraTables);
+    }
+  }
+
+  Future<void> _loadExtraTables() async {
+    if (!mounted || _table == null) return;
+    final authSession = ref.read(currentSessionProvider);
+    if (!AccessPolicy.canMergeTables(authSession)) return;
+    final result = await ListRestaurantTable(
+      ref.read(restaurantTableRepositoryProvider),
+    )(const TableQuery(occupied: false, status: TableStatus.available, size: 100));
+    if (!mounted) return;
+    if (result case Success(value: final page)) {
+      setState(() {
+        _extraCandidates = [
+          for (final t in page.content)
+            if (t.id != _table!.id &&
+                t.canOpen &&
+                !t.occupied &&
+                t.status == TableStatus.available)
+              t,
+        ];
+      });
+    }
   }
 
   void _apply() {
     _guests.text = '${_session?.guestCount ?? 1}';
     _note.text = _session?.note ?? '';
     _reason.clear();
+    _extraTableIds.clear();
     _failure = null;
     _errors.clear();
   }
@@ -68,14 +100,25 @@ class _TableSessionFormState extends ConsumerState<TableSessionForm> {
     if (widget.cancel) {
       result = await c.cancel(b!, _reason.text.trim());
     } else if (b == null) {
-      result = await c.open(
-        _table!,
-        OpenTableSessionInput(
-          guestCount: int.parse(_guests.text),
-          note: _note.text.trim(),
-          expectedVersion: _table!.version,
-        ),
-      );
+      if (_extraTableIds.isNotEmpty) {
+        result = await c.openMulti(
+          _table!,
+          OpenMultiTableSessionInput(
+            tableIds: [_table!.id, ..._extraTableIds],
+            guestCount: int.parse(_guests.text),
+            note: _note.text.trim(),
+          ),
+        );
+      } else {
+        result = await c.open(
+          _table!,
+          OpenTableSessionInput(
+            guestCount: int.parse(_guests.text),
+            note: _note.text.trim(),
+            expectedVersion: _table!.version,
+          ),
+        );
+      }
     } else {
       final guests = int.parse(_guests.text), note = _note.text.trim();
       result = await c.update(
@@ -214,6 +257,60 @@ class _TableSessionFormState extends ConsumerState<TableSessionForm> {
                       validator: (v) => TableValidation.text(v, 2000),
                       onChanged: (_) => setState(() => _errors.remove('note')),
                     ),
+                    if (_session == null && _extraCandidates.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          l10n.tableOpenExtraTablesLabel,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          l10n.tableOpenPrimaryHint(_table!.code),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.xs,
+                          children: [
+                            for (final candidate in _extraCandidates)
+                              FilterChip(
+                                key: ValueKey(
+                                  'open-extra-table-${candidate.id}',
+                                ),
+                                selected: _extraTableIds.contains(candidate.id),
+                                label: Text(
+                                  '${candidate.code} • ${candidate.name}',
+                                ),
+                                onSelected:
+                                    _extraTableIds.contains(candidate.id) ||
+                                        _extraTableIds.length < 9
+                                    ? (v) {
+                                        setState(() {
+                                          if (v) {
+                                            _extraTableIds.add(candidate.id);
+                                          } else {
+                                            _extraTableIds.remove(candidate.id);
+                                          }
+                                        });
+                                      }
+                                    : null,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
           ),
         ),

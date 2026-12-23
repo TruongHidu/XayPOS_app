@@ -38,6 +38,9 @@ abstract final class OrderPaymentDto {
       requestedAt: OrderDto.date(j, 'requestedAt')!,
       paidAt: OrderDto.date(j, 'paidAt', nullable: true),
       createdBy: OrderDto.string(j, 'createdBy'),
+      paymentGroupId: j.containsKey('paymentGroupId')
+          ? OrderDto.nullableString(j, 'paymentGroupId')
+          : null,
     );
   }
 }

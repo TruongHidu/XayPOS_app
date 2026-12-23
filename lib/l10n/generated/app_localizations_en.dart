@@ -570,6 +570,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Payment request key conflict. Keep the current request and verify the transaction before continuing.';
 
   @override
+  String get errInvalidPaymentGroupOrders =>
+      'Select between 2 and 20 eligible orders for a group payment.';
+
+  @override
+  String get errDuplicateOrderInGroup =>
+      'Duplicate orders are not allowed in a group payment.';
+
+  @override
+  String get errTransferReferenceRequired =>
+      'Please enter the bank transfer reference number.';
+
+  @override
+  String get errMixedCurrencyPaymentGroup =>
+      'Group payment requires all selected orders to share the same currency.';
+
+  @override
   String get errOrderNotPaid =>
       'The order has not been paid in full and cannot be completed yet.';
 
@@ -692,6 +708,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errSameTableTransferNotAllowed =>
       'Destination table is already the current table for this session.';
+
+  @override
+  String get errTableSessionMaxTablesExceeded =>
+      'A table session can combine at most 10 tables.';
+
+  @override
+  String get errTableSessionLastTableCannotDetach =>
+      'Cannot detach the last table in a session. Close or cancel the session instead.';
 
   @override
   String get errInconsistentTableSessionState =>
@@ -2186,6 +2210,72 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tableTransferHistory => 'Transfer history';
+
+  @override
+  String get tableMergeTitle => 'Merge / detach tables';
+
+  @override
+  String get tableMergeAddButton => 'Merge tables';
+
+  @override
+  String get tableMergeDetachButton => 'Detach';
+
+  @override
+  String get tableMergePrimaryBadge => 'Primary';
+
+  @override
+  String get tableMergeSecondaryBadge => 'Merged';
+
+  @override
+  String tableMergeMergedWith(String label) {
+    return 'Merged: $label';
+  }
+
+  @override
+  String tableMergeCurrentTables(int count) {
+    return 'Tables in session ($count/10)';
+  }
+
+  @override
+  String get tableMergeSelectFreeTables => 'Select available tables to merge';
+
+  @override
+  String get tableMergeNoFreeTables => 'No available tables to merge.';
+
+  @override
+  String get tableMergeMaxReached =>
+      'Session reached the maximum of 10 tables.';
+
+  @override
+  String tableMergeDetachConfirmTitle(String code) {
+    return 'Detach table $code from session?';
+  }
+
+  @override
+  String get tableMergeDetachPrimaryNote =>
+      'This is the primary table. Detaching it will automatically promote the next attached table as the new primary.';
+
+  @override
+  String get tableMergeDetachReasonLabel => 'Detach reason (optional)';
+
+  @override
+  String tableMergeAttachSuccess(String label) {
+    return 'Merged tables: $label';
+  }
+
+  @override
+  String tableMergeDetachSuccess(String label) {
+    return 'Table detached. Current session: $label';
+  }
+
+  @override
+  String get tableOpenExtraTablesLabel =>
+      'Merge additional available tables (optional)';
+
+  @override
+  String tableOpenPrimaryHint(String code) {
+    return 'Table $code will be the primary table (up to 10 tables per session).';
+  }
 
   @override
   String get tableSessionDetail => 'Session details';
@@ -6041,7 +6131,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cashbookMethodLabel => 'Method';
 
   @override
-  String get cashbookSearchHint => 'Search code, payee, note…';
+  String get cashbookSearchHint => 'Search code (OD, PG, EXP), payee, note…';
 
   @override
   String get cashbookClearFilterBtn => 'Clear filters';
@@ -9913,4 +10003,140 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errItemOutOfStock =>
       'This item is temporarily out of stock. Refreshing the menu.';
+
+  @override
+  String get routePaymentGroupNew => 'Group payment';
+
+  @override
+  String get paymentGroupActionButton => 'Group payment';
+
+  @override
+  String get paymentGroupHistoryButton => 'Group bills';
+
+  @override
+  String get paymentGroupHistoryTitle => 'Group payment history';
+
+  @override
+  String get paymentGroupHistoryEmpty => 'No group payments recorded yet.';
+
+  @override
+  String get paymentGroupSelectTitle => 'Select orders to pay together';
+
+  @override
+  String get paymentGroupSelectHint =>
+      'Select 2 to 20 unpaid confirmed orders with the same currency.';
+
+  @override
+  String paymentGroupSelectedCount(int count) {
+    return 'Selected $count/20 orders';
+  }
+
+  @override
+  String get paymentGroupNoCandidates =>
+      'No eligible unpaid orders available for group payment.';
+
+  @override
+  String get paymentGroupPreviewButton => 'Preview combined bill';
+
+  @override
+  String get paymentGroupBackToSelection => 'Change orders';
+
+  @override
+  String paymentGroupOrdersCount(int count) {
+    return '$count orders';
+  }
+
+  @override
+  String get paymentGroupSubtotalLabel => 'Subtotal';
+
+  @override
+  String get paymentGroupDiscountLabel => 'Discount';
+
+  @override
+  String get paymentGroupTaxLabel => 'Tax';
+
+  @override
+  String get paymentGroupServiceChargeLabel => 'Service charge';
+
+  @override
+  String get paymentGroupTotalLabel => 'Total';
+
+  @override
+  String get paymentGroupMethodLabel => 'Payment method';
+
+  @override
+  String get paymentGroupReferenceLabel => 'Bank transfer reference *';
+
+  @override
+  String get paymentGroupReferenceHint =>
+      'Enter bank reference or keep transfer content';
+
+  @override
+  String get paymentGroupNoteLabel => 'Note (optional)';
+
+  @override
+  String get paymentGroupConfirmButton => 'Confirm payment';
+
+  @override
+  String get paymentGroupRetryButton => 'Retry previous confirmation';
+
+  @override
+  String get paymentGroupRefreshPreviewButton => 'Refresh preview';
+
+  @override
+  String get paymentGroupRefreshPreviewHint =>
+      'Orders or totals changed. Refresh preview before confirming payment.';
+
+  @override
+  String get paymentGroupUncertainNotice =>
+      'Payment outcome is uncertain due to a connection error. Tap Retry to safely reuse the same request.';
+
+  @override
+  String get paymentGroupPaidBanner => 'Group payment recorded';
+
+  @override
+  String get paymentGroupPaidReplayedNote =>
+      'Previous request was already recorded.';
+
+  @override
+  String get paymentGroupCompleteOrdersButton =>
+      'Complete all orders & close tables';
+
+  @override
+  String paymentGroupCompletedBanner(int count) {
+    return 'Completed $count orders and closed all associated tables.';
+  }
+
+  @override
+  String get paymentGroupCompletePartialHint =>
+      'All items across all orders must be served before completing.';
+
+  @override
+  String get paymentGroupDetailTitle => 'Group payment receipt';
+
+  @override
+  String get paymentGroupBadge => 'Group payment';
+
+  @override
+  String get paymentGroupViewGroupBill => 'View group bill';
+
+  @override
+  String get paymentGroupReprintButton => 'Copy receipt';
+
+  @override
+  String get paymentGroupCopiedReceipt => 'Group receipt copied to clipboard.';
+
+  @override
+  String get paymentGroupStartAnother => 'New group payment';
+
+  @override
+  String get paymentGroupQrTitle => 'VietQR for combined bill';
+
+  @override
+  String get paymentGroupQrReload => 'Reload QR';
+
+  @override
+  String paymentGroupCurrencyLockedHint(String currency) {
+    return 'Only orders in $currency can be combined.';
+  }
 }

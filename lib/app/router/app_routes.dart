@@ -11,6 +11,7 @@ abstract final class AppRoutes {
   static const orders = '/app/orders';
   static const orderCreate = '/app/order-create';
   static const orderCreateBill = '/app/order-create/bill';
+  static const paymentGroupNew = '/app/payment-groups/new';
   static const takeaway = '/app/takeaway';
   static const overview = '/app/overview';
   static const dailyRevenue = '/app/daily-revenue';

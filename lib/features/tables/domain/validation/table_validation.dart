@@ -57,6 +57,28 @@ abstract final class TableValidation {
         add('guestCount', number(input.guestCount, min: 1, max: 32767));
         add('note', text(input.note, 2000));
         add('expectedVersion', number(input.expectedVersion, max: _maxVersion));
+      case OpenMultiTableSessionInput():
+        final cleanIds = input.tableIds.map((e) => e.trim()).toList();
+        if (cleanIds.isEmpty || cleanIds.length > 10) {
+          add('tableIds', 'Chọn từ 1 đến 10 bàn.');
+        } else if (cleanIds.any((e) => e.isEmpty) ||
+            cleanIds.toSet().length != cleanIds.length) {
+          add('tableIds', 'Danh sách bàn không hợp lệ hoặc bị trùng.');
+        }
+        add('guestCount', number(input.guestCount, min: 1, max: 32767));
+        add('note', text(input.note, 2000));
+      case AttachSessionTablesInput():
+        final cleanIds = input.tableIds.map((e) => e.trim()).toList();
+        if (cleanIds.isEmpty || cleanIds.length > 10) {
+          add('tableIds', 'Chọn từ 1 đến 10 bàn cần ghép.');
+        } else if (cleanIds.any((e) => e.isEmpty) ||
+            cleanIds.toSet().length != cleanIds.length) {
+          add('tableIds', 'Danh sách bàn cần ghép không hợp lệ hoặc bị trùng.');
+        }
+        add('expectedVersion', number(input.expectedVersion, max: _maxVersion));
+      case DetachSessionTableInput():
+        add('reason', text(input.reason, 1000));
+        add('expectedVersion', number(input.expectedVersion, max: _maxVersion));
       case UpdateTableSessionInput():
         if (input.guestCount != null) {
           add('guestCount', number(input.guestCount, min: 1, max: 32767));

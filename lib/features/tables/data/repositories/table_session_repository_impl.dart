@@ -22,6 +22,22 @@ class TableSessionRepositoryImpl implements TableSessionRepository {
   Future<Result<TableSession>> open(String id, OpenTableSessionInput input) =>
       tableResult(() => remote.tableSessionOpen(id, input));
   @override
+  Future<Result<TableSession>> openMulti(OpenMultiTableSessionInput input) =>
+      tableResult(() => remote.tableSessionOpenMulti(input));
+  @override
+  Future<Result<TableSession>> attachTables(
+    String sessionId,
+    AttachSessionTablesInput input,
+  ) => tableResult(() => remote.tableSessionAttachTables(sessionId, input));
+  @override
+  Future<Result<TableSession>> detachTable(
+    String sessionId,
+    String tableId,
+    DetachSessionTableInput input,
+  ) => tableResult(
+    () => remote.tableSessionDetachTable(sessionId, tableId, input),
+  );
+  @override
   Future<Result<TableSession>> update(
     String id,
     UpdateTableSessionInput input,

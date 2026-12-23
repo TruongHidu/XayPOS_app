@@ -33,6 +33,8 @@ class CashbookEntry {
     this.createdBy,
     this.orderId,
     this.orderCode,
+    this.paymentGroupId,
+    this.paymentGroupCode,
     this.stockDocumentId,
     this.sourceDocumentCode,
   });
@@ -43,7 +45,7 @@ class CashbookEntry {
   final ReportMoney amount;
   final CashbookPaymentMethod? paymentMethod;
   final DateTime occurredAt, recordedAt;
-  final String? createdBy, orderId, orderCode;
+  final String? createdBy, orderId, orderCode, paymentGroupId, paymentGroupCode;
   final String? stockDocumentId, sourceDocumentCode;
 
   /// Payment and voucher ids live in different tables; only the pair is unique.

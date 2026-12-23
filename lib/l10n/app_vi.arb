@@ -288,6 +288,10 @@
   "errPaymentAmountMismatch": "Số tiền thanh toán phải bằng tổng tiền mới nhất của đơn. Hãy tải lại và đối chiếu.",
   "errConcurrentPaymentUpdate": "Thanh toán đã được cập nhật. Hãy kiểm tra lại trước khi tiếp tục.",
   "errPaymentIdempotencyKeyReused": "Yêu cầu thanh toán có key xung đột. Giữ yêu cầu hiện tại và đối chiếu giao dịch trước khi tiếp tục.",
+  "errInvalidPaymentGroupOrders": "Chọn từ 2 đến 20 đơn hợp lệ để thanh toán gộp.",
+  "errDuplicateOrderInGroup": "Danh sách thanh toán gộp bị trùng đơn hàng.",
+  "errTransferReferenceRequired": "Vui lòng nhập mã giao dịch ngân hàng khi thanh toán chuyển khoản.",
+  "errMixedCurrencyPaymentGroup": "Chỉ có thể gộp thanh toán các đơn có cùng loại tiền tệ.",
   "errOrderNotPaid": "Đơn chưa được thanh toán đủ tiền nên chưa thể hoàn tất.",
   "errOrderNotReadyForCompletion": "Đơn chưa thể hoàn tất. Tất cả món chưa hủy phải được phục vụ.",
   "errTableSessionNotReadyToClose": "Phiên bàn còn đơn hoặc nghĩa vụ thanh toán chưa xử lý nên chưa thể đóng.",
@@ -320,6 +324,8 @@
   "errTableInactive": "Bàn đang ngừng hoạt động.",
   "errTableAlreadyOccupied": "Bàn đã có phiên phục vụ. Vui lòng tải lại.",
   "errSameTableTransferNotAllowed": "Bàn đích đang là bàn hiện tại của phiên.",
+  "errTableSessionMaxTablesExceeded": "Một phiên bàn chỉ được ghép tối đa 10 bàn.",
+  "errTableSessionLastTableCannotDetach": "Không thể tách bàn cuối cùng của phiên. Hãy dùng Đóng bàn hoặc Hủy phiên.",
   "errInconsistentTableSessionState": "Dữ liệu bàn và phiên chưa nhất quán. Hãy tải lại hoặc liên hệ quản lý.",
   "errTableHasOpenSession": "Bàn đang có khách, không thể thực hiện thao tác này.",
   "errInvalidTableSessionTransition": "Trạng thái phiên không cho phép thao tác này.",
@@ -981,6 +987,65 @@
   "tableEmpty": "Trống",
   "tableTransfer": "Chuyển bàn",
   "tableTransferHistory": "Lịch sử chuyển bàn",
+  "tableMergeTitle": "Ghép / tách bàn",
+  "tableMergeAddButton": "Ghép thêm bàn",
+  "tableMergeDetachButton": "Tách bàn",
+  "tableMergePrimaryBadge": "Bàn chính",
+  "tableMergeSecondaryBadge": "Ghép chung",
+  "tableMergeMergedWith": "Ghép: {label}",
+  "@tableMergeMergedWith": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tableMergeCurrentTables": "Bàn trong phiên ({count}/10)",
+  "@tableMergeCurrentTables": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tableMergeSelectFreeTables": "Chọn bàn trống để ghép thêm",
+  "tableMergeNoFreeTables": "Không còn bàn trống khả dụng để ghép.",
+  "tableMergeMaxReached": "Phiên đã đạt tối đa 10 bàn.",
+  "tableMergeDetachConfirmTitle": "Tách bàn {code} khỏi phiên?",
+  "@tableMergeDetachConfirmTitle": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "tableMergeDetachPrimaryNote": "Đây là bàn chính. Khi tách, bàn phụ kế tiếp sẽ tự động trở thành bàn chính mới.",
+  "tableMergeDetachReasonLabel": "Lý do tách bàn (tùy chọn)",
+  "tableMergeAttachSuccess": "Đã ghép bàn: {label}",
+  "@tableMergeAttachSuccess": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tableMergeDetachSuccess": "Đã tách bàn. Phiên hiện tại: {label}",
+  "@tableMergeDetachSuccess": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tableOpenExtraTablesLabel": "Ghép thêm bàn trống (tùy chọn)",
+  "tableOpenPrimaryHint": "Bàn {code} sẽ là bàn chính (tối đa 10 bàn/phiên).",
+  "@tableOpenPrimaryHint": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "tableSessionDetail": "Chi tiết phiên",
   "tableEditSession": "Sửa phiên",
   "tableCancelMistakenOpen": "Hủy mở nhầm",
@@ -3581,7 +3646,7 @@
   "cashbookCategoryLabel": "Danh mục",
   "cashbookAllCategories": "Tất cả danh mục",
   "cashbookMethodLabel": "Phương thức",
-  "cashbookSearchHint": "Tìm mã, người nhận, ghi chú…",
+  "cashbookSearchHint": "Tìm mã (OD, PG, PC), người nhận, ghi chú…",
   "cashbookClearFilterBtn": "Bỏ lọc",
   "cashbookFilterEntriesTitle": "Lọc giao dịch",
   "cashbookDoneBtn": "Xong",
@@ -6003,5 +6068,73 @@
   },
   "realtimeOrderItemRejectedFallback": "Bếp vừa từ chối một món trong đơn hàng. Nhấn Xem đơn để kiểm tra.",
   "realtimeOrderViewAction": "Xem đơn",
-  "errItemOutOfStock": "Món đã tạm hết hàng. Đang cập nhật lại thực đơn."
+  "errItemOutOfStock": "Món đã tạm hết hàng. Đang cập nhật lại thực đơn.",
+  "routePaymentGroupNew": "Thanh toán gộp",
+  "paymentGroupActionButton": "Thanh toán gộp",
+  "paymentGroupHistoryButton": "Bill gộp",
+  "paymentGroupHistoryTitle": "Lịch sử thanh toán gộp",
+  "paymentGroupHistoryEmpty": "Chưa có hóa đơn thanh toán gộp nào.",
+  "paymentGroupSelectTitle": "Chọn đơn cần thanh toán gộp",
+  "paymentGroupSelectHint": "Chọn từ 2 đến 20 đơn chưa thanh toán (đã xác nhận trở lên, cùng loại tiền tệ).",
+  "paymentGroupSelectedCount": "Đã chọn {count}/20 đơn",
+  "@paymentGroupSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentGroupNoCandidates": "Không có đơn chưa thanh toán đủ điều kiện gộp.",
+  "paymentGroupPreviewButton": "Xem trước bill gộp",
+  "paymentGroupBackToSelection": "Chọn lại đơn",
+  "paymentGroupOrdersCount": "{count} đơn",
+  "@paymentGroupOrdersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentGroupSubtotalLabel": "Tạm tính",
+  "paymentGroupDiscountLabel": "Giảm giá",
+  "paymentGroupTaxLabel": "Thuế",
+  "paymentGroupServiceChargeLabel": "Phí dịch vụ",
+  "paymentGroupTotalLabel": "Tổng cộng",
+  "paymentGroupMethodLabel": "Phương thức thanh toán",
+  "paymentGroupReferenceLabel": "Mã giao dịch ngân hàng *",
+  "paymentGroupReferenceHint": "Nhập mã tham chiếu hoặc giữ nội dung chuyển khoản",
+  "paymentGroupNoteLabel": "Ghi chú (tùy chọn)",
+  "paymentGroupConfirmButton": "Xác nhận đã thu tiền",
+  "paymentGroupRetryButton": "Thử lại xác nhận cũ",
+  "paymentGroupRefreshPreviewButton": "Cập nhật xem trước",
+  "paymentGroupRefreshPreviewHint": "Đơn hàng hoặc số tiền vừa thay đổi. Hãy cập nhật xem trước trước khi thu tiền.",
+  "paymentGroupUncertainNotice": "Kết quả thu tiền chưa xác minh được do lỗi kết nối. Bấm Thử lại để dùng đúng yêu cầu cũ, tránh thu trùng.",
+  "paymentGroupPaidBanner": "Đã thu tiền gộp thành công",
+  "paymentGroupPaidReplayedNote": "Yêu cầu trước đó đã được ghi nhận thành công.",
+  "paymentGroupCompleteOrdersButton": "Hoàn tất tất cả đơn & đóng bàn",
+  "paymentGroupCompletedBanner": "Đã hoàn tất {count} đơn và đóng toàn bộ bàn liên quan.",
+  "@paymentGroupCompletedBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentGroupCompletePartialHint": "Chỉ hoàn tất được khi mọi món của tất cả đơn đã được phục vụ xong.",
+  "paymentGroupDetailTitle": "Hóa đơn thanh toán gộp",
+  "paymentGroupBadge": "Thanh toán gộp",
+  "paymentGroupViewGroupBill": "Xem bill gộp",
+  "paymentGroupReprintButton": "Sao chép bill in",
+  "paymentGroupCopiedReceipt": "Đã sao chép nội dung hóa đơn gộp.",
+  "paymentGroupStartAnother": "Tạo bill gộp mới",
+  "paymentGroupQrTitle": "Mã VietQR cho bill gộp",
+  "paymentGroupQrReload": "Tải lại mã QR",
+  "paymentGroupCurrencyLockedHint": "Chỉ chọn được các đơn cùng loại tiền tệ ({currency}).",
+  "@paymentGroupCurrencyLockedHint": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  }
 }

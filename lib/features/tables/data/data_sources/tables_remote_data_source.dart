@@ -209,6 +209,42 @@ class TablesRemoteDataSource {
     return TableDto.tableSession(response.data);
   }
 
+  Future<TableSession> tableSessionOpenMulti(
+    OpenMultiTableSessionInput input,
+  ) async {
+    final response = await _dio.post<dynamic>(
+      '/api/v1/table-sessions',
+      data: TableRequests.openMultiTableSession(input),
+    );
+    return TableDto.tableSession(response.data);
+  }
+
+  Future<TableSession> tableSessionAttachTables(
+    String sessionId,
+    AttachSessionTablesInput input,
+  ) async {
+    final key = Uri.encodeComponent(sessionId);
+    final response = await _dio.post<dynamic>(
+      '/api/v1/table-sessions/$key/tables',
+      data: TableRequests.attachSessionTables(input),
+    );
+    return TableDto.tableSession(response.data);
+  }
+
+  Future<TableSession> tableSessionDetachTable(
+    String sessionId,
+    String tableId,
+    DetachSessionTableInput input,
+  ) async {
+    final sKey = Uri.encodeComponent(sessionId);
+    final tKey = Uri.encodeComponent(tableId);
+    final response = await _dio.post<dynamic>(
+      '/api/v1/table-sessions/$sKey/tables/$tKey/detach',
+      data: TableRequests.detachSessionTable(input),
+    );
+    return TableDto.tableSession(response.data);
+  }
+
   Future<TableSession> tableSessionUpdate(
     String id,
     UpdateTableSessionInput input,

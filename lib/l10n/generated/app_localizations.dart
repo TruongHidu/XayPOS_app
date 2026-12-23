@@ -1058,6 +1058,30 @@ abstract class AppLocalizations {
   /// **'Yêu cầu thanh toán có key xung đột. Giữ yêu cầu hiện tại và đối chiếu giao dịch trước khi tiếp tục.'**
   String get errPaymentIdempotencyKeyReused;
 
+  /// No description provided for @errInvalidPaymentGroupOrders.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn từ 2 đến 20 đơn hợp lệ để thanh toán gộp.'**
+  String get errInvalidPaymentGroupOrders;
+
+  /// No description provided for @errDuplicateOrderInGroup.
+  ///
+  /// In vi, this message translates to:
+  /// **'Danh sách thanh toán gộp bị trùng đơn hàng.'**
+  String get errDuplicateOrderInGroup;
+
+  /// No description provided for @errTransferReferenceRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập mã giao dịch ngân hàng khi thanh toán chuyển khoản.'**
+  String get errTransferReferenceRequired;
+
+  /// No description provided for @errMixedCurrencyPaymentGroup.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ có thể gộp thanh toán các đơn có cùng loại tiền tệ.'**
+  String get errMixedCurrencyPaymentGroup;
+
   /// No description provided for @errOrderNotPaid.
   ///
   /// In vi, this message translates to:
@@ -1249,6 +1273,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Bàn đích đang là bàn hiện tại của phiên.'**
   String get errSameTableTransferNotAllowed;
+
+  /// No description provided for @errTableSessionMaxTablesExceeded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Một phiên bàn chỉ được ghép tối đa 10 bàn.'**
+  String get errTableSessionMaxTablesExceeded;
+
+  /// No description provided for @errTableSessionLastTableCannotDetach.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể tách bàn cuối cùng của phiên. Hãy dùng Đóng bàn hoặc Hủy phiên.'**
+  String get errTableSessionLastTableCannotDetach;
 
   /// No description provided for @errInconsistentTableSessionState.
   ///
@@ -3799,6 +3835,108 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Lịch sử chuyển bàn'**
   String get tableTransferHistory;
+
+  /// No description provided for @tableMergeTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghép / tách bàn'**
+  String get tableMergeTitle;
+
+  /// No description provided for @tableMergeAddButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghép thêm bàn'**
+  String get tableMergeAddButton;
+
+  /// No description provided for @tableMergeDetachButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tách bàn'**
+  String get tableMergeDetachButton;
+
+  /// No description provided for @tableMergePrimaryBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bàn chính'**
+  String get tableMergePrimaryBadge;
+
+  /// No description provided for @tableMergeSecondaryBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghép chung'**
+  String get tableMergeSecondaryBadge;
+
+  /// No description provided for @tableMergeMergedWith.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghép: {label}'**
+  String tableMergeMergedWith(String label);
+
+  /// No description provided for @tableMergeCurrentTables.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bàn trong phiên ({count}/10)'**
+  String tableMergeCurrentTables(int count);
+
+  /// No description provided for @tableMergeSelectFreeTables.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn bàn trống để ghép thêm'**
+  String get tableMergeSelectFreeTables;
+
+  /// No description provided for @tableMergeNoFreeTables.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không còn bàn trống khả dụng để ghép.'**
+  String get tableMergeNoFreeTables;
+
+  /// No description provided for @tableMergeMaxReached.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên đã đạt tối đa 10 bàn.'**
+  String get tableMergeMaxReached;
+
+  /// No description provided for @tableMergeDetachConfirmTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tách bàn {code} khỏi phiên?'**
+  String tableMergeDetachConfirmTitle(String code);
+
+  /// No description provided for @tableMergeDetachPrimaryNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đây là bàn chính. Khi tách, bàn phụ kế tiếp sẽ tự động trở thành bàn chính mới.'**
+  String get tableMergeDetachPrimaryNote;
+
+  /// No description provided for @tableMergeDetachReasonLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lý do tách bàn (tùy chọn)'**
+  String get tableMergeDetachReasonLabel;
+
+  /// No description provided for @tableMergeAttachSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã ghép bàn: {label}'**
+  String tableMergeAttachSuccess(String label);
+
+  /// No description provided for @tableMergeDetachSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã tách bàn. Phiên hiện tại: {label}'**
+  String tableMergeDetachSuccess(String label);
+
+  /// No description provided for @tableOpenExtraTablesLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghép thêm bàn trống (tùy chọn)'**
+  String get tableOpenExtraTablesLabel;
+
+  /// No description provided for @tableOpenPrimaryHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bàn {code} sẽ là bàn chính (tối đa 10 bàn/phiên).'**
+  String tableOpenPrimaryHint(String code);
 
   /// No description provided for @tableSessionDetail.
   ///
@@ -10295,7 +10433,7 @@ abstract class AppLocalizations {
   /// No description provided for @cashbookSearchHint.
   ///
   /// In vi, this message translates to:
-  /// **'Tìm mã, người nhận, ghi chú…'**
+  /// **'Tìm mã (OD, PG, PC), người nhận, ghi chú…'**
   String get cashbookSearchHint;
 
   /// No description provided for @cashbookClearFilterBtn.
@@ -16852,6 +16990,246 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Món đã tạm hết hàng. Đang cập nhật lại thực đơn.'**
   String get errItemOutOfStock;
+
+  /// No description provided for @routePaymentGroupNew.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thanh toán gộp'**
+  String get routePaymentGroupNew;
+
+  /// No description provided for @paymentGroupActionButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thanh toán gộp'**
+  String get paymentGroupActionButton;
+
+  /// No description provided for @paymentGroupHistoryButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bill gộp'**
+  String get paymentGroupHistoryButton;
+
+  /// No description provided for @paymentGroupHistoryTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch sử thanh toán gộp'**
+  String get paymentGroupHistoryTitle;
+
+  /// No description provided for @paymentGroupHistoryEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có hóa đơn thanh toán gộp nào.'**
+  String get paymentGroupHistoryEmpty;
+
+  /// No description provided for @paymentGroupSelectTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn đơn cần thanh toán gộp'**
+  String get paymentGroupSelectTitle;
+
+  /// No description provided for @paymentGroupSelectHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn từ 2 đến 20 đơn chưa thanh toán (đã xác nhận trở lên, cùng loại tiền tệ).'**
+  String get paymentGroupSelectHint;
+
+  /// No description provided for @paymentGroupSelectedCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã chọn {count}/20 đơn'**
+  String paymentGroupSelectedCount(int count);
+
+  /// No description provided for @paymentGroupNoCandidates.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có đơn chưa thanh toán đủ điều kiện gộp.'**
+  String get paymentGroupNoCandidates;
+
+  /// No description provided for @paymentGroupPreviewButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem trước bill gộp'**
+  String get paymentGroupPreviewButton;
+
+  /// No description provided for @paymentGroupBackToSelection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn lại đơn'**
+  String get paymentGroupBackToSelection;
+
+  /// No description provided for @paymentGroupOrdersCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} đơn'**
+  String paymentGroupOrdersCount(int count);
+
+  /// No description provided for @paymentGroupSubtotalLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạm tính'**
+  String get paymentGroupSubtotalLabel;
+
+  /// No description provided for @paymentGroupDiscountLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm giá'**
+  String get paymentGroupDiscountLabel;
+
+  /// No description provided for @paymentGroupTaxLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thuế'**
+  String get paymentGroupTaxLabel;
+
+  /// No description provided for @paymentGroupServiceChargeLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phí dịch vụ'**
+  String get paymentGroupServiceChargeLabel;
+
+  /// No description provided for @paymentGroupTotalLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng cộng'**
+  String get paymentGroupTotalLabel;
+
+  /// No description provided for @paymentGroupMethodLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phương thức thanh toán'**
+  String get paymentGroupMethodLabel;
+
+  /// No description provided for @paymentGroupReferenceLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã giao dịch ngân hàng *'**
+  String get paymentGroupReferenceLabel;
+
+  /// No description provided for @paymentGroupReferenceHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập mã tham chiếu hoặc giữ nội dung chuyển khoản'**
+  String get paymentGroupReferenceHint;
+
+  /// No description provided for @paymentGroupNoteLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghi chú (tùy chọn)'**
+  String get paymentGroupNoteLabel;
+
+  /// No description provided for @paymentGroupConfirmButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận đã thu tiền'**
+  String get paymentGroupConfirmButton;
+
+  /// No description provided for @paymentGroupRetryButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử lại xác nhận cũ'**
+  String get paymentGroupRetryButton;
+
+  /// No description provided for @paymentGroupRefreshPreviewButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cập nhật xem trước'**
+  String get paymentGroupRefreshPreviewButton;
+
+  /// No description provided for @paymentGroupRefreshPreviewHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đơn hàng hoặc số tiền vừa thay đổi. Hãy cập nhật xem trước trước khi thu tiền.'**
+  String get paymentGroupRefreshPreviewHint;
+
+  /// No description provided for @paymentGroupUncertainNotice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết quả thu tiền chưa xác minh được do lỗi kết nối. Bấm Thử lại để dùng đúng yêu cầu cũ, tránh thu trùng.'**
+  String get paymentGroupUncertainNotice;
+
+  /// No description provided for @paymentGroupPaidBanner.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã thu tiền gộp thành công'**
+  String get paymentGroupPaidBanner;
+
+  /// No description provided for @paymentGroupPaidReplayedNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu trước đó đã được ghi nhận thành công.'**
+  String get paymentGroupPaidReplayedNote;
+
+  /// No description provided for @paymentGroupCompleteOrdersButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn tất tất cả đơn & đóng bàn'**
+  String get paymentGroupCompleteOrdersButton;
+
+  /// No description provided for @paymentGroupCompletedBanner.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hoàn tất {count} đơn và đóng toàn bộ bàn liên quan.'**
+  String paymentGroupCompletedBanner(int count);
+
+  /// No description provided for @paymentGroupCompletePartialHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ hoàn tất được khi mọi món của tất cả đơn đã được phục vụ xong.'**
+  String get paymentGroupCompletePartialHint;
+
+  /// No description provided for @paymentGroupDetailTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hóa đơn thanh toán gộp'**
+  String get paymentGroupDetailTitle;
+
+  /// No description provided for @paymentGroupBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thanh toán gộp'**
+  String get paymentGroupBadge;
+
+  /// No description provided for @paymentGroupViewGroupBill.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem bill gộp'**
+  String get paymentGroupViewGroupBill;
+
+  /// No description provided for @paymentGroupReprintButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sao chép bill in'**
+  String get paymentGroupReprintButton;
+
+  /// No description provided for @paymentGroupCopiedReceipt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã sao chép nội dung hóa đơn gộp.'**
+  String get paymentGroupCopiedReceipt;
+
+  /// No description provided for @paymentGroupStartAnother.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo bill gộp mới'**
+  String get paymentGroupStartAnother;
+
+  /// No description provided for @paymentGroupQrTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã VietQR cho bill gộp'**
+  String get paymentGroupQrTitle;
+
+  /// No description provided for @paymentGroupQrReload.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải lại mã QR'**
+  String get paymentGroupQrReload;
+
+  /// No description provided for @paymentGroupCurrencyLockedHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ chọn được các đơn cùng loại tiền tệ ({currency}).'**
+  String paymentGroupCurrencyLockedHint(String currency);
 }
 
 class _AppLocalizationsDelegate

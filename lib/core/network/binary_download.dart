@@ -40,16 +40,46 @@ Future<Result<DownloadedFile>> getBinary(
   String path, {
   Map<String, dynamic>? query,
   required String fallbackName,
+}) => _requestBinary(
+  () => dio.get<List<int>>(
+    path,
+    queryParameters: query,
+    options: Options(
+      responseType: ResponseType.bytes,
+      headers: {'Accept': 'image/png, application/json'},
+    ),
+  ),
+  fallbackName: fallbackName,
+);
+
+/// POSTs JSON [body] to [path] and reads raw bytes back. JSON error bodies are
+/// decoded before mapping so the API error code survives.
+Future<Result<DownloadedFile>> postBinary(
+  Dio dio,
+  String path, {
+  Object? data,
+  Map<String, dynamic>? query,
+  required String fallbackName,
+}) => _requestBinary(
+  () => dio.post<List<int>>(
+    path,
+    data: data,
+    queryParameters: query,
+    options: Options(
+      contentType: Headers.jsonContentType,
+      responseType: ResponseType.bytes,
+      headers: {'Accept': 'image/png, application/json'},
+    ),
+  ),
+  fallbackName: fallbackName,
+);
+
+Future<Result<DownloadedFile>> _requestBinary(
+  Future<Response<List<int>>> Function() send, {
+  required String fallbackName,
 }) async {
   try {
-    final response = await dio.get<List<int>>(
-      path,
-      queryParameters: query,
-      options: Options(
-        responseType: ResponseType.bytes,
-        headers: {'Accept': 'image/png, application/json'},
-      ),
-    );
+    final response = await send();
     final data = response.data;
     if (response.statusCode != 200 || data == null || data.isEmpty) {
       throw const FormatException('Empty file response');

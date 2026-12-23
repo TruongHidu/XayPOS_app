@@ -5,6 +5,7 @@ export 'realtime_providers.dart';
 export '../features/menu/presentation/providers/menu_providers.dart';
 export '../features/tables/presentation/providers/tables_providers.dart';
 export '../features/order/presentation/providers/order_providers.dart';
+export '../features/order/presentation/providers/payment_group_providers.dart';
 export '../features/qr_order/presentation/providers/qr_request_providers.dart';
 export '../features/inventory/presentation/providers/inventory_providers.dart';
 export '../features/inventory/presentation/providers/inventory_low_stock_count_providers.dart';

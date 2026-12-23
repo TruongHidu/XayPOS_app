@@ -52,12 +52,35 @@ class CurrentTableSessionSummary {
     required this.guestCount,
     required this.openedAt,
     required this.version,
+    this.primaryTable = true,
+    this.tableCount = 1,
+    this.displayTableLabel,
   });
   final String id;
   final String sessionCode;
   final int guestCount;
   final DateTime openedAt;
   final int version;
+  final bool primaryTable;
+  final int tableCount;
+  final String? displayTableLabel;
+
+  bool get isMerged => tableCount > 1;
+}
+
+class TableSessionTable {
+  const TableSessionTable({
+    required this.tableId,
+    required this.code,
+    required this.name,
+    required this.primary,
+    required this.attachedAt,
+  });
+  final String tableId;
+  final String code;
+  final String name;
+  final bool primary;
+  final DateTime attachedAt;
 }
 
 class RestaurantTable {
@@ -92,7 +115,7 @@ class RestaurantTable {
 }
 
 class TableSession {
-  const TableSession({
+  TableSession({
     required this.id,
     required this.sessionCode,
     required this.tableId,
@@ -109,7 +132,9 @@ class TableSession {
     required this.version,
     required this.createdAt,
     required this.updatedAt,
-  });
+    List<TableSessionTable> tables = const [],
+    this.displayTableLabel,
+  }) : tables = List.unmodifiable(tables);
   final String id;
   final String sessionCode;
   final String tableId;
@@ -126,6 +151,16 @@ class TableSession {
   final int version;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final List<TableSessionTable> tables;
+  final String? displayTableLabel;
+
+  bool get isMerged => tables.length > 1;
+
+  String get effectiveTableLabel {
+    final label = displayTableLabel?.trim();
+    if (label != null && label.isNotEmpty) return label;
+    return tableCode;
+  }
 }
 
 class TableSessionTransferResult {

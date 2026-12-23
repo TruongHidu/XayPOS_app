@@ -73,6 +73,35 @@ class OpenTableSessionInput {
   final int expectedVersion;
 }
 
+class OpenMultiTableSessionInput {
+  const OpenMultiTableSessionInput({
+    required this.tableIds,
+    this.guestCount = 1,
+    this.note,
+  });
+  final List<String> tableIds;
+  final int guestCount;
+  final String? note;
+}
+
+class AttachSessionTablesInput {
+  const AttachSessionTablesInput({
+    required this.tableIds,
+    required this.expectedVersion,
+  });
+  final List<String> tableIds;
+  final int expectedVersion;
+}
+
+class DetachSessionTableInput {
+  const DetachSessionTableInput({
+    required this.expectedVersion,
+    this.reason,
+  });
+  final int expectedVersion;
+  final String? reason;
+}
+
 class UpdateTableSessionInput {
   const UpdateTableSessionInput({
     this.guestCount,

@@ -18,6 +18,17 @@ abstract final class KitchenDto {
     if (!kitchenStatuses.contains(status)) {
       throw const FormatException('Invalid kitchen status');
     }
+    final rawCodes = j['tableCodes'];
+    if (rawCodes != null &&
+        (rawCodes is! List || rawCodes.any((e) => e is! String))) {
+      throw const FormatException('Invalid kitchen tableCodes');
+    }
+    final tableCodes = rawCodes == null
+        ? const <String>[]
+        : List<String>.unmodifiable(<String>[
+            for (final item in rawCodes)
+              if ((item as String).trim().isNotEmpty) item.trim(),
+          ]);
     return KitchenQueueItem(
       orderId: OrderDto.string(j, 'orderId'),
       orderCode: OrderDto.string(j, 'orderCode'),
@@ -39,6 +50,10 @@ abstract final class KitchenDto {
       tableId: OrderDto.nullableString(j, 'tableId'),
       tableCode: OrderDto.nullableString(j, 'tableCode'),
       tableName: OrderDto.nullableString(j, 'tableName'),
+      tableCodes: tableCodes,
+      tableLabel: j.containsKey('tableLabel')
+          ? OrderDto.nullableString(j, 'tableLabel')
+          : null,
     );
   }
 

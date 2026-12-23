@@ -153,6 +153,9 @@ final tableSessionControllerProvider = ChangeNotifierProvider.autoDispose
         get: DetailTableSession(repository),
         getCurrent: CurrentTableSession(repository),
         openSession: OpenTableSession(repository),
+        openMultiSession: OpenMultiTableSession(repository),
+        attachSessionTables: AttachTableSessionTables(repository),
+        detachSessionTable: DetachTableSessionTable(repository),
         updateSession: UpdateTableSession(repository),
         cancelSession: CancelTableSession(repository),
       );

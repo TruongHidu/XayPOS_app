@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../../core/errors/failure.dart';
+import '../../../../core/l10n/app_l10n.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/table_entities.dart';
 import '../../domain/entities/table_inputs.dart';
@@ -20,6 +21,9 @@ class TableSessionController extends TableListController<TableSession> {
     required this.get,
     required this.getCurrent,
     required this.openSession,
+    required this.openMultiSession,
+    required this.attachSessionTables,
+    required this.detachSessionTable,
     required this.updateSession,
     required this.cancelSession,
   }) : super(
@@ -38,6 +42,9 @@ class TableSessionController extends TableListController<TableSession> {
   final DetailTableSession get;
   final CurrentTableSession getCurrent;
   final OpenTableSession openSession;
+  final OpenMultiTableSession openMultiSession;
+  final AttachTableSessionTables attachSessionTables;
+  final DetachTableSessionTable detachSessionTable;
   final UpdateTableSession updateSession;
   final CancelTableSession cancelSession;
   TableSession? current;
@@ -104,6 +111,100 @@ class TableSessionController extends TableListController<TableSession> {
             : TableController.validate(input)),
     change: (v) => TableChange(TableChangeKind.session, v.tableId),
   );
+  Future<Result<TableSession>> openMulti(
+    RestaurantTable primary,
+    OpenMultiTableSessionInput input,
+  ) => mutate(
+    'table:${primary.id}',
+    'TABLE_OPEN',
+    () => openMultiSession(input),
+    invalid:
+        !primary.canOpen ||
+            primary.occupied ||
+            primary.status != TableStatus.available
+        ? TableController.occupied
+        : TableController.validate(input),
+    change: (v) => TableChange(
+      TableChangeKind.refresh,
+      v.tableId,
+      sessionId: v.id,
+      relatedTableIds: {
+        ...input.tableIds,
+        for (final t in v.tables) t.tableId,
+      },
+    ),
+  );
+  Future<Result<TableSession>> attachTables(
+    TableSession b,
+    List<String> tableIds,
+  ) {
+    final input = AttachSessionTablesInput(
+      tableIds: tableIds,
+      expectedVersion: b.version,
+    );
+    final currentCount = b.tables.isEmpty ? 1 : b.tables.length;
+    return mutate(
+      'session:${b.id}',
+      'TABLE_MERGE',
+      () => attachSessionTables(b.id, input),
+      invalid: b.status != TableSessionStatus.open
+          ? TableController.terminal
+          : currentCount + tableIds.length > 10
+          ? Failure(
+              type: FailureType.conflict,
+              code: 'TABLE_SESSION_MAX_TABLES_EXCEEDED',
+              message: currentL10n.errTableSessionMaxTablesExceeded,
+            )
+          : TableController.validate(input),
+      change: (v) => TableChange(
+        TableChangeKind.refresh,
+        v.tableId,
+        sessionId: v.id,
+        relatedTableIds: {
+          b.tableId,
+          ...tableIds,
+          for (final t in b.tables) t.tableId,
+          for (final t in v.tables) t.tableId,
+        },
+      ),
+    );
+  }
+
+  Future<Result<TableSession>> detachTable(
+    TableSession b,
+    String targetTableId, {
+    String? reason,
+  }) {
+    final input = DetachSessionTableInput(
+      expectedVersion: b.version,
+      reason: reason,
+    );
+    return mutate(
+      'session:${b.id}',
+      'TABLE_MERGE',
+      () => detachSessionTable(b.id, targetTableId, input),
+      invalid: b.status != TableSessionStatus.open
+          ? TableController.terminal
+          : b.tables.isNotEmpty && b.tables.length < 2
+          ? Failure(
+              type: FailureType.conflict,
+              code: 'TABLE_SESSION_LAST_TABLE_CANNOT_DETACH',
+              message: currentL10n.errTableSessionLastTableCannotDetach,
+            )
+          : TableController.validate(input),
+      change: (v) => TableChange(
+        TableChangeKind.refresh,
+        v.tableId,
+        sessionId: v.id,
+        relatedTableIds: {
+          b.tableId,
+          targetTableId,
+          for (final t in b.tables) t.tableId,
+          for (final t in v.tables) t.tableId,
+        },
+      ),
+    );
+  }
   Future<Result<TableSession>> update(
     TableSession b,
     UpdateTableSessionInput input,

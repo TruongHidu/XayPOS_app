@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
@@ -13,6 +14,7 @@ import '../../domain/entities/order_entities.dart';
 import '../controllers/order_list_controller.dart';
 import '../widgets/order_labels.dart';
 import '../widgets/order_widgets.dart';
+import '../widgets/payment_group_history_dialog.dart';
 import '../../../../app/theme/app_tokens.dart';
 
 class OrderListScreen extends ConsumerStatefulWidget {
@@ -353,8 +355,34 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
 
     final orders = c.page?.content ?? const <OrderSummary>[];
     final footer = orders.isNotEmpty;
+    final canGroupPay = AccessPolicy.canCreatePaymentGroup(session);
+    final canViewGroups = AccessPolicy.canViewPaymentGroups(session);
     // Banner, filters and loading/empty states sit above the cards.
     final leading = <Widget>[
+      if (canGroupPay || canViewGroups)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              if (canGroupPay)
+                FilledButton.tonalIcon(
+                  key: const ValueKey('order-list-group-pay-btn'),
+                  onPressed: () => context.push(AppRoutes.paymentGroupNew),
+                  icon: const Icon(Icons.payments_outlined, size: 18),
+                  label: Text(l10n.paymentGroupActionButton),
+                ),
+              if (canViewGroups)
+                OutlinedButton.icon(
+                  key: const ValueKey('order-list-group-history-btn'),
+                  onPressed: () => showPaymentGroupHistoryDialog(context, ref),
+                  icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                  label: Text(l10n.paymentGroupHistoryButton),
+                ),
+            ],
+          ),
+        ),
       if (widget.sessionId != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),

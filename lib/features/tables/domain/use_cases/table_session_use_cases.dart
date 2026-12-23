@@ -30,6 +30,32 @@ class OpenTableSession {
       repository.open(id, input);
 }
 
+class OpenMultiTableSession {
+  const OpenMultiTableSession(this.repository);
+  final TableSessionRepository repository;
+  Future<Result<TableSession>> call(OpenMultiTableSessionInput input) =>
+      repository.openMulti(input);
+}
+
+class AttachTableSessionTables {
+  const AttachTableSessionTables(this.repository);
+  final TableSessionRepository repository;
+  Future<Result<TableSession>> call(
+    String sessionId,
+    AttachSessionTablesInput input,
+  ) => repository.attachTables(sessionId, input);
+}
+
+class DetachTableSessionTable {
+  const DetachTableSessionTable(this.repository);
+  final TableSessionRepository repository;
+  Future<Result<TableSession>> call(
+    String sessionId,
+    String tableId,
+    DetachSessionTableInput input,
+  ) => repository.detachTable(sessionId, tableId, input);
+}
+
 class UpdateTableSession {
   const UpdateTableSession(this.repository);
   final TableSessionRepository repository;

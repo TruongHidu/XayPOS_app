@@ -164,6 +164,22 @@ abstract final class ApiErrorMapper {
         FailureType.conflict,
         l10n.errPaymentIdempotencyKeyReused,
       ),
+      'INVALID_PAYMENT_GROUP_ORDERS' => (
+        FailureType.validation,
+        l10n.errInvalidPaymentGroupOrders,
+      ),
+      'DUPLICATE_ORDER_IN_GROUP' => (
+        FailureType.validation,
+        l10n.errDuplicateOrderInGroup,
+      ),
+      'TRANSFER_REFERENCE_REQUIRED' => (
+        FailureType.validation,
+        l10n.errTransferReferenceRequired,
+      ),
+      'MIXED_CURRENCY_PAYMENT_GROUP' => (
+        FailureType.conflict,
+        l10n.errMixedCurrencyPaymentGroup,
+      ),
       'ORDER_NOT_PAID' => (FailureType.conflict, l10n.errOrderNotPaid),
       'ORDER_NOT_READY_FOR_COMPLETION' => (
         FailureType.conflict,
@@ -301,6 +317,14 @@ abstract final class ApiErrorMapper {
       'SAME_TABLE_TRANSFER_NOT_ALLOWED' => (
         FailureType.conflict,
         l10n.errSameTableTransferNotAllowed,
+      ),
+      'TABLE_SESSION_MAX_TABLES_EXCEEDED' => (
+        FailureType.conflict,
+        l10n.errTableSessionMaxTablesExceeded,
+      ),
+      'TABLE_SESSION_LAST_TABLE_CANNOT_DETACH' => (
+        FailureType.conflict,
+        l10n.errTableSessionLastTableCannotDetach,
       ),
       'INCONSISTENT_TABLE_SESSION_STATE' => (
         FailureType.conflict,

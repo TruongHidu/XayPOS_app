@@ -43,6 +43,7 @@ class OrderPayment {
     required this.requestedAt,
     required this.paidAt,
     required this.createdBy,
+    this.paymentGroupId,
   });
 
   final String id;
@@ -58,6 +59,7 @@ class OrderPayment {
   final DateTime requestedAt;
   final DateTime? paidAt;
   final String createdBy;
+  final String? paymentGroupId;
 
   bool get successful =>
       status == PaymentRecordStatus.success && paidAt != null;

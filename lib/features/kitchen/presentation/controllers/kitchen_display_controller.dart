@@ -134,7 +134,7 @@ class KitchenDisplayController extends KitchenController {
           .putIfAbsent(
             item.key,
             () =>
-                '${item.itemName} ${item.orderCode} ${item.tableName ?? ''} ${item.tableCode ?? ''}'
+                '${item.itemName} ${item.orderCode} ${item.tableName ?? ''} ${item.tableCode ?? ''} ${item.tableLabel ?? ''} ${item.tableCodes.join(' ')}'
                     .toLowerCase(),
           )
           .contains(query);

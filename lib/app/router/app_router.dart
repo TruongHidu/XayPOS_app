@@ -12,6 +12,7 @@ import '../../features/order/presentation/screens/order_create_screen.dart';
 import '../../features/order/presentation/screens/order_detail_screen.dart';
 import '../../features/order/presentation/screens/order_list_screen.dart';
 import '../../features/order/presentation/screens/order_service_context_screen.dart';
+import '../../features/order/presentation/screens/payment_group_checkout_screen.dart';
 import '../../features/order/presentation/screens/takeaway_orders_screen.dart';
 import '../../features/order/domain/entities/order_entities.dart';
 import '../../features/access/presentation/access_message_screen.dart';
@@ -125,6 +126,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.paymentGroupNew,
+        builder: (context, state) => AppShell.inner(
+          title: context.l10n.routePaymentGroupNew,
+          backFallback: AppRoutes.orders,
+          child: const PaymentGroupCheckoutScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.takeaway,

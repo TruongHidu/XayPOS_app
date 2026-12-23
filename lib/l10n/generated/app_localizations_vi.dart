@@ -568,6 +568,22 @@ class AppLocalizationsVi extends AppLocalizations {
       'Yêu cầu thanh toán có key xung đột. Giữ yêu cầu hiện tại và đối chiếu giao dịch trước khi tiếp tục.';
 
   @override
+  String get errInvalidPaymentGroupOrders =>
+      'Chọn từ 2 đến 20 đơn hợp lệ để thanh toán gộp.';
+
+  @override
+  String get errDuplicateOrderInGroup =>
+      'Danh sách thanh toán gộp bị trùng đơn hàng.';
+
+  @override
+  String get errTransferReferenceRequired =>
+      'Vui lòng nhập mã giao dịch ngân hàng khi thanh toán chuyển khoản.';
+
+  @override
+  String get errMixedCurrencyPaymentGroup =>
+      'Chỉ có thể gộp thanh toán các đơn có cùng loại tiền tệ.';
+
+  @override
   String get errOrderNotPaid =>
       'Đơn chưa được thanh toán đủ tiền nên chưa thể hoàn tất.';
 
@@ -686,6 +702,14 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get errSameTableTransferNotAllowed =>
       'Bàn đích đang là bàn hiện tại của phiên.';
+
+  @override
+  String get errTableSessionMaxTablesExceeded =>
+      'Một phiên bàn chỉ được ghép tối đa 10 bàn.';
+
+  @override
+  String get errTableSessionLastTableCannotDetach =>
+      'Không thể tách bàn cuối cùng của phiên. Hãy dùng Đóng bàn hoặc Hủy phiên.';
 
   @override
   String get errInconsistentTableSessionState =>
@@ -2167,6 +2191,70 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get tableTransferHistory => 'Lịch sử chuyển bàn';
+
+  @override
+  String get tableMergeTitle => 'Ghép / tách bàn';
+
+  @override
+  String get tableMergeAddButton => 'Ghép thêm bàn';
+
+  @override
+  String get tableMergeDetachButton => 'Tách bàn';
+
+  @override
+  String get tableMergePrimaryBadge => 'Bàn chính';
+
+  @override
+  String get tableMergeSecondaryBadge => 'Ghép chung';
+
+  @override
+  String tableMergeMergedWith(String label) {
+    return 'Ghép: $label';
+  }
+
+  @override
+  String tableMergeCurrentTables(int count) {
+    return 'Bàn trong phiên ($count/10)';
+  }
+
+  @override
+  String get tableMergeSelectFreeTables => 'Chọn bàn trống để ghép thêm';
+
+  @override
+  String get tableMergeNoFreeTables => 'Không còn bàn trống khả dụng để ghép.';
+
+  @override
+  String get tableMergeMaxReached => 'Phiên đã đạt tối đa 10 bàn.';
+
+  @override
+  String tableMergeDetachConfirmTitle(String code) {
+    return 'Tách bàn $code khỏi phiên?';
+  }
+
+  @override
+  String get tableMergeDetachPrimaryNote =>
+      'Đây là bàn chính. Khi tách, bàn phụ kế tiếp sẽ tự động trở thành bàn chính mới.';
+
+  @override
+  String get tableMergeDetachReasonLabel => 'Lý do tách bàn (tùy chọn)';
+
+  @override
+  String tableMergeAttachSuccess(String label) {
+    return 'Đã ghép bàn: $label';
+  }
+
+  @override
+  String tableMergeDetachSuccess(String label) {
+    return 'Đã tách bàn. Phiên hiện tại: $label';
+  }
+
+  @override
+  String get tableOpenExtraTablesLabel => 'Ghép thêm bàn trống (tùy chọn)';
+
+  @override
+  String tableOpenPrimaryHint(String code) {
+    return 'Bàn $code sẽ là bàn chính (tối đa 10 bàn/phiên).';
+  }
 
   @override
   String get tableSessionDetail => 'Chi tiết phiên';
@@ -6006,7 +6094,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cashbookMethodLabel => 'Phương thức';
 
   @override
-  String get cashbookSearchHint => 'Tìm mã, người nhận, ghi chú…';
+  String get cashbookSearchHint => 'Tìm mã (OD, PG, PC), người nhận, ghi chú…';
 
   @override
   String get cashbookClearFilterBtn => 'Bỏ lọc';
@@ -9864,4 +9952,140 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get errItemOutOfStock =>
       'Món đã tạm hết hàng. Đang cập nhật lại thực đơn.';
+
+  @override
+  String get routePaymentGroupNew => 'Thanh toán gộp';
+
+  @override
+  String get paymentGroupActionButton => 'Thanh toán gộp';
+
+  @override
+  String get paymentGroupHistoryButton => 'Bill gộp';
+
+  @override
+  String get paymentGroupHistoryTitle => 'Lịch sử thanh toán gộp';
+
+  @override
+  String get paymentGroupHistoryEmpty => 'Chưa có hóa đơn thanh toán gộp nào.';
+
+  @override
+  String get paymentGroupSelectTitle => 'Chọn đơn cần thanh toán gộp';
+
+  @override
+  String get paymentGroupSelectHint =>
+      'Chọn từ 2 đến 20 đơn chưa thanh toán (đã xác nhận trở lên, cùng loại tiền tệ).';
+
+  @override
+  String paymentGroupSelectedCount(int count) {
+    return 'Đã chọn $count/20 đơn';
+  }
+
+  @override
+  String get paymentGroupNoCandidates =>
+      'Không có đơn chưa thanh toán đủ điều kiện gộp.';
+
+  @override
+  String get paymentGroupPreviewButton => 'Xem trước bill gộp';
+
+  @override
+  String get paymentGroupBackToSelection => 'Chọn lại đơn';
+
+  @override
+  String paymentGroupOrdersCount(int count) {
+    return '$count đơn';
+  }
+
+  @override
+  String get paymentGroupSubtotalLabel => 'Tạm tính';
+
+  @override
+  String get paymentGroupDiscountLabel => 'Giảm giá';
+
+  @override
+  String get paymentGroupTaxLabel => 'Thuế';
+
+  @override
+  String get paymentGroupServiceChargeLabel => 'Phí dịch vụ';
+
+  @override
+  String get paymentGroupTotalLabel => 'Tổng cộng';
+
+  @override
+  String get paymentGroupMethodLabel => 'Phương thức thanh toán';
+
+  @override
+  String get paymentGroupReferenceLabel => 'Mã giao dịch ngân hàng *';
+
+  @override
+  String get paymentGroupReferenceHint =>
+      'Nhập mã tham chiếu hoặc giữ nội dung chuyển khoản';
+
+  @override
+  String get paymentGroupNoteLabel => 'Ghi chú (tùy chọn)';
+
+  @override
+  String get paymentGroupConfirmButton => 'Xác nhận đã thu tiền';
+
+  @override
+  String get paymentGroupRetryButton => 'Thử lại xác nhận cũ';
+
+  @override
+  String get paymentGroupRefreshPreviewButton => 'Cập nhật xem trước';
+
+  @override
+  String get paymentGroupRefreshPreviewHint =>
+      'Đơn hàng hoặc số tiền vừa thay đổi. Hãy cập nhật xem trước trước khi thu tiền.';
+
+  @override
+  String get paymentGroupUncertainNotice =>
+      'Kết quả thu tiền chưa xác minh được do lỗi kết nối. Bấm Thử lại để dùng đúng yêu cầu cũ, tránh thu trùng.';
+
+  @override
+  String get paymentGroupPaidBanner => 'Đã thu tiền gộp thành công';
+
+  @override
+  String get paymentGroupPaidReplayedNote =>
+      'Yêu cầu trước đó đã được ghi nhận thành công.';
+
+  @override
+  String get paymentGroupCompleteOrdersButton =>
+      'Hoàn tất tất cả đơn & đóng bàn';
+
+  @override
+  String paymentGroupCompletedBanner(int count) {
+    return 'Đã hoàn tất $count đơn và đóng toàn bộ bàn liên quan.';
+  }
+
+  @override
+  String get paymentGroupCompletePartialHint =>
+      'Chỉ hoàn tất được khi mọi món của tất cả đơn đã được phục vụ xong.';
+
+  @override
+  String get paymentGroupDetailTitle => 'Hóa đơn thanh toán gộp';
+
+  @override
+  String get paymentGroupBadge => 'Thanh toán gộp';
+
+  @override
+  String get paymentGroupViewGroupBill => 'Xem bill gộp';
+
+  @override
+  String get paymentGroupReprintButton => 'Sao chép bill in';
+
+  @override
+  String get paymentGroupCopiedReceipt => 'Đã sao chép nội dung hóa đơn gộp.';
+
+  @override
+  String get paymentGroupStartAnother => 'Tạo bill gộp mới';
+
+  @override
+  String get paymentGroupQrTitle => 'Mã VietQR cho bill gộp';
+
+  @override
+  String get paymentGroupQrReload => 'Tải lại mã QR';
+
+  @override
+  String paymentGroupCurrencyLockedHint(String currency) {
+    return 'Chỉ chọn được các đơn cùng loại tiền tệ ($currency).';
+  }
 }

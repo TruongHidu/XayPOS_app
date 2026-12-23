@@ -49,6 +49,9 @@ TableSessionController sessionsController(
   get: DetailTableSession(s.sessions),
   getCurrent: CurrentTableSession(s.sessions),
   openSession: OpenTableSession(s.sessions),
+  openMultiSession: OpenMultiTableSession(s.sessions),
+  attachSessionTables: AttachTableSessionTables(s.sessions),
+  detachSessionTable: DetachTableSessionTable(s.sessions),
   updateSession: UpdateTableSession(s.sessions),
   cancelSession: CancelTableSession(s.sessions),
 );

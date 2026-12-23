@@ -288,6 +288,10 @@
   "errPaymentAmountMismatch": "Payment amount must match the latest order total. Reload and verify.",
   "errConcurrentPaymentUpdate": "The payment was updated elsewhere. Please verify before continuing.",
   "errPaymentIdempotencyKeyReused": "Payment request key conflict. Keep the current request and verify the transaction before continuing.",
+  "errInvalidPaymentGroupOrders": "Select between 2 and 20 eligible orders for a group payment.",
+  "errDuplicateOrderInGroup": "Duplicate orders are not allowed in a group payment.",
+  "errTransferReferenceRequired": "Please enter the bank transfer reference number.",
+  "errMixedCurrencyPaymentGroup": "Group payment requires all selected orders to share the same currency.",
   "errOrderNotPaid": "The order has not been paid in full and cannot be completed yet.",
   "errOrderNotReadyForCompletion": "The order cannot be completed yet. All non-cancelled items must be served.",
   "errTableSessionNotReadyToClose": "The table session still has open orders or unpaid balances and cannot be closed.",
@@ -320,6 +324,8 @@
   "errTableInactive": "This table is inactive.",
   "errTableAlreadyOccupied": "This table already has an active session. Please reload.",
   "errSameTableTransferNotAllowed": "Destination table is already the current table for this session.",
+  "errTableSessionMaxTablesExceeded": "A table session can combine at most 10 tables.",
+  "errTableSessionLastTableCannotDetach": "Cannot detach the last table in a session. Close or cancel the session instead.",
   "errInconsistentTableSessionState": "Table and session data are inconsistent. Reload or contact a manager.",
   "errTableHasOpenSession": "This table currently has guests and cannot perform this action.",
   "errInvalidTableSessionTransition": "Session status does not allow this action.",
@@ -981,6 +987,65 @@
   "tableEmpty": "Available",
   "tableTransfer": "Transfer table",
   "tableTransferHistory": "Transfer history",
+  "tableMergeTitle": "Merge / detach tables",
+  "tableMergeAddButton": "Merge tables",
+  "tableMergeDetachButton": "Detach",
+  "tableMergePrimaryBadge": "Primary",
+  "tableMergeSecondaryBadge": "Merged",
+  "tableMergeMergedWith": "Merged: {label}",
+  "@tableMergeMergedWith": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tableMergeCurrentTables": "Tables in session ({count}/10)",
+  "@tableMergeCurrentTables": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tableMergeSelectFreeTables": "Select available tables to merge",
+  "tableMergeNoFreeTables": "No available tables to merge.",
+  "tableMergeMaxReached": "Session reached the maximum of 10 tables.",
+  "tableMergeDetachConfirmTitle": "Detach table {code} from session?",
+  "@tableMergeDetachConfirmTitle": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "tableMergeDetachPrimaryNote": "This is the primary table. Detaching it will automatically promote the next attached table as the new primary.",
+  "tableMergeDetachReasonLabel": "Detach reason (optional)",
+  "tableMergeAttachSuccess": "Merged tables: {label}",
+  "@tableMergeAttachSuccess": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tableMergeDetachSuccess": "Table detached. Current session: {label}",
+  "@tableMergeDetachSuccess": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tableOpenExtraTablesLabel": "Merge additional available tables (optional)",
+  "tableOpenPrimaryHint": "Table {code} will be the primary table (up to 10 tables per session).",
+  "@tableOpenPrimaryHint": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "tableSessionDetail": "Session details",
   "tableEditSession": "Edit session",
   "tableCancelMistakenOpen": "Cancel mistaken open",
@@ -3581,7 +3646,7 @@
   "cashbookCategoryLabel": "Category",
   "cashbookAllCategories": "All categories",
   "cashbookMethodLabel": "Method",
-  "cashbookSearchHint": "Search code, payee, note…",
+  "cashbookSearchHint": "Search code (OD, PG, EXP), payee, note…",
   "cashbookClearFilterBtn": "Clear filters",
   "cashbookFilterEntriesTitle": "Filter transactions",
   "cashbookDoneBtn": "Done",
@@ -6003,5 +6068,73 @@
   },
   "realtimeOrderItemRejectedFallback": "Kitchen rejected an item in an order. Tap View order to check.",
   "realtimeOrderViewAction": "View order",
-  "errItemOutOfStock": "This item is temporarily out of stock. Refreshing the menu."
+  "errItemOutOfStock": "This item is temporarily out of stock. Refreshing the menu.",
+  "routePaymentGroupNew": "Group payment",
+  "paymentGroupActionButton": "Group payment",
+  "paymentGroupHistoryButton": "Group bills",
+  "paymentGroupHistoryTitle": "Group payment history",
+  "paymentGroupHistoryEmpty": "No group payments recorded yet.",
+  "paymentGroupSelectTitle": "Select orders to pay together",
+  "paymentGroupSelectHint": "Select 2 to 20 unpaid confirmed orders with the same currency.",
+  "paymentGroupSelectedCount": "Selected {count}/20 orders",
+  "@paymentGroupSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentGroupNoCandidates": "No eligible unpaid orders available for group payment.",
+  "paymentGroupPreviewButton": "Preview combined bill",
+  "paymentGroupBackToSelection": "Change orders",
+  "paymentGroupOrdersCount": "{count} orders",
+  "@paymentGroupOrdersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentGroupSubtotalLabel": "Subtotal",
+  "paymentGroupDiscountLabel": "Discount",
+  "paymentGroupTaxLabel": "Tax",
+  "paymentGroupServiceChargeLabel": "Service charge",
+  "paymentGroupTotalLabel": "Total",
+  "paymentGroupMethodLabel": "Payment method",
+  "paymentGroupReferenceLabel": "Bank transfer reference *",
+  "paymentGroupReferenceHint": "Enter bank reference or keep transfer content",
+  "paymentGroupNoteLabel": "Note (optional)",
+  "paymentGroupConfirmButton": "Confirm payment",
+  "paymentGroupRetryButton": "Retry previous confirmation",
+  "paymentGroupRefreshPreviewButton": "Refresh preview",
+  "paymentGroupRefreshPreviewHint": "Orders or totals changed. Refresh preview before confirming payment.",
+  "paymentGroupUncertainNotice": "Payment outcome is uncertain due to a connection error. Tap Retry to safely reuse the same request.",
+  "paymentGroupPaidBanner": "Group payment recorded",
+  "paymentGroupPaidReplayedNote": "Previous request was already recorded.",
+  "paymentGroupCompleteOrdersButton": "Complete all orders & close tables",
+  "paymentGroupCompletedBanner": "Completed {count} orders and closed all associated tables.",
+  "@paymentGroupCompletedBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentGroupCompletePartialHint": "All items across all orders must be served before completing.",
+  "paymentGroupDetailTitle": "Group payment receipt",
+  "paymentGroupBadge": "Group payment",
+  "paymentGroupViewGroupBill": "View group bill",
+  "paymentGroupReprintButton": "Copy receipt",
+  "paymentGroupCopiedReceipt": "Group receipt copied to clipboard.",
+  "paymentGroupStartAnother": "New group payment",
+  "paymentGroupQrTitle": "VietQR for combined bill",
+  "paymentGroupQrReload": "Reload QR",
+  "paymentGroupCurrencyLockedHint": "Only orders in {currency} can be combined.",
+  "@paymentGroupCurrencyLockedHint": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  }
 }
