@@ -9,7 +9,6 @@ import '../../../../core/ui/widgets/list_states.dart';
 import '../../../order/domain/entities/order_entities.dart';
 import '../../domain/entities/kitchen_queue.dart';
 import '../controllers/kitchen_display_controller.dart';
-import '../controllers/kitchen_order_action_controller.dart';
 import '../providers/kitchen_providers.dart';
 import '../widgets/kitchen_cards.dart';
 import '../widgets/kitchen_action_confirmation_dialog.dart';
@@ -67,6 +66,18 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
     super.dispose();
   }
 
+  void _showToast(String message, {bool isError = false}) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: Duration(milliseconds: isError ? 3500 : 1800),
+        ),
+      );
+  }
+
   Future<void> _act(
     KitchenQueueItem item,
     KitchenAction action, {
@@ -90,6 +101,9 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
         : actions.act(item, action));
     if (!mounted || !actions.current) return;
     final l10n = context.l10n;
+    final isError =
+        response is Error<OrderDetail> ||
+        actions.state(item.orderId)?.failure != null;
     final message = switch (response) {
       Success(value: final order) =>
         actions.state(item.orderId)?.failure?.message ??
@@ -100,9 +114,7 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
                 : l10n.kitchenToastItemUpdated),
       Error(failure: final failure) => failure.message,
     };
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    _showToast(message, isError: isError);
   }
 
   Future<void> _reject(KitchenQueueItem item) async {
@@ -117,14 +129,10 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
     );
     if (!mounted || result == null || !actions.current) return;
     final l10n = context.l10n;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          result.markOutOfStock
-              ? l10n.kitchenToastItemRejectedOutOfStock(item.itemName)
-              : l10n.kitchenToastItemRejected(item.itemName),
-        ),
-      ),
+    _showToast(
+      result.markOutOfStock
+          ? l10n.kitchenToastItemRejectedOutOfStock(item.itemName)
+          : l10n.kitchenToastItemRejected(item.itemName),
     );
   }
 
@@ -139,20 +147,18 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
     final where = item.serviceType == ServiceType.takeaway
         ? l10n.orderLabelServiceTakeaway
         : (item.seating.isEmpty ? item.orderCode : item.seating);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(switch (response) {
-          Success() => l10n.kitchenToastOrderServed(where),
-          Error(failure: final failure) => failure.message,
-        }),
-      ),
+    _showToast(
+      switch (response) {
+        Success() => l10n.kitchenToastOrderServed(where),
+        Error(failure: final failure) => failure.message,
+      },
+      isError: response is Error<OrderDetail>,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final display = ref.watch(kitchenDisplayProvider);
-    final actions = ref.watch(kitchenActionsProvider);
     if (!identical(_display, display)) {
       _display?.setVisible(false);
       _display = display;
@@ -183,13 +189,7 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
         if (current.soundEnabled) {
           unawaited(ref.read(alertSoundProvider).play());
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              context.l10n.kitchenNewItemsToast(current.newItemCount),
-            ),
-          ),
-        );
+        _showToast(context.l10n.kitchenNewItemsToast(current.newItemCount));
       },
     );
     final rows = display.visibleItems;
@@ -215,15 +215,6 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
           final count = display.mode == KitchenViewMode.items
               ? rows.length
               : groups.length;
-          final trouble = actions.states.entries
-              .where(
-                (e) =>
-                    e.value.busy ||
-                    e.value.uncertain ||
-                    e.value.needsReview ||
-                    e.value.failure != null,
-              )
-              .toList();
           final summary = KitchenSummaryBar(
             items: display.items,
             complete: display.complete,
@@ -247,7 +238,8 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _toolbar(display, phone: phone),
-                      ..._notices(display, actions, trouble),
+                      ..._displayNotices(display),
+                      _troubleNotices(display),
                     ],
                   ),
                 ),
@@ -298,12 +290,10 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
                                 : display.mode == KitchenViewMode.items
                                 ? _itemCard(
                                     display,
-                                    actions,
                                     rows[index * columns + column],
                                   )
                                 : _orderCard(
                                     display,
-                                    actions,
                                     groups[index * columns + column],
                                   ),
                           ),
@@ -313,28 +303,24 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
                   ),
                 ),
               ),
-              if (display.todoOnly && serving.isNotEmpty)
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    gutter,
-                    0,
-                    gutter,
-                    AppSpacing.xxl,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: KitchenServingList(
-                      orders: serving,
-                      clock: display.clock,
-                      expanded: _servingExpanded,
-                      onToggle: () =>
-                          setState(() => _servingExpanded = !_servingExpanded),
-                      busy: (id) => actions.state(id)?.busy == true,
-                      onServe: (id) => actions.canServeOrder(id)
-                          ? () => _serve(display.forOrder(id).first)
-                          : null,
-                    ),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  0,
+                  gutter,
+                  display.todoOnly && serving.isNotEmpty ? AppSpacing.xxl : 0,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: display.todoOnly && serving.isNotEmpty
+                        ? _servingList(display, serving)
+                        : const SizedBox.shrink(),
                   ),
                 ),
+              ),
             ],
           );
 
@@ -579,11 +565,7 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
         ),
       );
 
-  List<Widget> _notices(
-    KitchenDisplayController display,
-    KitchenOrderActionController actions,
-    List<MapEntry<String, KitchenOrderActionState>> trouble,
-  ) {
+  List<Widget> _displayNotices(KitchenDisplayController display) {
     final l10n = context.l10n;
     return [
       if (!display.complete && !display.loading)
@@ -613,38 +595,74 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
             child: Text(l10n.kitchenRetryLoad),
           ),
         ),
-      for (final e in trouble)
-        _Notice(
-          tone: AppTone.warning,
-          icon: e.value.busy ? Icons.sync : Icons.report_problem_outlined,
-          title: l10n.kitchenOrderPrefix(
-            display.forOrder(e.key).firstOrNull?.orderCode ??
-                e.value.lastResponse?.summary.orderCode ??
-                e.key,
-          ),
-          message: e.value.busy
-              ? l10n.kitchenUpdatingStatus
-              : e.value.uncertain
-              ? l10n.kitchenUncertainNotice
-              : e.value.failure?.message ?? l10n.kitchenReviewNewData,
-          action: e.value.uncertain
-              ? TextButton(
-                  onPressed: actions.canRetry(e.key)
-                      ? () => actions.retry(e.key)
-                      : null,
-                  child: Text(l10n.kitchenRecheckExactAction),
-                )
-              : e.value.needsReview
-              ? TextButton(
-                  onPressed: display.complete && !e.value.busy
-                      ? () => actions.review(e.key)
-                      : null,
-                  child: Text(l10n.kitchenReviewedNewData),
-                )
-              : null,
-        ),
     ];
   }
+
+  /// Watches only error/uncertain/review action states so normal busy updates
+  /// never rebuild the top notice area or the rest of the screen.
+  Widget _troubleNotices(KitchenDisplayController display) => Consumer(
+    builder: (context, ref, _) {
+      final signature = ref.watch(
+        kitchenActionsProvider.select((actions) {
+          final buffer = StringBuffer();
+          for (final e in actions.states.entries) {
+            final s = e.value;
+            if (!s.uncertain && !s.needsReview && s.failure == null) continue;
+            buffer.write(
+              '${e.key}:${s.busy}:${s.uncertain}:${s.needsReview}:${s.failure?.code}:${s.failure?.message}:${actions.canRetry(e.key)};',
+            );
+          }
+          return buffer.toString();
+        }),
+      );
+      if (signature.isEmpty) return const SizedBox.shrink();
+      final actions = ref.read(kitchenActionsProvider);
+      final l10n = context.l10n;
+      final trouble = actions.states.entries
+          .where(
+            (e) =>
+                e.value.uncertain ||
+                e.value.needsReview ||
+                e.value.failure != null,
+          )
+          .toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final e in trouble)
+            _Notice(
+              tone: AppTone.warning,
+              icon: e.value.busy ? Icons.sync : Icons.report_problem_outlined,
+              title: l10n.kitchenOrderPrefix(
+                display.forOrder(e.key).firstOrNull?.orderCode ??
+                    e.value.lastResponse?.summary.orderCode ??
+                    e.key,
+              ),
+              message: e.value.busy
+                  ? l10n.kitchenUpdatingStatus
+                  : e.value.uncertain
+                  ? l10n.kitchenUncertainNotice
+                  : e.value.failure?.message ?? l10n.kitchenReviewNewData,
+              action: e.value.uncertain
+                  ? TextButton(
+                      onPressed: actions.canRetry(e.key)
+                          ? () => actions.retry(e.key)
+                          : null,
+                      child: Text(l10n.kitchenRecheckExactAction),
+                    )
+                  : e.value.needsReview
+                  ? TextButton(
+                      onPressed: display.complete && !e.value.busy
+                          ? () => actions.review(e.key)
+                          : null,
+                      child: Text(l10n.kitchenReviewedNewData),
+                    )
+                  : null,
+            ),
+        ],
+      );
+    },
+  );
 
   /// Empty board or filter, with a shortcut to a status that has dishes.
   Widget _empty(KitchenDisplayController display) {
@@ -689,73 +707,150 @@ class _KitchenDisplayScreenState extends ConsumerState<KitchenDisplayScreen>
     );
   }
 
-  Widget _itemCard(
-    KitchenDisplayController display,
-    KitchenOrderActionController actions,
-    KitchenQueueItem row,
-  ) {
+  Widget _itemCard(KitchenDisplayController display, KitchenQueueItem row) {
     final l10n = context.l10n;
     final next = row.itemStatus == OrderItemStatus.pending
         ? KitchenAction.startCooking
         : KitchenAction.markReady;
-    final card = KitchenItemCard(
-      key: ValueKey('kitchen-item-${row.key}'),
-      item: row,
-      clock: display.clock,
-      busy: actions.state(row.orderId)?.busy == true,
-      onStart: actions.canAct(row, KitchenAction.startCooking)
-          ? () => _act(row, KitchenAction.startCooking)
-          : null,
-      onReady: actions.canAct(row, KitchenAction.markReady)
-          ? () => _act(row, KitchenAction.markReady)
-          : null,
-      onServe: actions.canAct(row, KitchenAction.markServed)
-          ? () => _act(row, KitchenAction.markServed)
-          : null,
-      onReject: actions.canReject(row) ? () => _reject(row) : null,
-    );
-    if (!actions.canAct(row, next)) return card;
-    // The queue moves the card itself once the action lands.
-    return Dismissible(
-      key: ValueKey('kitchen-swipe-${row.key}'),
-      direction: DismissDirection.startToEnd,
-      confirmDismiss: (_) async {
-        unawaited(_act(row, next));
-        return false;
+    return Consumer(
+      key: ValueKey('kitchen-item-slot-${row.key}'),
+      builder: (context, ref, _) {
+        final flags = ref.watch(
+          kitchenActionsProvider.select(
+            (actions) => (
+              busy: actions.state(row.orderId)?.busy == true,
+              canStart: actions.canAct(row, KitchenAction.startCooking),
+              canReady: actions.canAct(row, KitchenAction.markReady),
+              canServe: actions.canAct(row, KitchenAction.markServed),
+              showReject: actions.showReject(row),
+              canReject: actions.canReject(row),
+            ),
+          ),
+        );
+        final canSwipe = next == KitchenAction.startCooking
+            ? flags.canStart
+            : flags.canReady;
+        final card = KitchenItemCard(
+          key: ValueKey('kitchen-item-${row.key}'),
+          item: row,
+          clock: display.clock,
+          busy: flags.busy,
+          onStart: flags.canStart
+              ? () => _act(row, KitchenAction.startCooking)
+              : null,
+          onReady: flags.canReady
+              ? () => _act(row, KitchenAction.markReady)
+              : null,
+          onServe: flags.canServe
+              ? () => _act(row, KitchenAction.markServed)
+              : null,
+          showReject: flags.showReject,
+          onReject: flags.canReject ? () => _reject(row) : null,
+        );
+        // Keep the widget tree shape stable while busy so the card does not
+        // unmount/remount or flicker when its order lock toggles.
+        return Dismissible(
+          key: ValueKey('kitchen-swipe-${row.key}'),
+          direction: canSwipe
+              ? DismissDirection.startToEnd
+              : DismissDirection.none,
+          confirmDismiss: (_) async {
+            if (!canSwipe) return false;
+            unawaited(_act(row, next));
+            return false;
+          },
+          background: _swipeHint(
+            next == KitchenAction.startCooking
+                ? l10n.kitchenStartCooking
+                : l10n.kitchenMarkDone,
+          ),
+          child: card,
+        );
       },
-      background: _swipeHint(
-        next == KitchenAction.startCooking
-            ? l10n.kitchenStartCooking
-            : l10n.kitchenMarkDone,
-      ),
-      child: card,
     );
   }
 
   Widget _orderCard(
     KitchenDisplayController display,
-    KitchenOrderActionController actions,
     List<KitchenQueueItem> group,
-  ) => KitchenOrderCard(
-    key: ValueKey('kitchen-order-${group.first.orderId}'),
-    items: group,
-    clock: display.clock,
-    complete: display.orderComplete(group.first.orderId),
-    busy: actions.state(group.first.orderId)?.busy == true,
-    orderStatus: display.orderStatuses[group.first.orderId],
-    actionFor: (row) {
-      final action = row.itemStatus == OrderItemStatus.pending
-          ? KitchenAction.startCooking
-          : KitchenAction.markReady;
-      return actions.canAct(row, action) ? () => _act(row, action) : null;
+  ) {
+    final orderId = group.first.orderId;
+    return Consumer(
+      key: ValueKey('kitchen-order-slot-$orderId'),
+      builder: (context, ref, _) {
+        ref.watch(
+          kitchenActionsProvider.select((actions) {
+            final buffer = StringBuffer(
+              '${actions.state(orderId)?.busy == true}:${actions.canReadyOrder(orderId)}:${actions.canServeOrder(orderId)}:',
+            );
+            for (final row in group) {
+              final action = row.itemStatus == OrderItemStatus.pending
+                  ? KitchenAction.startCooking
+                  : KitchenAction.markReady;
+              buffer.write(
+                '${actions.canAct(row, action) ? 1 : 0}${actions.showReject(row) ? 1 : 0}${actions.canReject(row) ? 1 : 0}',
+              );
+            }
+            return buffer.toString();
+          }),
+        );
+        final actions = ref.read(kitchenActionsProvider);
+        return KitchenOrderCard(
+          key: ValueKey('kitchen-order-$orderId'),
+          items: group,
+          clock: display.clock,
+          complete: display.orderComplete(orderId),
+          busy: actions.state(orderId)?.busy == true,
+          orderStatus: display.orderStatuses[orderId],
+          actionFor: (row) {
+            final action = row.itemStatus == OrderItemStatus.pending
+                ? KitchenAction.startCooking
+                : KitchenAction.markReady;
+            return actions.canAct(row, action) ? () => _act(row, action) : null;
+          },
+          showRejectFor: actions.showReject,
+          rejectFor: (row) =>
+              actions.canReject(row) ? () => _reject(row) : null,
+          onReadyOrder: actions.canReadyOrder(orderId)
+              ? () => _act(group.first, KitchenAction.markReady, wholeOrder: true)
+              : null,
+          onServeOrder: actions.canServeOrder(orderId)
+              ? () => _serve(group.first)
+              : null,
+        );
+      },
+    );
+  }
+
+  Widget _servingList(
+    KitchenDisplayController display,
+    List<List<KitchenQueueItem>> serving,
+  ) => Consumer(
+    builder: (context, ref, _) {
+      ref.watch(
+        kitchenActionsProvider.select((actions) {
+          final buffer = StringBuffer();
+          for (final group in serving) {
+            final id = group.first.orderId;
+            buffer.write(
+              '$id:${actions.state(id)?.busy == true}:${actions.canServeOrder(id)};',
+            );
+          }
+          return buffer.toString();
+        }),
+      );
+      final actions = ref.read(kitchenActionsProvider);
+      return KitchenServingList(
+        orders: serving,
+        clock: display.clock,
+        expanded: _servingExpanded,
+        onToggle: () => setState(() => _servingExpanded = !_servingExpanded),
+        busy: (id) => actions.state(id)?.busy == true,
+        onServe: (id) => actions.canServeOrder(id)
+            ? () => _serve(display.forOrder(id).first)
+            : null,
+      );
     },
-    rejectFor: (row) => actions.canReject(row) ? () => _reject(row) : null,
-    onReadyOrder: actions.canReadyOrder(group.first.orderId)
-        ? () => _act(group.first, KitchenAction.markReady, wholeOrder: true)
-        : null,
-    onServeOrder: actions.canServeOrder(group.first.orderId)
-        ? () => _serve(group.first)
-        : null,
   );
 
   Widget _swipeHint(String label) {

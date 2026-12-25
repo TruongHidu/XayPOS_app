@@ -76,10 +76,16 @@ class KitchenStatusBadge extends StatelessWidget {
   final OrderItemStatus status;
 
   @override
-  Widget build(BuildContext context) => StatusBadge(
-    label: KitchenStyle.label(status, context.l10n),
-    tone: KitchenStyle.tone(status),
-    icon: KitchenStyle.icon(status),
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 160),
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeOutCubic,
+    child: StatusBadge(
+      key: ValueKey(status),
+      label: KitchenStyle.label(status, context.l10n),
+      tone: KitchenStyle.tone(status),
+      icon: KitchenStyle.icon(status),
+    ),
   );
 }
 
@@ -211,9 +217,11 @@ class _KitchenCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
           height: AppSpacing.xs,
-          child: ColoredBox(color: accent),
+          color: accent,
         ),
         Padding(
           padding: EdgeInsets.all(
@@ -284,6 +292,7 @@ class KitchenItemCard extends StatelessWidget {
     this.onStart,
     this.onReady,
     this.onServe,
+    this.showReject = false,
     this.onReject,
   });
   final KitchenQueueItem item;
@@ -291,6 +300,7 @@ class KitchenItemCard extends StatelessWidget {
   /// The board's clock; the waited time below refreshes each minute.
   final DateTime Function() clock;
   final bool busy;
+  final bool showReject;
   final VoidCallback? onStart, onReady, onServe, onReject;
 
   @override
@@ -311,7 +321,9 @@ class KitchenItemCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DecoratedBox(
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
                 decoration: BoxDecoration(
                   color: status.background,
                   borderRadius: AppRadius.buttonAll,
@@ -406,13 +418,17 @@ class KitchenItemCard extends StatelessWidget {
                 minimumSize: Size(double.infinity, _buttonHeight(context)),
                 backgroundColor: statusColor,
                 foregroundColor: colors.onPrimary,
+                disabledBackgroundColor: busy
+                    ? statusColor.withValues(alpha: 0.72)
+                    : null,
+                disabledForegroundColor: busy ? colors.onPrimary : null,
                 textStyle: large
                     ? theme.textTheme.titleMedium
                     : theme.textTheme.titleSmall,
               ),
               onPressed: busy ? null : (pending ? onStart : onReady),
               icon: busy
-                  ? _spinner(colors.onSurfaceVariant)
+                  ? _spinner(colors.onPrimary)
                   : Icon(
                       pending
                           ? Icons.local_fire_department_outlined
@@ -426,7 +442,8 @@ class KitchenItemCard extends StatelessWidget {
                           : context.l10n.kitchenMarkDone),
               ),
             ),
-          if (item.itemStatus != OrderItemStatus.ready && onReject != null) ...[
+          if (item.itemStatus != OrderItemStatus.ready &&
+              (showReject || onReject != null)) ...[
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton.icon(
               key: ValueKey('kitchen-reject-${item.key}'),
@@ -434,7 +451,7 @@ class KitchenItemCard extends StatelessWidget {
                 minimumSize: Size(double.infinity, _buttonHeight(context) - 4),
                 foregroundColor: AppColors.danger,
                 side: BorderSide(
-                  color: busy
+                  color: busy || onReject == null
                       ? colors.outlineVariant
                       : AppColors.danger.withValues(alpha: 0.6),
                 ),
@@ -458,6 +475,7 @@ class KitchenOrderCard extends StatelessWidget {
     required this.complete,
     required this.busy,
     required this.actionFor,
+    this.showRejectFor,
     this.rejectFor,
     this.onReadyOrder,
     this.onServeOrder,
@@ -474,6 +492,7 @@ class KitchenOrderCard extends StatelessWidget {
   /// Hands over the dishes that are ready; null when the user can't.
   final VoidCallback? onServeOrder;
   final VoidCallback? Function(KitchenQueueItem) actionFor;
+  final bool Function(KitchenQueueItem)? showRejectFor;
   final VoidCallback? Function(KitchenQueueItem)? rejectFor;
 
   @override
@@ -563,14 +582,15 @@ class KitchenOrderCard extends StatelessWidget {
                     runSpacing: AppSpacing.xs,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (rejectFor?.call(item) case final onReject?)
+                      if ((showRejectFor?.call(item) ?? false) ||
+                          rejectFor?.call(item) != null)
                         TextButton.icon(
                           key: ValueKey('kitchen-order-reject-${item.key}'),
                           style: TextButton.styleFrom(
                             foregroundColor: AppColors.danger,
                             minimumSize: Size(48, _buttonHeight(context)),
                           ),
-                          onPressed: busy ? null : onReject,
+                          onPressed: busy ? null : rejectFor?.call(item),
                           icon: const Icon(Icons.block_outlined, size: 18),
                           label: Text(context.l10n.kitchenRejectItemAction),
                         ),
@@ -615,13 +635,17 @@ class KitchenOrderCard extends StatelessWidget {
               key: ValueKey('ready-order-${items.first.orderId}'),
               style: FilledButton.styleFrom(
                 minimumSize: Size(double.infinity, _buttonHeight(context)),
+                disabledBackgroundColor: busy
+                    ? colors.primary.withValues(alpha: 0.72)
+                    : null,
+                disabledForegroundColor: busy ? colors.onPrimary : null,
                 textStyle: large
                     ? theme.textTheme.titleMedium
                     : theme.textTheme.titleSmall,
               ),
               onPressed: busy ? null : onReadyOrder,
               icon: busy
-                  ? _spinner(colors.onSurfaceVariant)
+                  ? _spinner(colors.onPrimary)
                   : const Icon(Icons.done_all),
               label: Text(
                 busy
@@ -672,10 +696,15 @@ class KitchenServeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
     return FilledButton.icon(
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.success,
-        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        foregroundColor: colors.onPrimary,
+        disabledBackgroundColor: busy
+            ? AppColors.success.withValues(alpha: 0.72)
+            : null,
+        disabledForegroundColor: busy ? colors.onPrimary : null,
         minimumSize: Size(
           compact ? 64 : double.infinity,
           _buttonHeight(context),
@@ -683,7 +712,7 @@ class KitchenServeButton extends StatelessWidget {
       ),
       onPressed: busy ? null : onPressed,
       icon: busy
-          ? _spinner(Theme.of(context).colorScheme.onSurfaceVariant)
+          ? _spinner(colors.onPrimary)
           : const Icon(Icons.room_service_outlined),
       label: Text(busy ? l10n.kitchenSending : l10n.kitchenDelivered),
     );
@@ -763,17 +792,30 @@ class KitchenServingList extends StatelessWidget {
               ),
             ),
           ),
-          if (expanded)
-            for (var i = 0; i < orders.length; i++) ...[
-              if (i > 0) const Divider(height: 1),
-              _ServingRow(
-                key: ValueKey('kitchen-serving-${orders[i].first.orderId}'),
-                items: orders[i],
-                clock: clock,
-                busy: busy(orders[i].first.orderId),
-                onServe: onServe(orders[i].first.orderId),
-              ),
-            ],
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < orders.length; i++) ...[
+                        if (i > 0) const Divider(height: 1),
+                        _ServingRow(
+                          key: ValueKey(
+                            'kitchen-serving-${orders[i].first.orderId}',
+                          ),
+                          items: orders[i],
+                          clock: clock,
+                          busy: busy(orders[i].first.orderId),
+                          onServe: onServe(orders[i].first.orderId),
+                        ),
+                      ],
+                    ],
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );
@@ -885,53 +927,58 @@ class KitchenSummaryBar extends StatelessWidget {
     final summaries = summarizeKitchenDishes(items);
     return Card(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${context.l10n.kitchenSummaryTitle}${complete ? '' : context.l10n.kitchenIncompleteSuffix}',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            if (summaries.isEmpty)
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                context.l10n.kitchenSummaryEmpty,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
+                '${context.l10n.kitchenSummaryTitle}${complete ? '' : context.l10n.kitchenIncompleteSuffix}',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            for (final summary in summaries)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                // Quantities keep their decimals and units are never merged.
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '${summary.quantity} ${summary.unit}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: colors.primary,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      TextSpan(
-                        text:
-                            ' · ${summary.name}'
-                            '${summary.note?.isNotEmpty == true ? ' · ${summary.note}' : ''}',
-                      ),
-                    ],
+              const SizedBox(height: AppSpacing.sm),
+              if (summaries.isEmpty)
+                Text(
+                  context.l10n.kitchenSummaryEmpty,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
-                  style: large
-                      ? theme.textTheme.titleMedium
-                      : theme.textTheme.titleSmall,
                 ),
-              ),
-          ],
+              for (final summary in summaries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                  // Quantities keep their decimals and units are never merged.
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${summary.quantity} ${summary.unit}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: colors.primary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        TextSpan(
+                          text:
+                              ' · ${summary.name}'
+                              '${summary.note?.isNotEmpty == true ? ' · ${summary.note}' : ''}',
+                        ),
+                      ],
+                    ),
+                    style: large
+                        ? theme.textTheme.titleMedium
+                        : theme.textTheme.titleSmall,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

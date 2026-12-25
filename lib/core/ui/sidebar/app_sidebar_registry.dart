@@ -99,6 +99,14 @@ abstract final class AppSidebarRegistry {
           requiredPermissions: ['TABLE_VIEW'],
           requiredFeatures: ['TABLE_MANAGEMENT'],
         ),
+        SidebarMenuItem(
+          id: 'promotions',
+          label: 'Khuyến mãi',
+          icon: Icons.local_offer_outlined,
+          routePath: '/app/promotions',
+          requiredPermissions: ['PROMOTION_VIEW'],
+          requiredFeatures: ['ORDER_MANAGEMENT'],
+        ),
       ],
     ),
 
@@ -227,6 +235,7 @@ abstract final class AppSidebarRegistry {
       'staff' => l10n.navStaff,
       'menu' => l10n.navMenu,
       'tables' => l10n.navTables,
+      'promotions' => l10n.navPromotions,
       'daily-revenue' => l10n.navDailyRevenue,
       'reports' => l10n.navReports,
       'reference-margin-reports' => l10n.navReferenceMargin,

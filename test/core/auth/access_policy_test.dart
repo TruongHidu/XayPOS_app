@@ -157,4 +157,50 @@ void main() {
     expect(AccessPolicy.canOpenRoute(allowed, '/app/home'), isTrue);
     expect(AccessPolicy.canOpenRoute(denied, '/app/home'), isFalse);
   });
+
+  test('promotion permissions and ORDER_APPLY_PROMOTION enforce feature gate', () {
+    final viewer = makeAppSession(
+      role: UserRole.manager,
+      permissions: const {'PROMOTION_VIEW'},
+      features: const {'ORDER_MANAGEMENT'},
+    );
+    final manager = makeAppSession(
+      role: UserRole.owner,
+      permissions: const {
+        'PROMOTION_VIEW',
+        'PROMOTION_MANAGE',
+        'ORDER_APPLY_PROMOTION',
+      },
+      features: const {'ORDER_MANAGEMENT'},
+    );
+    final noFeature = makeAppSession(
+      role: UserRole.owner,
+      permissions: const {
+        'PROMOTION_VIEW',
+        'PROMOTION_MANAGE',
+        'ORDER_APPLY_PROMOTION',
+      },
+      features: const {},
+    );
+    final cashier = makeAppSession(
+      role: UserRole.cashier,
+      permissions: const {'PROMOTION_VIEW', 'ORDER_APPLY_PROMOTION'},
+      features: const {'ORDER_MANAGEMENT'},
+    );
+
+    expect(AccessPolicy.canPromotions(viewer, 'PROMOTION_VIEW'), isTrue);
+    expect(AccessPolicy.canPromotions(viewer, 'PROMOTION_MANAGE'), isFalse);
+    expect(AccessPolicy.canOpenRoute(viewer, '/app/promotions'), isTrue);
+    expect(AccessPolicy.canOpenRoute(viewer, '/app/home'), isTrue);
+
+    expect(AccessPolicy.canPromotions(manager, 'PROMOTION_MANAGE'), isTrue);
+    expect(AccessPolicy.canOrders(manager, 'ORDER_APPLY_PROMOTION'), isTrue);
+
+    expect(AccessPolicy.canPromotions(noFeature, 'PROMOTION_VIEW'), isFalse);
+    expect(AccessPolicy.canOrders(noFeature, 'ORDER_APPLY_PROMOTION'), isFalse);
+    expect(AccessPolicy.canOpenRoute(noFeature, '/app/promotions'), isFalse);
+
+    expect(AccessPolicy.canPromotions(cashier, 'PROMOTION_VIEW'), isFalse);
+    expect(AccessPolicy.canOrders(cashier, 'ORDER_APPLY_PROMOTION'), isFalse);
+  });
 }

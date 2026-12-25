@@ -10139,4 +10139,503 @@ class AppLocalizationsEn extends AppLocalizations {
   String paymentGroupCurrencyLockedHint(String currency) {
     return 'Only orders in $currency can be combined.';
   }
+
+  @override
+  String get navPromotions => 'Promotions';
+
+  @override
+  String get errInvalidPromotionDateRange =>
+      'End date cannot be earlier than start date.';
+
+  @override
+  String get errInvalidPromotionDiscountConfig =>
+      'Invalid discount configuration. Percentage must be between 0 and 100, and fixed-amount discounts cannot specify a maximum cap.';
+
+  @override
+  String get errPromotionNotFound => 'Promotion not found.';
+
+  @override
+  String get errPromotionCodeAlreadyExists =>
+      'Promotion code already exists in this restaurant.';
+
+  @override
+  String get errPromotionUsageLimitBelowUsed =>
+      'New usage limit cannot be lower than the number of times already used.';
+
+  @override
+  String get errPromotionArchived =>
+      'Archived promotions cannot be edited or reactivated.';
+
+  @override
+  String get errPromotionNotActive => 'This promotion is paused or archived.';
+
+  @override
+  String get errPromotionNotStarted => 'This promotion has not started yet.';
+
+  @override
+  String get errPromotionExpired => 'This promotion has expired.';
+
+  @override
+  String get errPromotionQuotaExhausted =>
+      'This promotion has reached its usage limit.';
+
+  @override
+  String get errPromotionMinOrderNotMet =>
+      'Order subtotal has not met the minimum amount for this promotion.';
+
+  @override
+  String get errPromotionDiscountExceedsOrderTotal =>
+      'Discount equals or exceeds the order total (payable total must remain above 0).';
+
+  @override
+  String get errOrderAlreadyHasPromotion =>
+      'This order already has a promotion applied. Remove it before applying another.';
+
+  @override
+  String get errOrderHasNoPromotion =>
+      'This order has no applied promotion to remove.';
+
+  @override
+  String get errOrderNotPromotable =>
+      'Paid, completed, or cancelled orders cannot change promotions.';
+
+  @override
+  String get errConcurrentPromotionUpdate =>
+      'This promotion was updated elsewhere. Reload to get the latest version.';
+
+  @override
+  String get promotionErrInvalidResponse =>
+      'Invalid promotion data returned by server. Please reload.';
+
+  @override
+  String get promotionErrAccessChanged =>
+      'Promotion access permissions just changed.';
+
+  @override
+  String get promotionNoViewPermission =>
+      'You do not have permission to view promotions.';
+
+  @override
+  String get promotionSearchHint => 'Search by promotion code or name…';
+
+  @override
+  String get promotionFilterTitle => 'Filter promotions';
+
+  @override
+  String get promotionFilterStatus => 'Configured status';
+
+  @override
+  String get promotionFilterDiscountType => 'Discount type';
+
+  @override
+  String get promotionFilterActiveOnDate => 'Active on date';
+
+  @override
+  String get promotionFilterPickDate => 'Choose effective date';
+
+  @override
+  String get promotionFilterAnyDate => 'Any date';
+
+  @override
+  String get promotionFilterSortBy => 'Sort by';
+
+  @override
+  String get promotionFilterDirection => 'Order';
+
+  @override
+  String get promotionSortStartDate => 'Start date';
+
+  @override
+  String get promotionSortEndDate => 'End date';
+
+  @override
+  String get promotionSortCreatedAt => 'Created date';
+
+  @override
+  String get promotionSortUpdatedAt => 'Updated date';
+
+  @override
+  String get promotionSortCode => 'Promotion code';
+
+  @override
+  String get promotionSortName => 'Promotion name';
+
+  @override
+  String get promotionSortDesc => 'Descending';
+
+  @override
+  String get promotionSortAsc => 'Ascending';
+
+  @override
+  String get promotionFilterAll => 'All';
+
+  @override
+  String get promotionStatusActive => 'Active';
+
+  @override
+  String get promotionStatusPaused => 'Paused';
+
+  @override
+  String get promotionStatusArchived => 'Archived';
+
+  @override
+  String get promotionEffectiveScheduled => 'Scheduled';
+
+  @override
+  String get promotionEffectiveRunning => 'Running';
+
+  @override
+  String get promotionEffectiveExhausted => 'Exhausted';
+
+  @override
+  String get promotionEffectiveExpired => 'Expired';
+
+  @override
+  String get promotionEffectivePaused => 'Paused';
+
+  @override
+  String get promotionEffectiveArchived => 'Archived';
+
+  @override
+  String get promotionDiscountTypePercentage => 'Percentage';
+
+  @override
+  String get promotionDiscountTypeFixedAmount => 'Fixed amount';
+
+  @override
+  String get promotionCreateTitle => 'Create promotion';
+
+  @override
+  String get promotionEditTitle => 'Edit promotion';
+
+  @override
+  String get promotionDetailTitle => 'Promotion details';
+
+  @override
+  String get promotionCreateTooltip => 'Create promotion';
+
+  @override
+  String get promotionSaveSuccess => 'Promotion saved.';
+
+  @override
+  String get promotionCreateSuccess => 'Promotion created.';
+
+  @override
+  String get promotionStatusUpdateSuccess => 'Promotion status updated.';
+
+  @override
+  String get promotionEmptyTitle => 'No promotions yet';
+
+  @override
+  String get promotionEmptyHint =>
+      'Create your first promotion to offer discounts on POS orders.';
+
+  @override
+  String get promotionEmptyFilteredTitle => 'No matching promotions';
+
+  @override
+  String get promotionEmptyFilteredHint =>
+      'Try a different keyword or clear some filters.';
+
+  @override
+  String promotionEndOfList(int count) {
+    return 'Showing $count promotions';
+  }
+
+  @override
+  String get promotionFieldCode => 'Promotion code *';
+
+  @override
+  String get promotionFieldCodeHint => 'e.g. SALE15, GRAND_OPENING';
+
+  @override
+  String get promotionFieldCodeHelper =>
+      '2–50 characters: A-Z, 0-9, _ or - (auto-uppercased).';
+
+  @override
+  String get promotionFieldCodeLockedHelper =>
+      'Promotion code cannot be changed after creation.';
+
+  @override
+  String get promotionFieldName => 'Promotion name *';
+
+  @override
+  String get promotionFieldNameHint => 'e.g. 15% off up to 50k';
+
+  @override
+  String get promotionFieldDescription => 'Description';
+
+  @override
+  String get promotionFieldDescriptionHint =>
+      'Eligibility terms or internal notes';
+
+  @override
+  String get promotionFieldDiscountType => 'Discount type';
+
+  @override
+  String get promotionFieldDiscountPercent => 'Discount percentage (%) *';
+
+  @override
+  String get promotionFieldDiscountAmount => 'Discount amount *';
+
+  @override
+  String get promotionFieldMaxDiscount => 'Max discount (optional)';
+
+  @override
+  String get promotionFieldMaxDiscountHelper =>
+      'Leave blank for no maximum cap.';
+
+  @override
+  String get promotionFieldMinOrder => 'Minimum order amount';
+
+  @override
+  String get promotionFieldMinOrderHelper =>
+      'Leave blank or 0 to apply to any order.';
+
+  @override
+  String get promotionFieldStartDate => 'Start date *';
+
+  @override
+  String get promotionFieldEndDate => 'End date *';
+
+  @override
+  String get promotionFieldUsageLimit => 'Usage limit (optional)';
+
+  @override
+  String get promotionFieldUsageLimitHelper =>
+      'Leave blank for unlimited uses.';
+
+  @override
+  String promotionFieldUsageLimitUsedHelper(int used) {
+    return '$used used so far. Limit must be at least $used.';
+  }
+
+  @override
+  String get promotionValCodeRequired => 'Please enter a promotion code.';
+
+  @override
+  String get promotionValCodeFormat =>
+      'Code must be 2–50 characters using only A-Z, 0-9, _ and -.';
+
+  @override
+  String get promotionValNameRequired => 'Please enter a promotion name.';
+
+  @override
+  String get promotionValNameTooLong =>
+      'Promotion name must be at most 150 characters.';
+
+  @override
+  String get promotionValDescriptionTooLong =>
+      'Description must be at most 500 characters.';
+
+  @override
+  String get promotionValPercentRange =>
+      'Percentage must be greater than 0 and less than 100.';
+
+  @override
+  String get promotionValAmountPositive =>
+      'Discount amount must be greater than 0.';
+
+  @override
+  String get promotionValMaxDiscountPositive =>
+      'Maximum discount must be greater than 0.';
+
+  @override
+  String get promotionValMaxDiscountForbidden =>
+      'Fixed-amount discounts cannot have a maximum discount cap.';
+
+  @override
+  String get promotionValMinOrderNonNegative =>
+      'Minimum order amount cannot be negative.';
+
+  @override
+  String get promotionValDateRange =>
+      'End date must be on or after start date.';
+
+  @override
+  String get promotionValUsageLimitMin =>
+      'Usage limit must be an integer of at least 1.';
+
+  @override
+  String promotionValUsageLimitBelowUsed(int used) {
+    return 'Limit cannot be less than $used already used.';
+  }
+
+  @override
+  String promotionSummaryPercent(String percent) {
+    return '$percent% off';
+  }
+
+  @override
+  String promotionSummaryPercentCapped(String percent, String cap) {
+    return '$percent% off (max $cap)';
+  }
+
+  @override
+  String promotionSummaryFixed(String amount) {
+    return '$amount off';
+  }
+
+  @override
+  String promotionMinOrderTag(String amount) {
+    return 'Min. order $amount';
+  }
+
+  @override
+  String get promotionNoMinOrder => 'No minimum order';
+
+  @override
+  String promotionUsageLimited(int used, int limit, int remaining) {
+    return 'Used $used/$limit · $remaining left';
+  }
+
+  @override
+  String promotionUsageUnlimited(int used) {
+    return 'Used $used · Unlimited';
+  }
+
+  @override
+  String promotionRemainingCount(int remaining) {
+    return '$remaining left';
+  }
+
+  @override
+  String get promotionUnlimitedShort => 'Unlimited';
+
+  @override
+  String promotionDateRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String get promotionActionViewDetail => 'View details';
+
+  @override
+  String get promotionActionEdit => 'Edit';
+
+  @override
+  String get promotionActionPause => 'Pause';
+
+  @override
+  String get promotionActionActivate => 'Reactivate';
+
+  @override
+  String get promotionActionArchive => 'Archive';
+
+  @override
+  String get promotionConfirmPauseTitle => 'Pause promotion?';
+
+  @override
+  String promotionConfirmPauseMessage(String name, String code) {
+    return '\"$name\" ($code) will stop applying to new orders until reactivated.';
+  }
+
+  @override
+  String get promotionConfirmActivateTitle => 'Reactivate promotion?';
+
+  @override
+  String promotionConfirmActivateMessage(String name, String code) {
+    return '\"$name\" ($code) will become active again within its date range and remaining quota.';
+  }
+
+  @override
+  String get promotionConfirmArchiveTitle => 'Archive promotion?';
+
+  @override
+  String promotionConfirmArchiveMessage(String name, String code) {
+    return '\"$name\" ($code) will be archived. Once archived, it cannot be edited or reactivated.';
+  }
+
+  @override
+  String get promotionDetailSectionRules => 'Discount rules';
+
+  @override
+  String get promotionDetailSectionSchedule => 'Schedule & Quota';
+
+  @override
+  String get promotionDetailSectionAudit => 'Audit trail';
+
+  @override
+  String get promotionDetailCurrencyLabel => 'Currency';
+
+  @override
+  String get promotionDetailCreatedAt => 'Created at';
+
+  @override
+  String get promotionDetailUpdatedAt => 'Updated at';
+
+  @override
+  String get promotionDetailVersion => 'Version';
+
+  @override
+  String get promotionReloadLatest => 'Reload latest';
+
+  @override
+  String get orderPromotionApplyBtn => 'Apply promotion';
+
+  @override
+  String get orderPromotionRemoveBtn => 'Remove promotion';
+
+  @override
+  String orderPromotionDiscountLabel(String code) {
+    return 'Discount ($code)';
+  }
+
+  @override
+  String get orderPromotionDialogTitle => 'Apply promotion';
+
+  @override
+  String get orderPromotionManualCodeLabel => 'Enter promotion code';
+
+  @override
+  String get orderPromotionManualCodeHint => 'e.g. SALE15';
+
+  @override
+  String get orderPromotionApplyCodeBtn => 'Apply';
+
+  @override
+  String get orderPromotionEligibleSection => 'Eligible promotions';
+
+  @override
+  String get orderPromotionEligibleEmpty =>
+      'No eligible promotions for this order. You can still enter a code manually above.';
+
+  @override
+  String orderPromotionEstimatedSavings(String amount) {
+    return 'Est. savings $amount';
+  }
+
+  @override
+  String orderPromotionApplySuccess(String code) {
+    return 'Applied promotion $code.';
+  }
+
+  @override
+  String get orderPromotionRemoveTitle => 'Remove promotion from order?';
+
+  @override
+  String orderPromotionRemoveMessage(String name, String code) {
+    return 'Promotion \"$name\" ($code) will be removed and the order total will be recalculated.';
+  }
+
+  @override
+  String get orderPromotionRemoveSuccess => 'Removed promotion from order.';
+
+  @override
+  String get orderPromotionOrderChangedNote =>
+      'The order was just updated. Close and reopen to see current eligible promotions.';
+
+  @override
+  String orderPaymentDiscountSummary(String subtotal, String discount) {
+    return 'Subtotal $subtotal · Discount $discount';
+  }
+
+  @override
+  String orderPaymentPromotionSummary(
+    String subtotal,
+    String code,
+    String discount,
+  ) {
+    return 'Subtotal $subtotal · Code $code (-$discount)';
+  }
 }

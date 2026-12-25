@@ -6,6 +6,7 @@ export '../features/menu/presentation/providers/menu_providers.dart';
 export '../features/tables/presentation/providers/tables_providers.dart';
 export '../features/order/presentation/providers/order_providers.dart';
 export '../features/order/presentation/providers/payment_group_providers.dart';
+export '../features/promotions/presentation/providers/promotion_providers.dart';
 export '../features/qr_order/presentation/providers/qr_request_providers.dart';
 export '../features/inventory/presentation/providers/inventory_providers.dart';
 export '../features/inventory/presentation/providers/inventory_low_stock_count_providers.dart';
@@ -19,7 +20,6 @@ export '../features/reports/presentation/providers/report_providers.dart';
 export '../features/reference_margin_reports/presentation/providers/reference_margin_providers.dart';
 export '../features/cashbook/presentation/providers/cashbook_providers.dart';
 
-import '../core/auth/app_session.dart';
 import '../core/auth/session_events.dart';
 import '../core/auth/access_policy.dart';
 import '../core/l10n/locale_controller.dart';
@@ -178,9 +178,8 @@ final authControllerProvider = ChangeNotifierProvider<AuthController>((ref) {
 /// The signed-in session alone. Screens that only need permissions or the
 /// tenant watch this instead of the whole [AuthController], so a login form
 /// state change or a busy flag does not rebuild every mounted screen.
-final currentSessionProvider = Provider<AppSession?>(
-  (ref) => ref.watch(authControllerProvider.select((c) => c.state.session)),
-  name: 'currentSession',
+final currentSessionProvider = authControllerProvider.select(
+  (c) => c.state.session,
 );
 
 // ── Staff Management Providers ─────────────────────────────

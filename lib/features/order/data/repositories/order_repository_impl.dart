@@ -5,6 +5,7 @@ import '../../domain/entities/order_entities.dart';
 import '../../domain/entities/order_item_action.dart';
 import '../../domain/entities/order_inputs.dart';
 import '../../domain/entities/order_payment.dart';
+import '../../domain/entities/order_promotion.dart';
 import '../../domain/entities/order_submission.dart';
 import '../../domain/repositories/order_repository.dart';
 import '../data_sources/order_remote_data_source.dart';
@@ -123,4 +124,18 @@ class OrderRepositoryImpl implements OrderRepository {
   @override
   Future<Result<OrderDetail>> markAllServed(String id, int version) =>
       _result(() => remote.markAllServed(id, version));
+  @override
+  Future<Result<List<EligibleOrderPromotion>>> listEligiblePromotions(
+    String id,
+  ) => _result(() => remote.listEligiblePromotions(id));
+  @override
+  Future<Result<OrderDetail>> applyPromotion(
+    String id,
+    ApplyOrderPromotionInput input,
+  ) => _result(() => remote.applyPromotion(id, input));
+  @override
+  Future<Result<OrderDetail>> removePromotion(
+    String id,
+    int expectedVersion,
+  ) => _result(() => remote.removePromotion(id, expectedVersion));
 }

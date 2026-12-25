@@ -6,6 +6,7 @@ import '../../../../core/result/result.dart';
 import '../../domain/entities/order_entities.dart';
 import '../../domain/entities/order_item_action.dart';
 import '../../domain/entities/order_inputs.dart';
+import '../../domain/entities/order_promotion.dart';
 import '../../domain/policies/order_access_policy.dart';
 import '../../domain/policies/order_validation.dart';
 import '../../domain/use_cases/order_use_cases.dart';
@@ -25,6 +26,8 @@ class OrderDetailController extends OrderController {
     required this.cancelLine,
     required this.cancelOrder,
     this.transitionOrderItem,
+    this.applyOrderPromotion,
+    this.removeOrderPromotion,
     this.externalBlocked,
   }) {
     events.addListener(_event);
@@ -38,6 +41,8 @@ class OrderDetailController extends OrderController {
   final CancelOrderItem cancelLine;
   final CancelOrder cancelOrder;
   final TransitionOrderItem? transitionOrderItem;
+  final ApplyOrderPromotion? applyOrderPromotion;
+  final RemoveOrderPromotion? removeOrderPromotion;
   final bool Function()? externalBlocked;
   OrderDetail? order;
   Failure? failure;
@@ -70,6 +75,21 @@ class OrderDetailController extends OrderController {
       !blocked &&
       !requiresVerification &&
       OrderAccessPolicy.canCancel(order!, can('ORDER_CANCEL'));
+  bool get canApplyPromotion =>
+      applyOrderPromotion != null &&
+      order != null &&
+      !blocked &&
+      !requiresVerification &&
+      OrderAccessPolicy.canApplyPromotion(order!, can('ORDER_APPLY_PROMOTION'));
+  bool get canRemovePromotion =>
+      removeOrderPromotion != null &&
+      order != null &&
+      !blocked &&
+      !requiresVerification &&
+      OrderAccessPolicy.canRemovePromotion(
+        order!,
+        can('ORDER_APPLY_PROMOTION'),
+      );
   bool lineCancellable(OrderLine line) =>
       order != null &&
       !blocked &&
@@ -216,6 +236,7 @@ class OrderDetailController extends OrderController {
     Future<Result<OrderDetail>> Function() call, {
     Map<String, String> errors = const {},
     bool Function()? allowed,
+    bool Function(Failure)? retainOnOrderFailure,
   }) async {
     bool authorized() => current && (allowed?.call() ?? can(permission));
     if (!authorized() || order == null) {
@@ -263,12 +284,15 @@ class OrderDetailController extends OrderController {
           failure = null;
           events.emit(value.id, value.summary.tableSessionId, source: this);
         case Error(failure: final f):
-          failure = f;
-          requiresVerification =
-              f.isNetwork ||
-              f.type == FailureType.internal ||
-              f.type == FailureType.conflict ||
-              f.type == FailureType.notFound;
+          final affectsOrder = retainOnOrderFailure?.call(f) ?? true;
+          if (affectsOrder) {
+            failure = f;
+            requiresVerification =
+                f.isNetwork ||
+                f.type == FailureType.internal ||
+                f.type == FailureType.conflict ||
+                f.type == FailureType.notFound;
+          }
       }
       return response;
     } finally {
@@ -351,6 +375,47 @@ class OrderDetailController extends OrderController {
       version,
       () => cancelLine(id, lineId, version, reason),
       errors: _reason(reason),
+    );
+  }
+
+  static const _promotionRuleRejectionCodes = {
+    'PROMOTION_NOT_FOUND',
+    'PROMOTION_ARCHIVED',
+    'PROMOTION_NOT_ACTIVE',
+    'PROMOTION_NOT_STARTED',
+    'PROMOTION_EXPIRED',
+    'PROMOTION_QUOTA_EXHAUSTED',
+    'PROMOTION_MIN_ORDER_NOT_MET',
+    'PROMOTION_DISCOUNT_EXCEEDS_ORDER_TOTAL',
+  };
+
+  Future<Result<OrderDetail>> applyPromotion(ApplyOrderPromotionInput input) {
+    if (!canApplyPromotion) return Future.value(Error(OrderController.denied));
+    final hasId = input.promotionId != null && input.promotionId!.isNotEmpty;
+    final hasCode = input.code != null && input.code!.isNotEmpty;
+    if (hasId == hasCode) {
+      return Future.value(
+        Error(
+          OrderController.invalid({'code': currentL10n.promotionValCodeRequired}),
+        ),
+      );
+    }
+    return _mutate(
+      'ORDER_APPLY_PROMOTION',
+      input.expectedVersion,
+      () => applyOrderPromotion!(id, input),
+      retainOnOrderFailure: (f) =>
+          f.type != FailureType.validation &&
+          !_promotionRuleRejectionCodes.contains(f.code),
+    );
+  }
+
+  Future<Result<OrderDetail>> removePromotion(int expectedVersion) {
+    if (!canRemovePromotion) return Future.value(Error(OrderController.denied));
+    return _mutate(
+      'ORDER_APPLY_PROMOTION',
+      expectedVersion,
+      () => removeOrderPromotion!(id, expectedVersion),
     );
   }
 

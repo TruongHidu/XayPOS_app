@@ -3,6 +3,7 @@ import '../entities/order_entities.dart';
 import '../entities/order_item_action.dart';
 import '../entities/order_inputs.dart';
 import '../entities/order_payment.dart';
+import '../entities/order_promotion.dart';
 import '../entities/order_submission.dart';
 import '../entities/order_transfer_qr.dart';
 import '../repositories/order_repository.dart';
@@ -153,4 +154,27 @@ class MarkAllOrderItemsServed {
   final OrderRepository repository;
   Future<Result<OrderDetail>> call(String id, int version) =>
       repository.markAllServed(id, version);
+}
+
+class GetEligibleOrderPromotions {
+  const GetEligibleOrderPromotions(this.repository);
+  final OrderRepository repository;
+  Future<Result<List<EligibleOrderPromotion>>> call(String id) =>
+      repository.listEligiblePromotions(id);
+}
+
+class ApplyOrderPromotion {
+  const ApplyOrderPromotion(this.repository);
+  final OrderRepository repository;
+  Future<Result<OrderDetail>> call(
+    String id,
+    ApplyOrderPromotionInput input,
+  ) => repository.applyPromotion(id, input);
+}
+
+class RemoveOrderPromotion {
+  const RemoveOrderPromotion(this.repository);
+  final OrderRepository repository;
+  Future<Result<OrderDetail>> call(String id, int expectedVersion) =>
+      repository.removePromotion(id, expectedVersion);
 }

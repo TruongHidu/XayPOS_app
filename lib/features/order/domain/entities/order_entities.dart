@@ -1,4 +1,5 @@
 import '../../../menu/domain/entities/menu_price.dart';
+import 'order_promotion.dart';
 import 'order_quantity.dart';
 
 enum ServiceType {
@@ -86,6 +87,7 @@ class OrderDetail {
     required this.completedAt,
     required this.cancelledAt,
     required this.cancelReason,
+    this.appliedPromotion,
     required List<OrderLine> items,
   }) : items = List.unmodifiable(items);
   final OrderSummary summary;
@@ -95,6 +97,7 @@ class OrderDetail {
       taxAmount,
       serviceChargeAmount;
   final DateTime? confirmedAt, completedAt, cancelledAt;
+  final AppliedOrderPromotion? appliedPromotion;
   final List<OrderLine> items;
   String get id => summary.id;
   int get version => summary.version;

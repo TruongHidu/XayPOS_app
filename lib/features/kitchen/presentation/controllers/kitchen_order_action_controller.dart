@@ -64,10 +64,13 @@ class KitchenOrderActionController extends KitchenController {
       row.itemStatus == action.source &&
       _fresh(row);
 
-  bool canReject(KitchenQueueItem row) =>
+  bool showReject(KitchenQueueItem row) =>
       can('KITCHEN_VIEW') &&
       can('KITCHEN_REJECT_ITEM') &&
-      _unfinished(row) &&
+      _unfinished(row);
+
+  bool canReject(KitchenQueueItem row) =>
+      showReject(row) &&
       _fresh(row);
 
   static bool _unfinished(KitchenQueueItem row) =>
@@ -136,7 +139,7 @@ class KitchenOrderActionController extends KitchenController {
       return await _post(s, intent);
     } finally {
       _release(s, intent.orderId);
-      if (current) unawaited(display.refresh());
+      if (current) unawaited(display.refresh(silent: true));
     }
   }
 
@@ -417,7 +420,7 @@ class KitchenOrderActionController extends KitchenController {
           : Success(latest);
     } finally {
       _release(s, id);
-      if (current) unawaited(display.refresh());
+      if (current) unawaited(display.refresh(silent: true));
     }
   }
 

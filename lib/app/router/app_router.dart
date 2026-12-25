@@ -252,6 +252,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             _shellPage(state, const AppShell(initialSection: 'tables')),
       ),
       GoRoute(
+        path: AppRoutes.promotions,
+        pageBuilder: (context, state) =>
+            _shellPage(state, const AppShell(initialSection: 'promotions')),
+      ),
+      GoRoute(
         path: AppRoutes.menu,
         pageBuilder: (context, state) =>
             _shellPage(state, const AppShell(initialSection: 'menu')),

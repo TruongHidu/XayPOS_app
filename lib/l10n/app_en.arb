@@ -6136,5 +6136,318 @@
         "type": "String"
       }
     }
+  },
+  "navPromotions": "Promotions",
+  "errInvalidPromotionDateRange": "End date cannot be earlier than start date.",
+  "errInvalidPromotionDiscountConfig": "Invalid discount configuration. Percentage must be between 0 and 100, and fixed-amount discounts cannot specify a maximum cap.",
+  "errPromotionNotFound": "Promotion not found.",
+  "errPromotionCodeAlreadyExists": "Promotion code already exists in this restaurant.",
+  "errPromotionUsageLimitBelowUsed": "New usage limit cannot be lower than the number of times already used.",
+  "errPromotionArchived": "Archived promotions cannot be edited or reactivated.",
+  "errPromotionNotActive": "This promotion is paused or archived.",
+  "errPromotionNotStarted": "This promotion has not started yet.",
+  "errPromotionExpired": "This promotion has expired.",
+  "errPromotionQuotaExhausted": "This promotion has reached its usage limit.",
+  "errPromotionMinOrderNotMet": "Order subtotal has not met the minimum amount for this promotion.",
+  "errPromotionDiscountExceedsOrderTotal": "Discount equals or exceeds the order total (payable total must remain above 0).",
+  "errOrderAlreadyHasPromotion": "This order already has a promotion applied. Remove it before applying another.",
+  "errOrderHasNoPromotion": "This order has no applied promotion to remove.",
+  "errOrderNotPromotable": "Paid, completed, or cancelled orders cannot change promotions.",
+  "errConcurrentPromotionUpdate": "This promotion was updated elsewhere. Reload to get the latest version.",
+  "promotionErrInvalidResponse": "Invalid promotion data returned by server. Please reload.",
+  "promotionErrAccessChanged": "Promotion access permissions just changed.",
+  "promotionNoViewPermission": "You do not have permission to view promotions.",
+  "promotionSearchHint": "Search by promotion code or name…",
+  "promotionFilterTitle": "Filter promotions",
+  "promotionFilterStatus": "Configured status",
+  "promotionFilterDiscountType": "Discount type",
+  "promotionFilterActiveOnDate": "Active on date",
+  "promotionFilterPickDate": "Choose effective date",
+  "promotionFilterAnyDate": "Any date",
+  "promotionFilterSortBy": "Sort by",
+  "promotionFilterDirection": "Order",
+  "promotionSortStartDate": "Start date",
+  "promotionSortEndDate": "End date",
+  "promotionSortCreatedAt": "Created date",
+  "promotionSortUpdatedAt": "Updated date",
+  "promotionSortCode": "Promotion code",
+  "promotionSortName": "Promotion name",
+  "promotionSortDesc": "Descending",
+  "promotionSortAsc": "Ascending",
+  "promotionFilterAll": "All",
+  "promotionStatusActive": "Active",
+  "promotionStatusPaused": "Paused",
+  "promotionStatusArchived": "Archived",
+  "promotionEffectiveScheduled": "Scheduled",
+  "promotionEffectiveRunning": "Running",
+  "promotionEffectiveExhausted": "Exhausted",
+  "promotionEffectiveExpired": "Expired",
+  "promotionEffectivePaused": "Paused",
+  "promotionEffectiveArchived": "Archived",
+  "promotionDiscountTypePercentage": "Percentage",
+  "promotionDiscountTypeFixedAmount": "Fixed amount",
+  "promotionCreateTitle": "Create promotion",
+  "promotionEditTitle": "Edit promotion",
+  "promotionDetailTitle": "Promotion details",
+  "promotionCreateTooltip": "Create promotion",
+  "promotionSaveSuccess": "Promotion saved.",
+  "promotionCreateSuccess": "Promotion created.",
+  "promotionStatusUpdateSuccess": "Promotion status updated.",
+  "promotionEmptyTitle": "No promotions yet",
+  "promotionEmptyHint": "Create your first promotion to offer discounts on POS orders.",
+  "promotionEmptyFilteredTitle": "No matching promotions",
+  "promotionEmptyFilteredHint": "Try a different keyword or clear some filters.",
+  "promotionEndOfList": "Showing {count} promotions",
+  "@promotionEndOfList": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "promotionFieldCode": "Promotion code *",
+  "promotionFieldCodeHint": "e.g. SALE15, GRAND_OPENING",
+  "promotionFieldCodeHelper": "2–50 characters: A-Z, 0-9, _ or - (auto-uppercased).",
+  "promotionFieldCodeLockedHelper": "Promotion code cannot be changed after creation.",
+  "promotionFieldName": "Promotion name *",
+  "promotionFieldNameHint": "e.g. 15% off up to 50k",
+  "promotionFieldDescription": "Description",
+  "promotionFieldDescriptionHint": "Eligibility terms or internal notes",
+  "promotionFieldDiscountType": "Discount type",
+  "promotionFieldDiscountPercent": "Discount percentage (%) *",
+  "promotionFieldDiscountAmount": "Discount amount *",
+  "promotionFieldMaxDiscount": "Max discount (optional)",
+  "promotionFieldMaxDiscountHelper": "Leave blank for no maximum cap.",
+  "promotionFieldMinOrder": "Minimum order amount",
+  "promotionFieldMinOrderHelper": "Leave blank or 0 to apply to any order.",
+  "promotionFieldStartDate": "Start date *",
+  "promotionFieldEndDate": "End date *",
+  "promotionFieldUsageLimit": "Usage limit (optional)",
+  "promotionFieldUsageLimitHelper": "Leave blank for unlimited uses.",
+  "promotionFieldUsageLimitUsedHelper": "{used} used so far. Limit must be at least {used}.",
+  "@promotionFieldUsageLimitUsedHelper": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      }
+    }
+  },
+  "promotionValCodeRequired": "Please enter a promotion code.",
+  "promotionValCodeFormat": "Code must be 2–50 characters using only A-Z, 0-9, _ and -.",
+  "promotionValNameRequired": "Please enter a promotion name.",
+  "promotionValNameTooLong": "Promotion name must be at most 150 characters.",
+  "promotionValDescriptionTooLong": "Description must be at most 500 characters.",
+  "promotionValPercentRange": "Percentage must be greater than 0 and less than 100.",
+  "promotionValAmountPositive": "Discount amount must be greater than 0.",
+  "promotionValMaxDiscountPositive": "Maximum discount must be greater than 0.",
+  "promotionValMaxDiscountForbidden": "Fixed-amount discounts cannot have a maximum discount cap.",
+  "promotionValMinOrderNonNegative": "Minimum order amount cannot be negative.",
+  "promotionValDateRange": "End date must be on or after start date.",
+  "promotionValUsageLimitMin": "Usage limit must be an integer of at least 1.",
+  "promotionValUsageLimitBelowUsed": "Limit cannot be less than {used} already used.",
+  "@promotionValUsageLimitBelowUsed": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      }
+    }
+  },
+  "promotionSummaryPercent": "{percent}% off",
+  "@promotionSummaryPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionSummaryPercentCapped": "{percent}% off (max {cap})",
+  "@promotionSummaryPercentCapped": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionSummaryFixed": "{amount} off",
+  "@promotionSummaryFixed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionMinOrderTag": "Min. order {amount}",
+  "@promotionMinOrderTag": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionNoMinOrder": "No minimum order",
+  "promotionUsageLimited": "Used {used}/{limit} · {remaining} left",
+  "@promotionUsageLimited": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "promotionUsageUnlimited": "Used {used} · Unlimited",
+  "@promotionUsageUnlimited": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      }
+    }
+  },
+  "promotionRemainingCount": "{remaining} left",
+  "@promotionRemainingCount": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "promotionUnlimitedShort": "Unlimited",
+  "promotionDateRange": "{start} – {end}",
+  "@promotionDateRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionActionViewDetail": "View details",
+  "promotionActionEdit": "Edit",
+  "promotionActionPause": "Pause",
+  "promotionActionActivate": "Reactivate",
+  "promotionActionArchive": "Archive",
+  "promotionConfirmPauseTitle": "Pause promotion?",
+  "promotionConfirmPauseMessage": "\"{name}\" ({code}) will stop applying to new orders until reactivated.",
+  "@promotionConfirmPauseMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionConfirmActivateTitle": "Reactivate promotion?",
+  "promotionConfirmActivateMessage": "\"{name}\" ({code}) will become active again within its date range and remaining quota.",
+  "@promotionConfirmActivateMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionConfirmArchiveTitle": "Archive promotion?",
+  "promotionConfirmArchiveMessage": "\"{name}\" ({code}) will be archived. Once archived, it cannot be edited or reactivated.",
+  "@promotionConfirmArchiveMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionDetailSectionRules": "Discount rules",
+  "promotionDetailSectionSchedule": "Schedule & Quota",
+  "promotionDetailSectionAudit": "Audit trail",
+  "promotionDetailCurrencyLabel": "Currency",
+  "promotionDetailCreatedAt": "Created at",
+  "promotionDetailUpdatedAt": "Updated at",
+  "promotionDetailVersion": "Version",
+  "promotionReloadLatest": "Reload latest",
+  "orderPromotionApplyBtn": "Apply promotion",
+  "orderPromotionRemoveBtn": "Remove promotion",
+  "orderPromotionDiscountLabel": "Discount ({code})",
+  "@orderPromotionDiscountLabel": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPromotionDialogTitle": "Apply promotion",
+  "orderPromotionManualCodeLabel": "Enter promotion code",
+  "orderPromotionManualCodeHint": "e.g. SALE15",
+  "orderPromotionApplyCodeBtn": "Apply",
+  "orderPromotionEligibleSection": "Eligible promotions",
+  "orderPromotionEligibleEmpty": "No eligible promotions for this order. You can still enter a code manually above.",
+  "orderPromotionEstimatedSavings": "Est. savings {amount}",
+  "@orderPromotionEstimatedSavings": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPromotionApplySuccess": "Applied promotion {code}.",
+  "@orderPromotionApplySuccess": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPromotionRemoveTitle": "Remove promotion from order?",
+  "orderPromotionRemoveMessage": "Promotion \"{name}\" ({code}) will be removed and the order total will be recalculated.",
+  "@orderPromotionRemoveMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPromotionRemoveSuccess": "Removed promotion from order.",
+  "orderPromotionOrderChangedNote": "The order was just updated. Close and reopen to see current eligible promotions.",
+  "orderPaymentDiscountSummary": "Subtotal {subtotal} · Discount {discount}",
+  "@orderPaymentDiscountSummary": {
+    "placeholders": {
+      "subtotal": {
+        "type": "String"
+      },
+      "discount": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPaymentPromotionSummary": "Subtotal {subtotal} · Code {code} (-{discount})",
+  "@orderPaymentPromotionSummary": {
+    "placeholders": {
+      "subtotal": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      },
+      "discount": {
+        "type": "String"
+      }
+    }
   }
 }

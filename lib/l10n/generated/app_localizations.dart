@@ -17230,6 +17230,850 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chỉ chọn được các đơn cùng loại tiền tệ ({currency}).'**
   String paymentGroupCurrencyLockedHint(String currency);
+
+  /// No description provided for @navPromotions.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khuyến mãi'**
+  String get navPromotions;
+
+  /// No description provided for @errInvalidPromotionDateRange.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày kết thúc không được nhỏ hơn ngày bắt đầu.'**
+  String get errInvalidPromotionDateRange;
+
+  /// No description provided for @errInvalidPromotionDiscountConfig.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cấu hình giảm giá không hợp lệ. Phần trăm phải nằm trong khoảng (0, 100) và giảm thẳng tiền không được đặt mức giảm tối đa.'**
+  String get errInvalidPromotionDiscountConfig;
+
+  /// No description provided for @errPromotionNotFound.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tìm thấy chương trình khuyến mãi.'**
+  String get errPromotionNotFound;
+
+  /// No description provided for @errPromotionCodeAlreadyExists.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã khuyến mãi đã tồn tại trong nhà hàng.'**
+  String get errPromotionCodeAlreadyExists;
+
+  /// No description provided for @errPromotionUsageLimitBelowUsed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giới hạn số lượt mới không được nhỏ hơn số lượt đã sử dụng.'**
+  String get errPromotionUsageLimitBelowUsed;
+
+  /// No description provided for @errPromotionArchived.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình khuyến mãi đã lưu trữ, không thể sửa hoặc kích hoạt lại.'**
+  String get errPromotionArchived;
+
+  /// No description provided for @errPromotionNotActive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình khuyến mãi đang tạm dừng hoặc đã lưu trữ.'**
+  String get errPromotionNotActive;
+
+  /// No description provided for @errPromotionNotStarted.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình khuyến mãi chưa đến ngày áp dụng.'**
+  String get errPromotionNotStarted;
+
+  /// No description provided for @errPromotionExpired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình khuyến mãi đã hết hạn.'**
+  String get errPromotionExpired;
+
+  /// No description provided for @errPromotionQuotaExhausted.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình khuyến mãi đã hết lượt sử dụng.'**
+  String get errPromotionQuotaExhausted;
+
+  /// No description provided for @errPromotionMinOrderNotMet.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giá trị đơn hàng chưa đạt mức tối thiểu để áp dụng khuyến mãi.'**
+  String get errPromotionMinOrderNotMet;
+
+  /// No description provided for @errPromotionDiscountExceedsOrderTotal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mức giảm lớn hơn hoặc bằng tổng đơn hàng (tổng thanh toán phải lớn hơn 0).'**
+  String get errPromotionDiscountExceedsOrderTotal;
+
+  /// No description provided for @errOrderAlreadyHasPromotion.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đơn hàng đã áp một khuyến mãi. Vui lòng gỡ khuyến mãi hiện tại trước khi áp mã khác.'**
+  String get errOrderAlreadyHasPromotion;
+
+  /// No description provided for @errOrderHasNoPromotion.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đơn hàng hiện chưa có khuyến mãi nào để gỡ.'**
+  String get errOrderHasNoPromotion;
+
+  /// No description provided for @errOrderNotPromotable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đơn hàng đã thanh toán, hoàn tất hoặc đã hủy nên không thể thay đổi khuyến mãi.'**
+  String get errOrderNotPromotable;
+
+  /// No description provided for @errConcurrentPromotionUpdate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình khuyến mãi vừa được cập nhật ở nơi khác. Vui lòng tải lại để xem bản mới nhất.'**
+  String get errConcurrentPromotionUpdate;
+
+  /// No description provided for @promotionErrInvalidResponse.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dữ liệu khuyến mãi trả về không hợp lệ. Vui lòng tải lại.'**
+  String get promotionErrInvalidResponse;
+
+  /// No description provided for @promotionErrAccessChanged.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quyền truy cập khuyến mãi vừa thay đổi.'**
+  String get promotionErrAccessChanged;
+
+  /// No description provided for @promotionNoViewPermission.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn không có quyền xem chương trình khuyến mãi.'**
+  String get promotionNoViewPermission;
+
+  /// No description provided for @promotionSearchHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm theo mã hoặc tên khuyến mãi…'**
+  String get promotionSearchHint;
+
+  /// No description provided for @promotionFilterTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lọc khuyến mãi'**
+  String get promotionFilterTitle;
+
+  /// No description provided for @promotionFilterStatus.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trạng thái cấu hình'**
+  String get promotionFilterStatus;
+
+  /// No description provided for @promotionFilterDiscountType.
+  ///
+  /// In vi, this message translates to:
+  /// **'Loại giảm giá'**
+  String get promotionFilterDiscountType;
+
+  /// No description provided for @promotionFilterActiveOnDate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hiệu lực vào ngày'**
+  String get promotionFilterActiveOnDate;
+
+  /// No description provided for @promotionFilterPickDate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn ngày kiểm tra hiệu lực'**
+  String get promotionFilterPickDate;
+
+  /// No description provided for @promotionFilterAnyDate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mọi ngày'**
+  String get promotionFilterAnyDate;
+
+  /// No description provided for @promotionFilterSortBy.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sắp xếp theo'**
+  String get promotionFilterSortBy;
+
+  /// No description provided for @promotionFilterDirection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thứ tự'**
+  String get promotionFilterDirection;
+
+  /// No description provided for @promotionSortStartDate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày bắt đầu'**
+  String get promotionSortStartDate;
+
+  /// No description provided for @promotionSortEndDate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày kết thúc'**
+  String get promotionSortEndDate;
+
+  /// No description provided for @promotionSortCreatedAt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày tạo'**
+  String get promotionSortCreatedAt;
+
+  /// No description provided for @promotionSortUpdatedAt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày cập nhật'**
+  String get promotionSortUpdatedAt;
+
+  /// No description provided for @promotionSortCode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã khuyến mãi'**
+  String get promotionSortCode;
+
+  /// No description provided for @promotionSortName.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên chương trình'**
+  String get promotionSortName;
+
+  /// No description provided for @promotionSortDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm dần'**
+  String get promotionSortDesc;
+
+  /// No description provided for @promotionSortAsc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tăng dần'**
+  String get promotionSortAsc;
+
+  /// No description provided for @promotionFilterAll.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả'**
+  String get promotionFilterAll;
+
+  /// No description provided for @promotionStatusActive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang bật'**
+  String get promotionStatusActive;
+
+  /// No description provided for @promotionStatusPaused.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạm dừng'**
+  String get promotionStatusPaused;
+
+  /// No description provided for @promotionStatusArchived.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu trữ'**
+  String get promotionStatusArchived;
+
+  /// No description provided for @promotionEffectiveScheduled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa bắt đầu'**
+  String get promotionEffectiveScheduled;
+
+  /// No description provided for @promotionEffectiveRunning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chạy'**
+  String get promotionEffectiveRunning;
+
+  /// No description provided for @promotionEffectiveExhausted.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hết lượt'**
+  String get promotionEffectiveExhausted;
+
+  /// No description provided for @promotionEffectiveExpired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hết hạn'**
+  String get promotionEffectiveExpired;
+
+  /// No description provided for @promotionEffectivePaused.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạm dừng'**
+  String get promotionEffectivePaused;
+
+  /// No description provided for @promotionEffectiveArchived.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu trữ'**
+  String get promotionEffectiveArchived;
+
+  /// No description provided for @promotionDiscountTypePercentage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm theo %'**
+  String get promotionDiscountTypePercentage;
+
+  /// No description provided for @promotionDiscountTypeFixedAmount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm thẳng tiền'**
+  String get promotionDiscountTypeFixedAmount;
+
+  /// No description provided for @promotionCreateTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo khuyến mãi mới'**
+  String get promotionCreateTitle;
+
+  /// No description provided for @promotionEditTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉnh sửa khuyến mãi'**
+  String get promotionEditTitle;
+
+  /// No description provided for @promotionDetailTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chi tiết khuyến mãi'**
+  String get promotionDetailTitle;
+
+  /// No description provided for @promotionCreateTooltip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo khuyến mãi mới'**
+  String get promotionCreateTooltip;
+
+  /// No description provided for @promotionSaveSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu chương trình khuyến mãi.'**
+  String get promotionSaveSuccess;
+
+  /// No description provided for @promotionCreateSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã tạo chương trình khuyến mãi mới.'**
+  String get promotionCreateSuccess;
+
+  /// No description provided for @promotionStatusUpdateSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã cập nhật trạng thái khuyến mãi.'**
+  String get promotionStatusUpdateSuccess;
+
+  /// No description provided for @promotionEmptyTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có chương trình khuyến mãi'**
+  String get promotionEmptyTitle;
+
+  /// No description provided for @promotionEmptyHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo chương trình khuyến mãi đầu tiên để áp dụng giảm giá trên đơn hàng.'**
+  String get promotionEmptyHint;
+
+  /// No description provided for @promotionEmptyFilteredTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tìm thấy khuyến mãi phù hợp'**
+  String get promotionEmptyFilteredTitle;
+
+  /// No description provided for @promotionEmptyFilteredHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử thay đổi từ khóa hoặc xóa bớt bộ lọc.'**
+  String get promotionEmptyFilteredHint;
+
+  /// No description provided for @promotionEndOfList.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hiển thị {count} khuyến mãi'**
+  String promotionEndOfList(int count);
+
+  /// No description provided for @promotionFieldCode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã khuyến mãi *'**
+  String get promotionFieldCode;
+
+  /// No description provided for @promotionFieldCodeHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'VD: SALE15, KHAI_TRUONG'**
+  String get promotionFieldCodeHint;
+
+  /// No description provided for @promotionFieldCodeHelper.
+  ///
+  /// In vi, this message translates to:
+  /// **'2–50 ký tự gồm A-Z, 0-9, _ hoặc - (tự viết hoa).'**
+  String get promotionFieldCodeHelper;
+
+  /// No description provided for @promotionFieldCodeLockedHelper.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã khuyến mãi không thể thay đổi sau khi tạo.'**
+  String get promotionFieldCodeLockedHelper;
+
+  /// No description provided for @promotionFieldName.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên chương trình *'**
+  String get promotionFieldName;
+
+  /// No description provided for @promotionFieldNameHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'VD: Giảm 15% tối đa 50k'**
+  String get promotionFieldNameHint;
+
+  /// No description provided for @promotionFieldDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mô tả'**
+  String get promotionFieldDescription;
+
+  /// No description provided for @promotionFieldDescriptionHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điều kiện áp dụng hoặc ghi chú nội bộ'**
+  String get promotionFieldDescriptionHint;
+
+  /// No description provided for @promotionFieldDiscountType.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hình thức giảm giá'**
+  String get promotionFieldDiscountType;
+
+  /// No description provided for @promotionFieldDiscountPercent.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phần trăm giảm (%) *'**
+  String get promotionFieldDiscountPercent;
+
+  /// No description provided for @promotionFieldDiscountAmount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số tiền giảm *'**
+  String get promotionFieldDiscountAmount;
+
+  /// No description provided for @promotionFieldMaxDiscount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm tối đa (tùy chọn)'**
+  String get promotionFieldMaxDiscount;
+
+  /// No description provided for @promotionFieldMaxDiscountHelper.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ trống nếu không giới hạn mức giảm tối đa.'**
+  String get promotionFieldMaxDiscountHelper;
+
+  /// No description provided for @promotionFieldMinOrder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đơn hàng tối thiểu'**
+  String get promotionFieldMinOrder;
+
+  /// No description provided for @promotionFieldMinOrderHelper.
+  ///
+  /// In vi, this message translates to:
+  /// **'Để trống hoặc 0 nếu áp dụng cho mọi đơn.'**
+  String get promotionFieldMinOrderHelper;
+
+  /// No description provided for @promotionFieldStartDate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày bắt đầu *'**
+  String get promotionFieldStartDate;
+
+  /// No description provided for @promotionFieldEndDate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày kết thúc *'**
+  String get promotionFieldEndDate;
+
+  /// No description provided for @promotionFieldUsageLimit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giới hạn số lượt (tùy chọn)'**
+  String get promotionFieldUsageLimit;
+
+  /// No description provided for @promotionFieldUsageLimitHelper.
+  ///
+  /// In vi, this message translates to:
+  /// **'Để trống nếu không giới hạn lượt sử dụng.'**
+  String get promotionFieldUsageLimitHelper;
+
+  /// No description provided for @promotionFieldUsageLimitUsedHelper.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã sử dụng {used} lượt. Giới hạn mới phải từ {used} trở lên.'**
+  String promotionFieldUsageLimitUsedHelper(int used);
+
+  /// No description provided for @promotionValCodeRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập mã khuyến mãi.'**
+  String get promotionValCodeRequired;
+
+  /// No description provided for @promotionValCodeFormat.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã phải dài 2–50 ký tự, chỉ gồm chữ cái A-Z, số 0-9, _ và -.'**
+  String get promotionValCodeFormat;
+
+  /// No description provided for @promotionValNameRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập tên chương trình.'**
+  String get promotionValNameRequired;
+
+  /// No description provided for @promotionValNameTooLong.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên chương trình tối đa 150 ký tự.'**
+  String get promotionValNameTooLong;
+
+  /// No description provided for @promotionValDescriptionTooLong.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mô tả tối đa 500 ký tự.'**
+  String get promotionValDescriptionTooLong;
+
+  /// No description provided for @promotionValPercentRange.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phần trăm giảm phải lớn hơn 0 và nhỏ hơn 100.'**
+  String get promotionValPercentRange;
+
+  /// No description provided for @promotionValAmountPositive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số tiền giảm phải lớn hơn 0.'**
+  String get promotionValAmountPositive;
+
+  /// No description provided for @promotionValMaxDiscountPositive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mức giảm tối đa phải lớn hơn 0.'**
+  String get promotionValMaxDiscountPositive;
+
+  /// No description provided for @promotionValMaxDiscountForbidden.
+  ///
+  /// In vi, this message translates to:
+  /// **'Loại giảm thẳng tiền không được đặt mức giảm tối đa.'**
+  String get promotionValMaxDiscountForbidden;
+
+  /// No description provided for @promotionValMinOrderNonNegative.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giá trị đơn tối thiểu không được âm.'**
+  String get promotionValMinOrderNonNegative;
+
+  /// No description provided for @promotionValDateRange.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.'**
+  String get promotionValDateRange;
+
+  /// No description provided for @promotionValUsageLimitMin.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giới hạn số lượt phải là số nguyên từ 1 trở lên.'**
+  String get promotionValUsageLimitMin;
+
+  /// No description provided for @promotionValUsageLimitBelowUsed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giới hạn mới không được nhỏ hơn {used} lượt đã dùng.'**
+  String promotionValUsageLimitBelowUsed(int used);
+
+  /// No description provided for @promotionSummaryPercent.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm {percent}%'**
+  String promotionSummaryPercent(String percent);
+
+  /// No description provided for @promotionSummaryPercentCapped.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm {percent}% (tối đa {cap})'**
+  String promotionSummaryPercentCapped(String percent, String cap);
+
+  /// No description provided for @promotionSummaryFixed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm {amount}'**
+  String promotionSummaryFixed(String amount);
+
+  /// No description provided for @promotionMinOrderTag.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đơn từ {amount}'**
+  String promotionMinOrderTag(String amount);
+
+  /// No description provided for @promotionNoMinOrder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không yêu cầu đơn tối thiểu'**
+  String get promotionNoMinOrder;
+
+  /// No description provided for @promotionUsageLimited.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã dùng {used}/{limit} · Còn {remaining}'**
+  String promotionUsageLimited(int used, int limit, int remaining);
+
+  /// No description provided for @promotionUsageUnlimited.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã dùng {used} · Không giới hạn'**
+  String promotionUsageUnlimited(int used);
+
+  /// No description provided for @promotionRemainingCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn {remaining} lượt'**
+  String promotionRemainingCount(int remaining);
+
+  /// No description provided for @promotionUnlimitedShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không giới hạn lượt'**
+  String get promotionUnlimitedShort;
+
+  /// No description provided for @promotionDateRange.
+  ///
+  /// In vi, this message translates to:
+  /// **'{start} – {end}'**
+  String promotionDateRange(String start, String end);
+
+  /// No description provided for @promotionActionViewDetail.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem chi tiết'**
+  String get promotionActionViewDetail;
+
+  /// No description provided for @promotionActionEdit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉnh sửa'**
+  String get promotionActionEdit;
+
+  /// No description provided for @promotionActionPause.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạm dừng'**
+  String get promotionActionPause;
+
+  /// No description provided for @promotionActionActivate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kích hoạt lại'**
+  String get promotionActionActivate;
+
+  /// No description provided for @promotionActionArchive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu trữ'**
+  String get promotionActionArchive;
+
+  /// No description provided for @promotionConfirmPauseTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạm dừng khuyến mãi?'**
+  String get promotionConfirmPauseTitle;
+
+  /// No description provided for @promotionConfirmPauseMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình \"{name}\" ({code}) sẽ ngừng áp dụng cho đơn hàng mới cho đến khi bạn kích hoạt lại.'**
+  String promotionConfirmPauseMessage(String name, String code);
+
+  /// No description provided for @promotionConfirmActivateTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kích hoạt khuyến mãi?'**
+  String get promotionConfirmActivateTitle;
+
+  /// No description provided for @promotionConfirmActivateMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình \"{name}\" ({code}) sẽ được bật lại theo khung ngày hiệu lực và lượt dùng còn lại.'**
+  String promotionConfirmActivateMessage(String name, String code);
+
+  /// No description provided for @promotionConfirmArchiveTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu trữ khuyến mãi?'**
+  String get promotionConfirmArchiveTitle;
+
+  /// No description provided for @promotionConfirmArchiveMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình \"{name}\" ({code}) sẽ chuyển sang Đã lưu trữ. Sau khi lưu trữ, bạn không thể chỉnh sửa hoặc kích hoạt lại chương trình này.'**
+  String promotionConfirmArchiveMessage(String name, String code);
+
+  /// No description provided for @promotionDetailSectionRules.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quy tắc giảm giá'**
+  String get promotionDetailSectionRules;
+
+  /// No description provided for @promotionDetailSectionSchedule.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hiệu lực & Lượt dùng'**
+  String get promotionDetailSectionSchedule;
+
+  /// No description provided for @promotionDetailSectionAudit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin cập nhật'**
+  String get promotionDetailSectionAudit;
+
+  /// No description provided for @promotionDetailCurrencyLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiền tệ'**
+  String get promotionDetailCurrencyLabel;
+
+  /// No description provided for @promotionDetailCreatedAt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo lúc'**
+  String get promotionDetailCreatedAt;
+
+  /// No description provided for @promotionDetailUpdatedAt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cập nhật lúc'**
+  String get promotionDetailUpdatedAt;
+
+  /// No description provided for @promotionDetailVersion.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên bản'**
+  String get promotionDetailVersion;
+
+  /// No description provided for @promotionReloadLatest.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải bản mới nhất'**
+  String get promotionReloadLatest;
+
+  /// No description provided for @orderPromotionApplyBtn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Áp khuyến mãi'**
+  String get orderPromotionApplyBtn;
+
+  /// No description provided for @orderPromotionRemoveBtn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gỡ khuyến mãi'**
+  String get orderPromotionRemoveBtn;
+
+  /// No description provided for @orderPromotionDiscountLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm giá ({code})'**
+  String orderPromotionDiscountLabel(String code);
+
+  /// No description provided for @orderPromotionDialogTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Áp dụng khuyến mãi'**
+  String get orderPromotionDialogTitle;
+
+  /// No description provided for @orderPromotionManualCodeLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập mã khuyến mãi'**
+  String get orderPromotionManualCodeLabel;
+
+  /// No description provided for @orderPromotionManualCodeHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'VD: SALE15'**
+  String get orderPromotionManualCodeHint;
+
+  /// No description provided for @orderPromotionApplyCodeBtn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Áp dụng'**
+  String get orderPromotionApplyCodeBtn;
+
+  /// No description provided for @orderPromotionEligibleSection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khuyến mãi khả dụng cho đơn'**
+  String get orderPromotionEligibleSection;
+
+  /// No description provided for @orderPromotionEligibleEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có khuyến mãi khả dụng cho đơn này. Bạn vẫn có thể nhập mã thủ công ở trên.'**
+  String get orderPromotionEligibleEmpty;
+
+  /// No description provided for @orderPromotionEstimatedSavings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ước tính giảm {amount}'**
+  String orderPromotionEstimatedSavings(String amount);
+
+  /// No description provided for @orderPromotionApplySuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã áp dụng khuyến mãi {code}.'**
+  String orderPromotionApplySuccess(String code);
+
+  /// No description provided for @orderPromotionRemoveTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gỡ khuyến mãi khỏi đơn?'**
+  String get orderPromotionRemoveTitle;
+
+  /// No description provided for @orderPromotionRemoveMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khuyến mãi \"{name}\" ({code}) sẽ bị gỡ và tổng tiền đơn hàng sẽ được tính lại.'**
+  String orderPromotionRemoveMessage(String name, String code);
+
+  /// No description provided for @orderPromotionRemoveSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã gỡ khuyến mãi khỏi đơn hàng.'**
+  String get orderPromotionRemoveSuccess;
+
+  /// No description provided for @orderPromotionOrderChangedNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đơn hàng vừa được cập nhật. Vui lòng đóng và mở lại để xem khuyến mãi phù hợp nhất.'**
+  String get orderPromotionOrderChangedNote;
+
+  /// No description provided for @orderPaymentDiscountSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạm tính {subtotal} · Giảm {discount}'**
+  String orderPaymentDiscountSummary(String subtotal, String discount);
+
+  /// No description provided for @orderPaymentPromotionSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạm tính {subtotal} · Mã {code} (-{discount})'**
+  String orderPaymentPromotionSummary(
+    String subtotal,
+    String code,
+    String discount,
+  );
 }
 
 class _AppLocalizationsDelegate

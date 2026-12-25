@@ -3,6 +3,7 @@ abstract final class AppRoutes {
   static const login = '/login';
   static const appHome = '/app/home';
   static const menu = '/app/menu';
+  static const promotions = '/app/promotions';
   static const recipe = '/app/menu/items/:menuItemId/recipes';
   static String recipeFor(String menuItemId, {bool setup = false}) =>
       '/app/menu/items/${Uri.encodeComponent(menuItemId)}/recipes${setup ? '?setup=1' : ''}';

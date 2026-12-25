@@ -7,6 +7,7 @@ import 'package:pos_saas_app/features/order/domain/entities/order_entities.dart'
 import 'package:pos_saas_app/features/order/domain/entities/order_item_action.dart';
 import 'package:pos_saas_app/features/order/domain/entities/order_inputs.dart';
 import 'package:pos_saas_app/features/order/domain/entities/order_payment.dart';
+import 'package:pos_saas_app/features/order/domain/entities/order_promotion.dart';
 import 'package:pos_saas_app/features/order/domain/entities/order_submission.dart';
 import 'package:pos_saas_app/features/order/domain/repositories/order_repository.dart';
 import 'package:pos_saas_app/features/order/domain/use_cases/order_use_cases.dart';
@@ -340,6 +341,49 @@ class FakeOrders implements OrderRepository {
         ? onComplete!()
         : _write('complete', expectedVersion);
   }
+
+  List<EligibleOrderPromotion> eligiblePromotions = const [];
+  Future<Result<List<EligibleOrderPromotion>>> Function(String id)?
+  onListEligiblePromotions;
+  Future<Result<OrderDetail>> Function(
+    String id,
+    ApplyOrderPromotionInput input,
+  )?
+  onApplyPromotion;
+  Future<Result<OrderDetail>> Function(String id, int expectedVersion)?
+  onRemovePromotion;
+  final List<(String, ApplyOrderPromotionInput)> promotionApplies = [];
+  final List<(String, int)> promotionRemovals = [];
+
+  @override
+  Future<Result<List<EligibleOrderPromotion>>> listEligiblePromotions(
+    String id,
+  ) async {
+    if (onListEligiblePromotions != null) return onListEligiblePromotions!(id);
+    return Success(eligiblePromotions);
+  }
+
+  @override
+  Future<Result<OrderDetail>> applyPromotion(
+    String id,
+    ApplyOrderPromotionInput input,
+  ) async {
+    promotionApplies.add((id, input));
+    if (onApplyPromotion != null) return onApplyPromotion!(id, input);
+    return _write('applyPromotion', input.expectedVersion);
+  }
+
+  @override
+  Future<Result<OrderDetail>> removePromotion(
+    String id,
+    int expectedVersion,
+  ) async {
+    promotionRemovals.add((id, expectedVersion));
+    if (onRemovePromotion != null) {
+      return onRemovePromotion!(id, expectedVersion);
+    }
+    return _write('removePromotion', expectedVersion);
+  }
 }
 
 OrderDraftController draft(
@@ -370,6 +414,8 @@ OrderDetailController detail(
   cancelLine: CancelOrderItem(repo),
   cancelOrder: CancelOrder(repo),
   transitionOrderItem: TransitionOrderItem(repo),
+  applyOrderPromotion: ApplyOrderPromotion(repo),
+  removeOrderPromotion: RemoveOrderPromotion(repo),
 )..seed(repo.current);
 OrderServiceContextController hub(
   TableServer server,

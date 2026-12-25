@@ -140,7 +140,23 @@ abstract final class AccessPolicy {
         'ORDER_CANCEL',
         'ORDER_COMPLETE',
         'ORDER_MARK_SERVED',
+        'ORDER_APPLY_PROMOTION',
       }.contains(permission) &&
+      session.permissions.contains(permission);
+
+  static Object? promotionScope(AppSession? session) => menuScope(session);
+
+  static bool canPromotions(AppSession? session, String permission) =>
+      session != null &&
+      session.authenticatedUser.restaurantId?.trim().isNotEmpty == true &&
+      !const {
+        UserRole.cashier,
+        UserRole.superAdmin,
+        UserRole.unsupported,
+      }.contains(session.authenticatedUser.role) &&
+      session.subscriptionStatus == SubscriptionStatus.active &&
+      session.features.contains('ORDER_MANAGEMENT') &&
+      const {'PROMOTION_VIEW', 'PROMOTION_MANAGE'}.contains(permission) &&
       session.permissions.contains(permission);
 
   static bool canCreateOrder(AppSession? session, {required bool takeaway}) =>
@@ -519,6 +535,7 @@ abstract final class AccessPolicy {
     'kitchen-display' => canKitchen(session, 'KITCHEN_VIEW'),
     'tables' => canTables(session, 'TABLE_VIEW'),
     'menu' => canMenuWorkspace(session),
+    'promotions' => canPromotions(session, 'PROMOTION_VIEW'),
     'staff' => canStaff(session, 'STAFF_VIEW'),
     'inventory' ||
     'inventory-documents' => canInventory(session, 'INVENTORY_VIEW'),
@@ -556,6 +573,7 @@ abstract final class AccessPolicy {
     '/app/reference-margin': 'reference-margin-reports',
     '/app/tables': 'tables',
     '/app/menu': 'menu',
+    '/app/promotions': 'promotions',
     '/app/staff': 'staff',
     '/app/settings': 'settings',
   };
@@ -758,6 +776,7 @@ abstract final class AccessPolicy {
     return canStaff(session, 'STAFF_VIEW') ||
         canTables(session, 'TABLE_VIEW') ||
         canMenu(session, 'MENU_VIEW') ||
+        canPromotions(session, 'PROMOTION_VIEW') ||
         canIngredient(session, 'INGREDIENT_VIEW') ||
         canRecipe(session, 'RECIPE_VIEW') ||
         canDailyReport(session) ||

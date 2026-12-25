@@ -7,6 +7,7 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../../app/providers.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/l10n/app_l10n.dart';
+import '../../../../core/result/result.dart';
 import '../../../../core/ui/formatters/local_date.dart';
 import '../../../../core/ui/widgets/app_network_image.dart';
 import '../../../../core/ui/widgets/status_badge.dart';
@@ -23,6 +24,7 @@ import '../widgets/order_ingredient_dialog.dart';
 import '../widgets/order_mutation_forms.dart';
 import '../widgets/order_payment_dialog.dart';
 import '../widgets/order_price_breakdown.dart';
+import '../widgets/order_promotion_dialog.dart';
 import '../widgets/order_widgets.dart';
 import '../widgets/payment_group_detail_dialog.dart';
 import '../../../../app/theme/app_tokens.dart';
@@ -88,6 +90,53 @@ class OrderDetailScreen extends ConsumerWidget {
       context.push('/app/order-create/bill/${order.id}/add-items$param');
     } else {
       openOrderAppend(context, order.id, tableName: currentTableName);
+    }
+  }
+
+  Future<void> _applyPromotion(
+    BuildContext context,
+    WidgetRef ref,
+    OrderDetail order,
+  ) async {
+    final updated = await showOrderPromotionDialog(context, ref, order);
+    if (updated != null && context.mounted) {
+      final code = updated.appliedPromotion?.code;
+      if (code != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(context.l10n.orderPromotionApplySuccess(code))),
+          );
+      }
+    }
+  }
+
+  Future<void> _removePromotion(
+    BuildContext context,
+    WidgetRef ref,
+    OrderDetail order,
+  ) async {
+    final applied = order.appliedPromotion;
+    if (applied == null) return;
+    final l10n = context.l10n;
+    final confirmed = await confirmOrderAction(
+      context,
+      ref,
+      'ORDER_APPLY_PROMOTION',
+      l10n.orderPromotionRemoveTitle,
+      l10n.orderPromotionRemoveMessage(applied.name, applied.code),
+    );
+    if (!confirmed || !context.mounted) return;
+    final result = await ref
+        .read(orderDetailProvider(order.id))
+        .removePromotion(order.version);
+    if (!context.mounted) return;
+    if (result case Success()) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(l10n.orderPromotionRemoveSuccess)),
+        );
     }
   }
 
@@ -680,7 +729,51 @@ class OrderDetailScreen extends ConsumerWidget {
                         const SizedBox(height: AppSpacing.sm),
 
                         // ── Financial breakdown (hidden when plain bill) ─
-                        OrderPriceBreakdown(order: order),
+                        OrderPriceBreakdown(
+                          order: order,
+                          trailingActions: [
+                            if (c.canApplyPromotion &&
+                                !c.loading &&
+                                !c.busy &&
+                                !append.busy &&
+                                !append.uncertain &&
+                                !settlement.busy &&
+                                !settlement.ownsMutationBlock &&
+                                !transferBlocked)
+                              OutlinedButton.icon(
+                                key: const ValueKey('order-apply-promotion-btn'),
+                                onPressed: () =>
+                                    _applyPromotion(context, ref, order),
+                                icon: const Icon(
+                                  Icons.local_offer_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(l10n.orderPromotionApplyBtn),
+                              ),
+                            if (c.canRemovePromotion &&
+                                !c.loading &&
+                                !c.busy &&
+                                !append.busy &&
+                                !append.uncertain &&
+                                !settlement.busy &&
+                                !settlement.ownsMutationBlock &&
+                                !transferBlocked)
+                              TextButton.icon(
+                                key: const ValueKey(
+                                  'order-remove-promotion-btn',
+                                ),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: context
+                                      .tone(AppTone.danger)
+                                      .foreground,
+                                ),
+                                onPressed: () =>
+                                    _removePromotion(context, ref, order),
+                                icon: const Icon(Icons.close, size: 18),
+                                label: Text(l10n.orderPromotionRemoveBtn),
+                              ),
+                          ],
+                        ),
 
                         const SizedBox(height: AppSpacing.md),
 

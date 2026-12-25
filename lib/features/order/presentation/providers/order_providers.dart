@@ -15,6 +15,7 @@ import '../../../tables/presentation/controllers/table_transfer_controller.dart'
 import '../../../tables/presentation/controllers/table_events.dart';
 import '../../domain/entities/order_inputs.dart';
 import '../../domain/entities/order_entities.dart';
+import '../../domain/entities/order_promotion.dart';
 import '../../domain/repositories/order_repository.dart';
 import '../../domain/use_cases/order_use_cases.dart';
 import '../../domain/use_cases/order_workspace_use_cases.dart';
@@ -176,6 +177,8 @@ final orderDetailProvider = ChangeNotifierProvider.autoDispose
         cancelLine: CancelOrderItem(repo),
         cancelOrder: CancelOrder(repo),
         transitionOrderItem: TransitionOrderItem(repo),
+        applyOrderPromotion: ApplyOrderPromotion(repo),
+        removeOrderPromotion: RemoveOrderPromotion(repo),
         externalBlocked: () => tableEvents.sessionTransferBlocked(
           controller.order?.summary.tableSessionId,
         ),
@@ -454,6 +457,41 @@ final orderServiceContextProvider = ChangeNotifierProvider.autoDispose((ref) {
 });
 
 final Map<String, String> _catalogImageCache = {};
+
+typedef EligibleOrderPromotionsKey = ({String orderId, int orderVersion});
+
+final eligibleOrderPromotionsProvider = FutureProvider.autoDispose
+    .family<Result<List<EligibleOrderPromotion>>, EligibleOrderPromotionsKey>((
+      ref,
+      key,
+    ) async {
+      ref.watch(orderScopeProvider);
+      final session = ref.read(authControllerProvider).state.session;
+      if (!AccessPolicy.canOrders(session, 'ORDER_VIEW')) {
+        return const Error(
+          Failure(
+            type: FailureType.forbidden,
+            code: 'ORDER_ACCESS_CHANGED',
+            message: '',
+          ),
+        );
+      }
+      final result = await GetEligibleOrderPromotions(
+        ref.watch(orderRepositoryProvider),
+      )(key.orderId);
+      if (result case Error(failure: final f)) {
+        if (const {
+          FailureType.forbidden,
+          FailureType.unauthorized,
+          FailureType.featureNotEntitled,
+          FailureType.subscriptionNotActive,
+          FailureType.restaurantInactive,
+        }.contains(f.type)) {
+          await ref.read(orderRecoveryProvider).handle(f);
+        }
+      }
+      return result;
+    });
 
 void cacheCatalogImage(String itemId, String? url) {
   if (url != null && url.isNotEmpty) {

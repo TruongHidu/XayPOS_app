@@ -103,4 +103,25 @@ abstract final class OrderAccessPolicy {
       order.items.any((line) => line.status != OrderItemStatus.cancelled);
   static bool canCancel(OrderDetail order, bool cancelPermission) =>
       cancelPermission && order.cancellable;
+
+  static const _promotableStatuses = {
+    OrderStatus.open,
+    OrderStatus.confirmed,
+    OrderStatus.preparing,
+    OrderStatus.ready,
+    OrderStatus.served,
+  };
+
+  static bool canApplyPromotion(OrderDetail order, bool allowed) =>
+      allowed &&
+      order.unpaid &&
+      _promotableStatuses.contains(order.summary.status) &&
+      order.appliedPromotion == null &&
+      order.subtotalAmount.minorUnits > 0;
+
+  static bool canRemovePromotion(OrderDetail order, bool allowed) =>
+      allowed &&
+      order.unpaid &&
+      _promotableStatuses.contains(order.summary.status) &&
+      order.appliedPromotion != null;
 }

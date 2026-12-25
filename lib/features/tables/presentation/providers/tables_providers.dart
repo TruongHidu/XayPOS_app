@@ -29,12 +29,8 @@ import '../../domain/use_cases/table_session_use_cases.dart';
 final tablesRemoteProvider = Provider(
   (ref) => TablesRemoteDataSource(ref.watch(apiClientsProvider).authenticated),
 );
-final tableScopeProvider = Provider<Object?>(
-  (ref) => ref.watch(
-    authControllerProvider.select(
-      (a) => AccessPolicy.tableScope(a.state.session),
-    ),
-  ),
+final tableScopeProvider = authControllerProvider.select(
+  (a) => AccessPolicy.tableScope(a.state.session),
 );
 final tableEventsProvider = ChangeNotifierProvider((ref) {
   ref.watch(tableScopeProvider);

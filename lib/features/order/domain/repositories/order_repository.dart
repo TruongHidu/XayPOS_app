@@ -3,6 +3,7 @@ import '../entities/order_entities.dart';
 import '../entities/order_item_action.dart';
 import '../entities/order_inputs.dart';
 import '../entities/order_payment.dart';
+import '../entities/order_promotion.dart';
 import '../entities/order_submission.dart';
 
 abstract interface class OrderRepository {
@@ -50,4 +51,12 @@ abstract interface class OrderRepository {
     String id,
     int expectedOrderVersion,
   );
+  Future<Result<List<EligibleOrderPromotion>>> listEligiblePromotions(
+    String id,
+  );
+  Future<Result<OrderDetail>> applyPromotion(
+    String id,
+    ApplyOrderPromotionInput input,
+  );
+  Future<Result<OrderDetail>> removePromotion(String id, int expectedVersion);
 }

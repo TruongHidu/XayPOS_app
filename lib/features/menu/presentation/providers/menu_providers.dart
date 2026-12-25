@@ -35,19 +35,11 @@ final ingredientRepositoryProvider = Provider<IngredientRepository>(
   (ref) => IngredientRepositoryImpl(ref.watch(menuRemoteDataSourceProvider)),
 );
 final menuNoticeProvider = StateProvider<String?>((ref) => null);
-final menuScopeProvider = Provider<Object?>(
-  (ref) => ref.watch(
-    authControllerProvider.select(
-      (auth) => AccessPolicy.menuScope(auth.state.session),
-    ),
-  ),
+final menuScopeProvider = authControllerProvider.select(
+  (auth) => AccessPolicy.menuScope(auth.state.session),
 );
-final ingredientScopeProvider = Provider<Object?>(
-  (ref) => ref.watch(
-    authControllerProvider.select(
-      (auth) => AccessPolicy.ingredientScope(auth.state.session),
-    ),
-  ),
+final ingredientScopeProvider = authControllerProvider.select(
+  (auth) => AccessPolicy.ingredientScope(auth.state.session),
 );
 
 enum MenuWorkspaceTab { menuItems, menuGroups, ingredients }

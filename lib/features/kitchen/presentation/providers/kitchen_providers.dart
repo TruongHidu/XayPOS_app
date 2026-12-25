@@ -11,12 +11,8 @@ import '../../domain/use_cases/kitchen_use_cases.dart';
 import '../controllers/kitchen_display_controller.dart';
 import '../controllers/kitchen_order_action_controller.dart';
 
-final kitchenScopeProvider = Provider<Object?>(
-  (ref) => ref.watch(
-    authControllerProvider.select(
-      (auth) => AccessPolicy.kitchenScope(auth.state.session),
-    ),
-  ),
+final kitchenScopeProvider = authControllerProvider.select(
+  (auth) => AccessPolicy.kitchenScope(auth.state.session),
 );
 final kitchenRouteObserverProvider = Provider(
   (ref) => RouteObserver<PageRoute<void>>(),

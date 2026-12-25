@@ -13,6 +13,7 @@ import '../../features/order/presentation/screens/order_list_screen.dart';
 import '../../features/order/presentation/screens/order_service_context_screen.dart';
 import '../../features/order/presentation/screens/takeaway_orders_screen.dart';
 import '../../features/overview/presentation/screens/overview_screen.dart';
+import '../../features/promotions/presentation/screens/promotion_management_screen.dart';
 import '../../features/reference_margin_reports/presentation/screens/reference_margin_reports_screen.dart';
 import '../../features/reports/presentation/screens/daily_revenue_screen.dart';
 import '../../features/reports/presentation/screens/reports_screen.dart';
@@ -53,6 +54,12 @@ final Map<String, ShellSection> shellSections = {
   'tables': ShellSection(
     (s) => TablesManagementScreen(key: ValueKey(AccessPolicy.tableScope(s))),
     actions: const [TablesHistoryAction()],
+  ),
+  'promotions': ShellSection(
+    (s) => PromotionManagementScreen(
+      key: ValueKey(AccessPolicy.promotionScope(s)),
+    ),
+    actions: const [PromotionRefreshAction()],
   ),
   'daily-revenue': ShellSection(
     (s) => DailyRevenueScreen(key: ValueKey(AccessPolicy.reportScope(s))),

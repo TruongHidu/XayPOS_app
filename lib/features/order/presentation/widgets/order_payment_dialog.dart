@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/providers.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_status_colors.dart';
 import '../../../../core/auth/access_policy.dart';
 import '../../../../core/formatters/money_format.dart';
 import '../../../../core/l10n/app_l10n.dart';
@@ -417,6 +418,10 @@ class _OrderPaymentDialogState extends ConsumerState<OrderPaymentDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               _AmountDue(text: dueText),
+              if (widget.order.discountAmount.minorUnits > 0) ...[
+                const SizedBox(height: AppSpacing.sm),
+                _PaymentDiscountNote(order: widget.order, currency: currency),
+              ],
               const SizedBox(height: 20),
               _SectionLabel(l10n.orderPaymentMethodSection),
               const SizedBox(height: 8),
@@ -1014,4 +1019,58 @@ class _StatusNote extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _PaymentDiscountNote extends StatelessWidget {
+  const _PaymentDiscountNote({required this.order, required this.currency});
+
+  final OrderDetail order;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final tone = context.tone(AppTone.success);
+    final subtotal = orderMoney(
+      BigInt.from(order.subtotalAmount.minorUnits),
+      currency: currency,
+    );
+    final discount = orderMoney(
+      BigInt.from(order.discountAmount.minorUnits),
+      currency: currency,
+    );
+    final applied = order.appliedPromotion;
+    final text = applied != null
+        ? l10n.orderPaymentPromotionSummary(subtotal, applied.code, discount)
+        : l10n.orderPaymentDiscountSummary(subtotal, discount);
+    return DecoratedBox(
+      key: const ValueKey('payment-discount-summary'),
+      decoration: BoxDecoration(
+        color: tone.background,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: tone.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.local_offer_outlined, size: 16, color: tone.foreground),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: tone.foreground,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

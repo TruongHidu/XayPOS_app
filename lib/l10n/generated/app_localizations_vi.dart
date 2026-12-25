@@ -10088,4 +10088,503 @@ class AppLocalizationsVi extends AppLocalizations {
   String paymentGroupCurrencyLockedHint(String currency) {
     return 'Chỉ chọn được các đơn cùng loại tiền tệ ($currency).';
   }
+
+  @override
+  String get navPromotions => 'Khuyến mãi';
+
+  @override
+  String get errInvalidPromotionDateRange =>
+      'Ngày kết thúc không được nhỏ hơn ngày bắt đầu.';
+
+  @override
+  String get errInvalidPromotionDiscountConfig =>
+      'Cấu hình giảm giá không hợp lệ. Phần trăm phải nằm trong khoảng (0, 100) và giảm thẳng tiền không được đặt mức giảm tối đa.';
+
+  @override
+  String get errPromotionNotFound => 'Không tìm thấy chương trình khuyến mãi.';
+
+  @override
+  String get errPromotionCodeAlreadyExists =>
+      'Mã khuyến mãi đã tồn tại trong nhà hàng.';
+
+  @override
+  String get errPromotionUsageLimitBelowUsed =>
+      'Giới hạn số lượt mới không được nhỏ hơn số lượt đã sử dụng.';
+
+  @override
+  String get errPromotionArchived =>
+      'Chương trình khuyến mãi đã lưu trữ, không thể sửa hoặc kích hoạt lại.';
+
+  @override
+  String get errPromotionNotActive =>
+      'Chương trình khuyến mãi đang tạm dừng hoặc đã lưu trữ.';
+
+  @override
+  String get errPromotionNotStarted =>
+      'Chương trình khuyến mãi chưa đến ngày áp dụng.';
+
+  @override
+  String get errPromotionExpired => 'Chương trình khuyến mãi đã hết hạn.';
+
+  @override
+  String get errPromotionQuotaExhausted =>
+      'Chương trình khuyến mãi đã hết lượt sử dụng.';
+
+  @override
+  String get errPromotionMinOrderNotMet =>
+      'Giá trị đơn hàng chưa đạt mức tối thiểu để áp dụng khuyến mãi.';
+
+  @override
+  String get errPromotionDiscountExceedsOrderTotal =>
+      'Mức giảm lớn hơn hoặc bằng tổng đơn hàng (tổng thanh toán phải lớn hơn 0).';
+
+  @override
+  String get errOrderAlreadyHasPromotion =>
+      'Đơn hàng đã áp một khuyến mãi. Vui lòng gỡ khuyến mãi hiện tại trước khi áp mã khác.';
+
+  @override
+  String get errOrderHasNoPromotion =>
+      'Đơn hàng hiện chưa có khuyến mãi nào để gỡ.';
+
+  @override
+  String get errOrderNotPromotable =>
+      'Đơn hàng đã thanh toán, hoàn tất hoặc đã hủy nên không thể thay đổi khuyến mãi.';
+
+  @override
+  String get errConcurrentPromotionUpdate =>
+      'Chương trình khuyến mãi vừa được cập nhật ở nơi khác. Vui lòng tải lại để xem bản mới nhất.';
+
+  @override
+  String get promotionErrInvalidResponse =>
+      'Dữ liệu khuyến mãi trả về không hợp lệ. Vui lòng tải lại.';
+
+  @override
+  String get promotionErrAccessChanged =>
+      'Quyền truy cập khuyến mãi vừa thay đổi.';
+
+  @override
+  String get promotionNoViewPermission =>
+      'Bạn không có quyền xem chương trình khuyến mãi.';
+
+  @override
+  String get promotionSearchHint => 'Tìm theo mã hoặc tên khuyến mãi…';
+
+  @override
+  String get promotionFilterTitle => 'Lọc khuyến mãi';
+
+  @override
+  String get promotionFilterStatus => 'Trạng thái cấu hình';
+
+  @override
+  String get promotionFilterDiscountType => 'Loại giảm giá';
+
+  @override
+  String get promotionFilterActiveOnDate => 'Hiệu lực vào ngày';
+
+  @override
+  String get promotionFilterPickDate => 'Chọn ngày kiểm tra hiệu lực';
+
+  @override
+  String get promotionFilterAnyDate => 'Mọi ngày';
+
+  @override
+  String get promotionFilterSortBy => 'Sắp xếp theo';
+
+  @override
+  String get promotionFilterDirection => 'Thứ tự';
+
+  @override
+  String get promotionSortStartDate => 'Ngày bắt đầu';
+
+  @override
+  String get promotionSortEndDate => 'Ngày kết thúc';
+
+  @override
+  String get promotionSortCreatedAt => 'Ngày tạo';
+
+  @override
+  String get promotionSortUpdatedAt => 'Ngày cập nhật';
+
+  @override
+  String get promotionSortCode => 'Mã khuyến mãi';
+
+  @override
+  String get promotionSortName => 'Tên chương trình';
+
+  @override
+  String get promotionSortDesc => 'Giảm dần';
+
+  @override
+  String get promotionSortAsc => 'Tăng dần';
+
+  @override
+  String get promotionFilterAll => 'Tất cả';
+
+  @override
+  String get promotionStatusActive => 'Đang bật';
+
+  @override
+  String get promotionStatusPaused => 'Tạm dừng';
+
+  @override
+  String get promotionStatusArchived => 'Đã lưu trữ';
+
+  @override
+  String get promotionEffectiveScheduled => 'Chưa bắt đầu';
+
+  @override
+  String get promotionEffectiveRunning => 'Đang chạy';
+
+  @override
+  String get promotionEffectiveExhausted => 'Hết lượt';
+
+  @override
+  String get promotionEffectiveExpired => 'Hết hạn';
+
+  @override
+  String get promotionEffectivePaused => 'Tạm dừng';
+
+  @override
+  String get promotionEffectiveArchived => 'Đã lưu trữ';
+
+  @override
+  String get promotionDiscountTypePercentage => 'Giảm theo %';
+
+  @override
+  String get promotionDiscountTypeFixedAmount => 'Giảm thẳng tiền';
+
+  @override
+  String get promotionCreateTitle => 'Tạo khuyến mãi mới';
+
+  @override
+  String get promotionEditTitle => 'Chỉnh sửa khuyến mãi';
+
+  @override
+  String get promotionDetailTitle => 'Chi tiết khuyến mãi';
+
+  @override
+  String get promotionCreateTooltip => 'Tạo khuyến mãi mới';
+
+  @override
+  String get promotionSaveSuccess => 'Đã lưu chương trình khuyến mãi.';
+
+  @override
+  String get promotionCreateSuccess => 'Đã tạo chương trình khuyến mãi mới.';
+
+  @override
+  String get promotionStatusUpdateSuccess =>
+      'Đã cập nhật trạng thái khuyến mãi.';
+
+  @override
+  String get promotionEmptyTitle => 'Chưa có chương trình khuyến mãi';
+
+  @override
+  String get promotionEmptyHint =>
+      'Tạo chương trình khuyến mãi đầu tiên để áp dụng giảm giá trên đơn hàng.';
+
+  @override
+  String get promotionEmptyFilteredTitle => 'Không tìm thấy khuyến mãi phù hợp';
+
+  @override
+  String get promotionEmptyFilteredHint =>
+      'Thử thay đổi từ khóa hoặc xóa bớt bộ lọc.';
+
+  @override
+  String promotionEndOfList(int count) {
+    return 'Đã hiển thị $count khuyến mãi';
+  }
+
+  @override
+  String get promotionFieldCode => 'Mã khuyến mãi *';
+
+  @override
+  String get promotionFieldCodeHint => 'VD: SALE15, KHAI_TRUONG';
+
+  @override
+  String get promotionFieldCodeHelper =>
+      '2–50 ký tự gồm A-Z, 0-9, _ hoặc - (tự viết hoa).';
+
+  @override
+  String get promotionFieldCodeLockedHelper =>
+      'Mã khuyến mãi không thể thay đổi sau khi tạo.';
+
+  @override
+  String get promotionFieldName => 'Tên chương trình *';
+
+  @override
+  String get promotionFieldNameHint => 'VD: Giảm 15% tối đa 50k';
+
+  @override
+  String get promotionFieldDescription => 'Mô tả';
+
+  @override
+  String get promotionFieldDescriptionHint =>
+      'Điều kiện áp dụng hoặc ghi chú nội bộ';
+
+  @override
+  String get promotionFieldDiscountType => 'Hình thức giảm giá';
+
+  @override
+  String get promotionFieldDiscountPercent => 'Phần trăm giảm (%) *';
+
+  @override
+  String get promotionFieldDiscountAmount => 'Số tiền giảm *';
+
+  @override
+  String get promotionFieldMaxDiscount => 'Giảm tối đa (tùy chọn)';
+
+  @override
+  String get promotionFieldMaxDiscountHelper =>
+      'Bỏ trống nếu không giới hạn mức giảm tối đa.';
+
+  @override
+  String get promotionFieldMinOrder => 'Đơn hàng tối thiểu';
+
+  @override
+  String get promotionFieldMinOrderHelper =>
+      'Để trống hoặc 0 nếu áp dụng cho mọi đơn.';
+
+  @override
+  String get promotionFieldStartDate => 'Ngày bắt đầu *';
+
+  @override
+  String get promotionFieldEndDate => 'Ngày kết thúc *';
+
+  @override
+  String get promotionFieldUsageLimit => 'Giới hạn số lượt (tùy chọn)';
+
+  @override
+  String get promotionFieldUsageLimitHelper =>
+      'Để trống nếu không giới hạn lượt sử dụng.';
+
+  @override
+  String promotionFieldUsageLimitUsedHelper(int used) {
+    return 'Đã sử dụng $used lượt. Giới hạn mới phải từ $used trở lên.';
+  }
+
+  @override
+  String get promotionValCodeRequired => 'Vui lòng nhập mã khuyến mãi.';
+
+  @override
+  String get promotionValCodeFormat =>
+      'Mã phải dài 2–50 ký tự, chỉ gồm chữ cái A-Z, số 0-9, _ và -.';
+
+  @override
+  String get promotionValNameRequired => 'Vui lòng nhập tên chương trình.';
+
+  @override
+  String get promotionValNameTooLong => 'Tên chương trình tối đa 150 ký tự.';
+
+  @override
+  String get promotionValDescriptionTooLong => 'Mô tả tối đa 500 ký tự.';
+
+  @override
+  String get promotionValPercentRange =>
+      'Phần trăm giảm phải lớn hơn 0 và nhỏ hơn 100.';
+
+  @override
+  String get promotionValAmountPositive => 'Số tiền giảm phải lớn hơn 0.';
+
+  @override
+  String get promotionValMaxDiscountPositive =>
+      'Mức giảm tối đa phải lớn hơn 0.';
+
+  @override
+  String get promotionValMaxDiscountForbidden =>
+      'Loại giảm thẳng tiền không được đặt mức giảm tối đa.';
+
+  @override
+  String get promotionValMinOrderNonNegative =>
+      'Giá trị đơn tối thiểu không được âm.';
+
+  @override
+  String get promotionValDateRange =>
+      'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.';
+
+  @override
+  String get promotionValUsageLimitMin =>
+      'Giới hạn số lượt phải là số nguyên từ 1 trở lên.';
+
+  @override
+  String promotionValUsageLimitBelowUsed(int used) {
+    return 'Giới hạn mới không được nhỏ hơn $used lượt đã dùng.';
+  }
+
+  @override
+  String promotionSummaryPercent(String percent) {
+    return 'Giảm $percent%';
+  }
+
+  @override
+  String promotionSummaryPercentCapped(String percent, String cap) {
+    return 'Giảm $percent% (tối đa $cap)';
+  }
+
+  @override
+  String promotionSummaryFixed(String amount) {
+    return 'Giảm $amount';
+  }
+
+  @override
+  String promotionMinOrderTag(String amount) {
+    return 'Đơn từ $amount';
+  }
+
+  @override
+  String get promotionNoMinOrder => 'Không yêu cầu đơn tối thiểu';
+
+  @override
+  String promotionUsageLimited(int used, int limit, int remaining) {
+    return 'Đã dùng $used/$limit · Còn $remaining';
+  }
+
+  @override
+  String promotionUsageUnlimited(int used) {
+    return 'Đã dùng $used · Không giới hạn';
+  }
+
+  @override
+  String promotionRemainingCount(int remaining) {
+    return 'Còn $remaining lượt';
+  }
+
+  @override
+  String get promotionUnlimitedShort => 'Không giới hạn lượt';
+
+  @override
+  String promotionDateRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String get promotionActionViewDetail => 'Xem chi tiết';
+
+  @override
+  String get promotionActionEdit => 'Chỉnh sửa';
+
+  @override
+  String get promotionActionPause => 'Tạm dừng';
+
+  @override
+  String get promotionActionActivate => 'Kích hoạt lại';
+
+  @override
+  String get promotionActionArchive => 'Lưu trữ';
+
+  @override
+  String get promotionConfirmPauseTitle => 'Tạm dừng khuyến mãi?';
+
+  @override
+  String promotionConfirmPauseMessage(String name, String code) {
+    return 'Chương trình \"$name\" ($code) sẽ ngừng áp dụng cho đơn hàng mới cho đến khi bạn kích hoạt lại.';
+  }
+
+  @override
+  String get promotionConfirmActivateTitle => 'Kích hoạt khuyến mãi?';
+
+  @override
+  String promotionConfirmActivateMessage(String name, String code) {
+    return 'Chương trình \"$name\" ($code) sẽ được bật lại theo khung ngày hiệu lực và lượt dùng còn lại.';
+  }
+
+  @override
+  String get promotionConfirmArchiveTitle => 'Lưu trữ khuyến mãi?';
+
+  @override
+  String promotionConfirmArchiveMessage(String name, String code) {
+    return 'Chương trình \"$name\" ($code) sẽ chuyển sang Đã lưu trữ. Sau khi lưu trữ, bạn không thể chỉnh sửa hoặc kích hoạt lại chương trình này.';
+  }
+
+  @override
+  String get promotionDetailSectionRules => 'Quy tắc giảm giá';
+
+  @override
+  String get promotionDetailSectionSchedule => 'Hiệu lực & Lượt dùng';
+
+  @override
+  String get promotionDetailSectionAudit => 'Thông tin cập nhật';
+
+  @override
+  String get promotionDetailCurrencyLabel => 'Tiền tệ';
+
+  @override
+  String get promotionDetailCreatedAt => 'Tạo lúc';
+
+  @override
+  String get promotionDetailUpdatedAt => 'Cập nhật lúc';
+
+  @override
+  String get promotionDetailVersion => 'Phiên bản';
+
+  @override
+  String get promotionReloadLatest => 'Tải bản mới nhất';
+
+  @override
+  String get orderPromotionApplyBtn => 'Áp khuyến mãi';
+
+  @override
+  String get orderPromotionRemoveBtn => 'Gỡ khuyến mãi';
+
+  @override
+  String orderPromotionDiscountLabel(String code) {
+    return 'Giảm giá ($code)';
+  }
+
+  @override
+  String get orderPromotionDialogTitle => 'Áp dụng khuyến mãi';
+
+  @override
+  String get orderPromotionManualCodeLabel => 'Nhập mã khuyến mãi';
+
+  @override
+  String get orderPromotionManualCodeHint => 'VD: SALE15';
+
+  @override
+  String get orderPromotionApplyCodeBtn => 'Áp dụng';
+
+  @override
+  String get orderPromotionEligibleSection => 'Khuyến mãi khả dụng cho đơn';
+
+  @override
+  String get orderPromotionEligibleEmpty =>
+      'Chưa có khuyến mãi khả dụng cho đơn này. Bạn vẫn có thể nhập mã thủ công ở trên.';
+
+  @override
+  String orderPromotionEstimatedSavings(String amount) {
+    return 'Ước tính giảm $amount';
+  }
+
+  @override
+  String orderPromotionApplySuccess(String code) {
+    return 'Đã áp dụng khuyến mãi $code.';
+  }
+
+  @override
+  String get orderPromotionRemoveTitle => 'Gỡ khuyến mãi khỏi đơn?';
+
+  @override
+  String orderPromotionRemoveMessage(String name, String code) {
+    return 'Khuyến mãi \"$name\" ($code) sẽ bị gỡ và tổng tiền đơn hàng sẽ được tính lại.';
+  }
+
+  @override
+  String get orderPromotionRemoveSuccess => 'Đã gỡ khuyến mãi khỏi đơn hàng.';
+
+  @override
+  String get orderPromotionOrderChangedNote =>
+      'Đơn hàng vừa được cập nhật. Vui lòng đóng và mở lại để xem khuyến mãi phù hợp nhất.';
+
+  @override
+  String orderPaymentDiscountSummary(String subtotal, String discount) {
+    return 'Tạm tính $subtotal · Giảm $discount';
+  }
+
+  @override
+  String orderPaymentPromotionSummary(
+    String subtotal,
+    String code,
+    String discount,
+  ) {
+    return 'Tạm tính $subtotal · Mã $code (-$discount)';
+  }
 }

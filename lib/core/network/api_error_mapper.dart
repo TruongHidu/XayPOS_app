@@ -291,6 +291,103 @@ abstract final class ApiErrorMapper {
       );
     }
 
+    final promotionError = switch (apiError.code) {
+      'INVALID_PROMOTION_DATE_RANGE' => (
+        FailureType.validation,
+        l10n.errInvalidPromotionDateRange,
+        'endDate',
+      ),
+      'INVALID_PROMOTION_DISCOUNT_CONFIG' => (
+        FailureType.validation,
+        l10n.errInvalidPromotionDiscountConfig,
+        null,
+      ),
+      'PROMOTION_NOT_FOUND' => (
+        FailureType.notFound,
+        l10n.errPromotionNotFound,
+        null,
+      ),
+      'PROMOTION_CODE_ALREADY_EXISTS' => (
+        FailureType.conflict,
+        l10n.errPromotionCodeAlreadyExists,
+        'code',
+      ),
+      'PROMOTION_USAGE_LIMIT_BELOW_USED' => (
+        FailureType.conflict,
+        l10n.errPromotionUsageLimitBelowUsed,
+        'usageLimit',
+      ),
+      'PROMOTION_ARCHIVED' => (
+        FailureType.conflict,
+        l10n.errPromotionArchived,
+        null,
+      ),
+      'PROMOTION_NOT_ACTIVE' => (
+        FailureType.conflict,
+        l10n.errPromotionNotActive,
+        null,
+      ),
+      'PROMOTION_NOT_STARTED' => (
+        FailureType.conflict,
+        l10n.errPromotionNotStarted,
+        null,
+      ),
+      'PROMOTION_EXPIRED' => (
+        FailureType.conflict,
+        l10n.errPromotionExpired,
+        null,
+      ),
+      'PROMOTION_QUOTA_EXHAUSTED' => (
+        FailureType.conflict,
+        l10n.errPromotionQuotaExhausted,
+        null,
+      ),
+      'PROMOTION_MIN_ORDER_NOT_MET' => (
+        FailureType.conflict,
+        l10n.errPromotionMinOrderNotMet,
+        null,
+      ),
+      'PROMOTION_DISCOUNT_EXCEEDS_ORDER_TOTAL' => (
+        FailureType.conflict,
+        l10n.errPromotionDiscountExceedsOrderTotal,
+        null,
+      ),
+      'ORDER_ALREADY_HAS_PROMOTION' => (
+        FailureType.conflict,
+        l10n.errOrderAlreadyHasPromotion,
+        null,
+      ),
+      'ORDER_HAS_NO_PROMOTION' => (
+        FailureType.conflict,
+        l10n.errOrderHasNoPromotion,
+        null,
+      ),
+      'ORDER_NOT_PROMOTABLE' => (
+        FailureType.conflict,
+        l10n.errOrderNotPromotable,
+        null,
+      ),
+      'CONCURRENT_PROMOTION_UPDATE' => (
+        FailureType.conflict,
+        l10n.errConcurrentPromotionUpdate,
+        null,
+      ),
+      _ => null,
+    };
+    if (promotionError != null) {
+      return Failure(
+        type: promotionError.$1,
+        message: promotionError.$2,
+        code: apiError.code,
+        fieldErrors: {
+          ...apiError.fieldErrors,
+          if (promotionError.$3 != null &&
+              !apiError.fieldErrors.containsKey(promotionError.$3))
+            promotionError.$3!: promotionError.$2,
+        },
+      );
+    }
+
     final menuError = switch (apiError.code) {
       'TABLE_AREA_NAME_EXISTS' => (
         FailureType.conflict,

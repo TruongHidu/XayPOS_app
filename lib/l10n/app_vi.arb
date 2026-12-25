@@ -6136,5 +6136,318 @@
         "type": "String"
       }
     }
+  },
+  "navPromotions": "Khuyến mãi",
+  "errInvalidPromotionDateRange": "Ngày kết thúc không được nhỏ hơn ngày bắt đầu.",
+  "errInvalidPromotionDiscountConfig": "Cấu hình giảm giá không hợp lệ. Phần trăm phải nằm trong khoảng (0, 100) và giảm thẳng tiền không được đặt mức giảm tối đa.",
+  "errPromotionNotFound": "Không tìm thấy chương trình khuyến mãi.",
+  "errPromotionCodeAlreadyExists": "Mã khuyến mãi đã tồn tại trong nhà hàng.",
+  "errPromotionUsageLimitBelowUsed": "Giới hạn số lượt mới không được nhỏ hơn số lượt đã sử dụng.",
+  "errPromotionArchived": "Chương trình khuyến mãi đã lưu trữ, không thể sửa hoặc kích hoạt lại.",
+  "errPromotionNotActive": "Chương trình khuyến mãi đang tạm dừng hoặc đã lưu trữ.",
+  "errPromotionNotStarted": "Chương trình khuyến mãi chưa đến ngày áp dụng.",
+  "errPromotionExpired": "Chương trình khuyến mãi đã hết hạn.",
+  "errPromotionQuotaExhausted": "Chương trình khuyến mãi đã hết lượt sử dụng.",
+  "errPromotionMinOrderNotMet": "Giá trị đơn hàng chưa đạt mức tối thiểu để áp dụng khuyến mãi.",
+  "errPromotionDiscountExceedsOrderTotal": "Mức giảm lớn hơn hoặc bằng tổng đơn hàng (tổng thanh toán phải lớn hơn 0).",
+  "errOrderAlreadyHasPromotion": "Đơn hàng đã áp một khuyến mãi. Vui lòng gỡ khuyến mãi hiện tại trước khi áp mã khác.",
+  "errOrderHasNoPromotion": "Đơn hàng hiện chưa có khuyến mãi nào để gỡ.",
+  "errOrderNotPromotable": "Đơn hàng đã thanh toán, hoàn tất hoặc đã hủy nên không thể thay đổi khuyến mãi.",
+  "errConcurrentPromotionUpdate": "Chương trình khuyến mãi vừa được cập nhật ở nơi khác. Vui lòng tải lại để xem bản mới nhất.",
+  "promotionErrInvalidResponse": "Dữ liệu khuyến mãi trả về không hợp lệ. Vui lòng tải lại.",
+  "promotionErrAccessChanged": "Quyền truy cập khuyến mãi vừa thay đổi.",
+  "promotionNoViewPermission": "Bạn không có quyền xem chương trình khuyến mãi.",
+  "promotionSearchHint": "Tìm theo mã hoặc tên khuyến mãi…",
+  "promotionFilterTitle": "Lọc khuyến mãi",
+  "promotionFilterStatus": "Trạng thái cấu hình",
+  "promotionFilterDiscountType": "Loại giảm giá",
+  "promotionFilterActiveOnDate": "Hiệu lực vào ngày",
+  "promotionFilterPickDate": "Chọn ngày kiểm tra hiệu lực",
+  "promotionFilterAnyDate": "Mọi ngày",
+  "promotionFilterSortBy": "Sắp xếp theo",
+  "promotionFilterDirection": "Thứ tự",
+  "promotionSortStartDate": "Ngày bắt đầu",
+  "promotionSortEndDate": "Ngày kết thúc",
+  "promotionSortCreatedAt": "Ngày tạo",
+  "promotionSortUpdatedAt": "Ngày cập nhật",
+  "promotionSortCode": "Mã khuyến mãi",
+  "promotionSortName": "Tên chương trình",
+  "promotionSortDesc": "Giảm dần",
+  "promotionSortAsc": "Tăng dần",
+  "promotionFilterAll": "Tất cả",
+  "promotionStatusActive": "Đang bật",
+  "promotionStatusPaused": "Tạm dừng",
+  "promotionStatusArchived": "Đã lưu trữ",
+  "promotionEffectiveScheduled": "Chưa bắt đầu",
+  "promotionEffectiveRunning": "Đang chạy",
+  "promotionEffectiveExhausted": "Hết lượt",
+  "promotionEffectiveExpired": "Hết hạn",
+  "promotionEffectivePaused": "Tạm dừng",
+  "promotionEffectiveArchived": "Đã lưu trữ",
+  "promotionDiscountTypePercentage": "Giảm theo %",
+  "promotionDiscountTypeFixedAmount": "Giảm thẳng tiền",
+  "promotionCreateTitle": "Tạo khuyến mãi mới",
+  "promotionEditTitle": "Chỉnh sửa khuyến mãi",
+  "promotionDetailTitle": "Chi tiết khuyến mãi",
+  "promotionCreateTooltip": "Tạo khuyến mãi mới",
+  "promotionSaveSuccess": "Đã lưu chương trình khuyến mãi.",
+  "promotionCreateSuccess": "Đã tạo chương trình khuyến mãi mới.",
+  "promotionStatusUpdateSuccess": "Đã cập nhật trạng thái khuyến mãi.",
+  "promotionEmptyTitle": "Chưa có chương trình khuyến mãi",
+  "promotionEmptyHint": "Tạo chương trình khuyến mãi đầu tiên để áp dụng giảm giá trên đơn hàng.",
+  "promotionEmptyFilteredTitle": "Không tìm thấy khuyến mãi phù hợp",
+  "promotionEmptyFilteredHint": "Thử thay đổi từ khóa hoặc xóa bớt bộ lọc.",
+  "promotionEndOfList": "Đã hiển thị {count} khuyến mãi",
+  "@promotionEndOfList": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "promotionFieldCode": "Mã khuyến mãi *",
+  "promotionFieldCodeHint": "VD: SALE15, KHAI_TRUONG",
+  "promotionFieldCodeHelper": "2–50 ký tự gồm A-Z, 0-9, _ hoặc - (tự viết hoa).",
+  "promotionFieldCodeLockedHelper": "Mã khuyến mãi không thể thay đổi sau khi tạo.",
+  "promotionFieldName": "Tên chương trình *",
+  "promotionFieldNameHint": "VD: Giảm 15% tối đa 50k",
+  "promotionFieldDescription": "Mô tả",
+  "promotionFieldDescriptionHint": "Điều kiện áp dụng hoặc ghi chú nội bộ",
+  "promotionFieldDiscountType": "Hình thức giảm giá",
+  "promotionFieldDiscountPercent": "Phần trăm giảm (%) *",
+  "promotionFieldDiscountAmount": "Số tiền giảm *",
+  "promotionFieldMaxDiscount": "Giảm tối đa (tùy chọn)",
+  "promotionFieldMaxDiscountHelper": "Bỏ trống nếu không giới hạn mức giảm tối đa.",
+  "promotionFieldMinOrder": "Đơn hàng tối thiểu",
+  "promotionFieldMinOrderHelper": "Để trống hoặc 0 nếu áp dụng cho mọi đơn.",
+  "promotionFieldStartDate": "Ngày bắt đầu *",
+  "promotionFieldEndDate": "Ngày kết thúc *",
+  "promotionFieldUsageLimit": "Giới hạn số lượt (tùy chọn)",
+  "promotionFieldUsageLimitHelper": "Để trống nếu không giới hạn lượt sử dụng.",
+  "promotionFieldUsageLimitUsedHelper": "Đã sử dụng {used} lượt. Giới hạn mới phải từ {used} trở lên.",
+  "@promotionFieldUsageLimitUsedHelper": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      }
+    }
+  },
+  "promotionValCodeRequired": "Vui lòng nhập mã khuyến mãi.",
+  "promotionValCodeFormat": "Mã phải dài 2–50 ký tự, chỉ gồm chữ cái A-Z, số 0-9, _ và -.",
+  "promotionValNameRequired": "Vui lòng nhập tên chương trình.",
+  "promotionValNameTooLong": "Tên chương trình tối đa 150 ký tự.",
+  "promotionValDescriptionTooLong": "Mô tả tối đa 500 ký tự.",
+  "promotionValPercentRange": "Phần trăm giảm phải lớn hơn 0 và nhỏ hơn 100.",
+  "promotionValAmountPositive": "Số tiền giảm phải lớn hơn 0.",
+  "promotionValMaxDiscountPositive": "Mức giảm tối đa phải lớn hơn 0.",
+  "promotionValMaxDiscountForbidden": "Loại giảm thẳng tiền không được đặt mức giảm tối đa.",
+  "promotionValMinOrderNonNegative": "Giá trị đơn tối thiểu không được âm.",
+  "promotionValDateRange": "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.",
+  "promotionValUsageLimitMin": "Giới hạn số lượt phải là số nguyên từ 1 trở lên.",
+  "promotionValUsageLimitBelowUsed": "Giới hạn mới không được nhỏ hơn {used} lượt đã dùng.",
+  "@promotionValUsageLimitBelowUsed": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      }
+    }
+  },
+  "promotionSummaryPercent": "Giảm {percent}%",
+  "@promotionSummaryPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionSummaryPercentCapped": "Giảm {percent}% (tối đa {cap})",
+  "@promotionSummaryPercentCapped": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionSummaryFixed": "Giảm {amount}",
+  "@promotionSummaryFixed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionMinOrderTag": "Đơn từ {amount}",
+  "@promotionMinOrderTag": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionNoMinOrder": "Không yêu cầu đơn tối thiểu",
+  "promotionUsageLimited": "Đã dùng {used}/{limit} · Còn {remaining}",
+  "@promotionUsageLimited": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "promotionUsageUnlimited": "Đã dùng {used} · Không giới hạn",
+  "@promotionUsageUnlimited": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      }
+    }
+  },
+  "promotionRemainingCount": "Còn {remaining} lượt",
+  "@promotionRemainingCount": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "promotionUnlimitedShort": "Không giới hạn lượt",
+  "promotionDateRange": "{start} – {end}",
+  "@promotionDateRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionActionViewDetail": "Xem chi tiết",
+  "promotionActionEdit": "Chỉnh sửa",
+  "promotionActionPause": "Tạm dừng",
+  "promotionActionActivate": "Kích hoạt lại",
+  "promotionActionArchive": "Lưu trữ",
+  "promotionConfirmPauseTitle": "Tạm dừng khuyến mãi?",
+  "promotionConfirmPauseMessage": "Chương trình \"{name}\" ({code}) sẽ ngừng áp dụng cho đơn hàng mới cho đến khi bạn kích hoạt lại.",
+  "@promotionConfirmPauseMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionConfirmActivateTitle": "Kích hoạt khuyến mãi?",
+  "promotionConfirmActivateMessage": "Chương trình \"{name}\" ({code}) sẽ được bật lại theo khung ngày hiệu lực và lượt dùng còn lại.",
+  "@promotionConfirmActivateMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionConfirmArchiveTitle": "Lưu trữ khuyến mãi?",
+  "promotionConfirmArchiveMessage": "Chương trình \"{name}\" ({code}) sẽ chuyển sang Đã lưu trữ. Sau khi lưu trữ, bạn không thể chỉnh sửa hoặc kích hoạt lại chương trình này.",
+  "@promotionConfirmArchiveMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "promotionDetailSectionRules": "Quy tắc giảm giá",
+  "promotionDetailSectionSchedule": "Hiệu lực & Lượt dùng",
+  "promotionDetailSectionAudit": "Thông tin cập nhật",
+  "promotionDetailCurrencyLabel": "Tiền tệ",
+  "promotionDetailCreatedAt": "Tạo lúc",
+  "promotionDetailUpdatedAt": "Cập nhật lúc",
+  "promotionDetailVersion": "Phiên bản",
+  "promotionReloadLatest": "Tải bản mới nhất",
+  "orderPromotionApplyBtn": "Áp khuyến mãi",
+  "orderPromotionRemoveBtn": "Gỡ khuyến mãi",
+  "orderPromotionDiscountLabel": "Giảm giá ({code})",
+  "@orderPromotionDiscountLabel": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPromotionDialogTitle": "Áp dụng khuyến mãi",
+  "orderPromotionManualCodeLabel": "Nhập mã khuyến mãi",
+  "orderPromotionManualCodeHint": "VD: SALE15",
+  "orderPromotionApplyCodeBtn": "Áp dụng",
+  "orderPromotionEligibleSection": "Khuyến mãi khả dụng cho đơn",
+  "orderPromotionEligibleEmpty": "Chưa có khuyến mãi khả dụng cho đơn này. Bạn vẫn có thể nhập mã thủ công ở trên.",
+  "orderPromotionEstimatedSavings": "Ước tính giảm {amount}",
+  "@orderPromotionEstimatedSavings": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPromotionApplySuccess": "Đã áp dụng khuyến mãi {code}.",
+  "@orderPromotionApplySuccess": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPromotionRemoveTitle": "Gỡ khuyến mãi khỏi đơn?",
+  "orderPromotionRemoveMessage": "Khuyến mãi \"{name}\" ({code}) sẽ bị gỡ và tổng tiền đơn hàng sẽ được tính lại.",
+  "@orderPromotionRemoveMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPromotionRemoveSuccess": "Đã gỡ khuyến mãi khỏi đơn hàng.",
+  "orderPromotionOrderChangedNote": "Đơn hàng vừa được cập nhật. Vui lòng đóng và mở lại để xem khuyến mãi phù hợp nhất.",
+  "orderPaymentDiscountSummary": "Tạm tính {subtotal} · Giảm {discount}",
+  "@orderPaymentDiscountSummary": {
+    "placeholders": {
+      "subtotal": {
+        "type": "String"
+      },
+      "discount": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPaymentPromotionSummary": "Tạm tính {subtotal} · Mã {code} (-{discount})",
+  "@orderPaymentPromotionSummary": {
+    "placeholders": {
+      "subtotal": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      },
+      "discount": {
+        "type": "String"
+      }
+    }
   }
 }

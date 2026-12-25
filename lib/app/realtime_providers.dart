@@ -420,10 +420,21 @@ final realtimeBootstrapProvider = Provider.autoDispose<void>((ref) {
     );
   }
 
-  ref.listen(realtimeBindingProvider, (_, binding) => synchronize(binding));
-  Future.microtask(() {
-    if (ref.mounted) synchronize(ref.read(realtimeBindingProvider));
-  });
+  // Defer side-effectful synchronization (which notifies realtimeConnectionProvider,
+  // polling, and orderEventsProvider) until after Riverpod finishes flushing the
+  // current frame, preventing shared watchers from rebuilding twice in one frame.
+  var syncScheduled = false;
+  void scheduleSync() {
+    if (syncScheduled || !ref.mounted) return;
+    syncScheduled = true;
+    Future.microtask(() {
+      syncScheduled = false;
+      if (ref.mounted) synchronize(ref.read(realtimeBindingProvider));
+    });
+  }
+
+  ref.listen(realtimeBindingProvider, (_, _) => scheduleSync());
+  scheduleSync();
   ref.onDispose(() {
     final listener = noticeListener;
     if (listener != null) observedCoordinator?.removeNoticeListener(listener);

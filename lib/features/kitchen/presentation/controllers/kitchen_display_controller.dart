@@ -278,8 +278,6 @@ class KitchenDisplayController extends KitchenController {
   /// Any reads already running must not overwrite a subsequent POST response.
   void invalidateReads() {
     ++_generation;
-    complete = false;
-    changed();
   }
 
   void eventRefresh() {
@@ -300,7 +298,7 @@ class KitchenDisplayController extends KitchenController {
   Future<void> _load({bool silent = false}) async {
     final generation = ++_generation;
     _poll?.cancel();
-    final background = silent && _items.isNotEmpty;
+    final background = silent && (_items.isNotEmpty || lastUpdated != null);
     if (!background) {
       loading = true;
       complete = false;

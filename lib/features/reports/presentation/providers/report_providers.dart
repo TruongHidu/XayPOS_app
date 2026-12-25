@@ -48,10 +48,9 @@ final getReportOrdersUseCaseProvider = Provider<GetReportOrders>((ref) {
 });
 
 // Scope tracking provider
-final reportScopeProvider = Provider<Object?>((ref) {
-  final session = ref.watch(currentSessionProvider);
-  return AccessPolicy.reportScope(session);
-});
+final reportScopeProvider = authControllerProvider.select(
+  (auth) => AccessPolicy.reportScope(auth.state.session),
+);
 
 // Controllers
 final dailyReportControllerProvider =

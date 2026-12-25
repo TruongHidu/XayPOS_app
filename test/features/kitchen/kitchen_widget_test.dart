@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:pos_saas_app/app/providers.dart';
 import 'package:pos_saas_app/app/router/app_router.dart';
 import 'package:pos_saas_app/core/result/result.dart';
 import 'package:pos_saas_app/features/auth/domain/entities/login_credentials.dart';
+import 'package:pos_saas_app/features/order/domain/entities/order_entities.dart';
 import 'package:pos_saas_app/features/kitchen/data/dto/kitchen_dto.dart';
 import 'package:pos_saas_app/features/kitchen/domain/entities/kitchen_queue.dart';
 import 'package:pos_saas_app/features/kitchen/presentation/providers/kitchen_providers.dart';
@@ -460,6 +462,60 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.rejectWrites.length, 1);
       expect(repo.rejectWrites.first.markOutOfStock, false);
+    },
+  );
+
+  testWidgets(
+    'updating an item keeps card height, Dismissible, reject button, and toolbar stable without flashing notices or loading',
+    (tester) async {
+      final pending = Completer<Result<OrderDetail>>();
+      final repo = FakeKitchen()
+        ..rows = [KitchenDto.item(kitchenJson(itemId: 'i1', status: 'PENDING'))]
+        ..onTransition = (_) => pending.future;
+      await pumpKitchen(
+        tester,
+        repo,
+        permissions: {...kitchenPermissions, 'KITCHEN_REJECT_ITEM'},
+      );
+
+      final cardFinder = find.byKey(const ValueKey('kitchen-item-o1/i1'));
+      final rejectFinder = find.byKey(const ValueKey('kitchen-reject-o1/i1'));
+      final swipeFinder = find.byKey(const ValueKey('kitchen-swipe-o1/i1'));
+      final beforeRect = tester.getRect(cardFinder);
+      expect(rejectFinder, findsOneWidget);
+      expect(
+        tester.widget<Dismissible>(swipeFinder).direction,
+        DismissDirection.startToEnd,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('kitchen-action-o1/i1')));
+      await tester.pump();
+
+      // While busy: no top notice banners, no toolbar loading bar, same card rect,
+      // Dismissible stays mounted (direction: none), reject button stays visible but disabled.
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.textContaining('Đang cập nhật'), findsNothing);
+      expect(find.textContaining('chưa đầy đủ'), findsNothing);
+      expect(rejectFinder, findsOneWidget);
+      expect(tester.widget<OutlinedButton>(rejectFinder).onPressed, isNull);
+      expect(
+        tester.widget<Dismissible>(swipeFinder).direction,
+        DismissDirection.none,
+      );
+      expect(tester.getRect(cardFinder), beforeRect);
+
+      pending.complete(repo.perform(repo.writes.single));
+      await tester.pumpAndSettle();
+
+      // After completion: background refresh stayed silent, card updated cleanly.
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(rejectFinder, findsOneWidget);
+      expect(tester.widget<OutlinedButton>(rejectFinder).onPressed, isNotNull);
+      expect(
+        tester.widget<Dismissible>(swipeFinder).direction,
+        DismissDirection.startToEnd,
+      );
+      expect(tester.takeException(), isNull);
     },
   );
 }

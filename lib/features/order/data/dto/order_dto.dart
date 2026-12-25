@@ -1,5 +1,8 @@
 import '../../../menu/domain/entities/menu_price.dart';
+import '../../../promotions/domain/entities/promotion_enums.dart';
+import '../../../reports/domain/entities/report_date.dart';
 import '../../domain/entities/order_entities.dart';
+import '../../domain/entities/order_promotion.dart';
 import '../../domain/entities/order_quantity.dart';
 
 abstract final class OrderDto {
@@ -66,8 +69,57 @@ abstract final class OrderDto {
       completedAt: date(j, 'completedAt', nullable: true),
       cancelledAt: date(j, 'cancelledAt', nullable: true),
       cancelReason: nullableString(j, 'cancelReason'),
+      appliedPromotion: j.containsKey('appliedPromotion')
+          ? appliedPromotion(j['appliedPromotion'])
+          : null,
       items: items.map(line).toList(),
     );
+  }
+
+  static AppliedOrderPromotion? appliedPromotion(Object? value) {
+    if (value == null) return null;
+    final j = object(value);
+    return AppliedOrderPromotion(
+      promotionId: string(j, 'promotionId'),
+      code: string(j, 'code'),
+      name: string(j, 'name'),
+      discountType: DiscountType.fromCode(string(j, 'discountType')),
+      discountValue: money(j, 'discountValue'),
+      maxDiscountAmount: nullableMoney(j, 'maxDiscountAmount'),
+      minOrderAmount: money(j, 'minOrderAmount'),
+      appliedDiscountAmount: money(j, 'appliedDiscountAmount'),
+      appliedAt: date(j, 'appliedAt')!,
+    );
+  }
+
+  static EligibleOrderPromotion eligiblePromotion(Object? value) {
+    final j = object(value);
+    final usageLimit = nullableInteger(j, 'usageLimit');
+    if (usageLimit != null && usageLimit < 1) {
+      throw const FormatException('Invalid usageLimit');
+    }
+    return EligibleOrderPromotion(
+      promotionId: string(j, 'promotionId'),
+      code: string(j, 'code'),
+      name: string(j, 'name'),
+      description: nullableString(j, 'description'),
+      discountType: DiscountType.fromCode(string(j, 'discountType')),
+      discountValue: money(j, 'discountValue'),
+      maxDiscountAmount: nullableMoney(j, 'maxDiscountAmount'),
+      minOrderAmount: money(j, 'minOrderAmount'),
+      startDate: ReportDate.parse(string(j, 'startDate')),
+      endDate: ReportDate.parse(string(j, 'endDate')),
+      usageLimit: usageLimit,
+      remainingUsage: nullableInteger(j, 'remainingUsage'),
+      estimatedDiscountAmount: money(j, 'estimatedDiscountAmount'),
+    );
+  }
+
+  static List<EligibleOrderPromotion> eligiblePromotions(Object? value) {
+    if (value is! List) {
+      throw const FormatException('Invalid eligible promotions list');
+    }
+    return List.unmodifiable(value.map(eligiblePromotion));
   }
 
   static OrderLine line(Object? value) {
@@ -136,8 +188,24 @@ abstract final class OrderDto {
     return v;
   }
 
+  static int? nullableInteger(Map<String, dynamic> j, String key) {
+    if (!j.containsKey(key)) throw FormatException('Missing $key');
+    final v = j[key];
+    if (v == null) return null;
+    if (v is! int || v < 0) throw FormatException('Invalid $key');
+    return v;
+  }
+
   static MenuPrice money(Map<String, dynamic> j, String key) {
     final v = j[key];
+    if (v is! num) throw FormatException('Invalid $key');
+    return MenuPrice.fromNumber(v);
+  }
+
+  static MenuPrice? nullableMoney(Map<String, dynamic> j, String key) {
+    if (!j.containsKey(key)) throw FormatException('Missing $key');
+    final v = j[key];
+    if (v == null) return null;
     if (v is! num) throw FormatException('Invalid $key');
     return MenuPrice.fromNumber(v);
   }

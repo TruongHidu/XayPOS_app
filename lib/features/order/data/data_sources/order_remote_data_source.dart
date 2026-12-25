@@ -3,6 +3,7 @@ import '../../domain/entities/order_entities.dart';
 import '../../domain/entities/order_item_action.dart';
 import '../../domain/entities/order_inputs.dart';
 import '../../domain/entities/order_payment.dart';
+import '../../domain/entities/order_promotion.dart';
 import '../../domain/entities/order_submission.dart';
 import '../dto/order_dto.dart';
 import '../dto/order_payment_dto.dart';
@@ -194,6 +195,45 @@ class OrderRemoteDataSource {
         live.isEmpty ||
         live.any((row) => row.status != OrderItemStatus.served)) {
       throw const FormatException('Invalid served order response');
+    }
+    return order;
+  }
+
+  Future<List<EligibleOrderPromotion>> listEligiblePromotions(String id) async {
+    final response = await dio.get<Object?>(
+      '$path/${Uri.encodeComponent(id)}/eligible-promotions',
+      options: jsonOptions,
+    );
+    if (response.statusCode != 200) {
+      throw const FormatException('Invalid eligible promotions status');
+    }
+    return OrderDto.eligiblePromotions(response.data);
+  }
+
+  Future<OrderDetail> applyPromotion(
+    String id,
+    ApplyOrderPromotionInput input,
+  ) async {
+    final order = await mutation('POST', '${Uri.encodeComponent(id)}/promotion', {
+      'expectedVersion': input.expectedVersion,
+      if (input.promotionId != null && input.promotionId!.isNotEmpty)
+        'promotionId': input.promotionId,
+      if (input.code != null && input.code!.isNotEmpty) 'code': input.code,
+    });
+    if (order.id != id || order.version < input.expectedVersion) {
+      throw const FormatException('Invalid apply promotion response');
+    }
+    return order;
+  }
+
+  Future<OrderDetail> removePromotion(String id, int expectedVersion) async {
+    final order = await mutation(
+      'DELETE',
+      '${Uri.encodeComponent(id)}/promotion',
+      {'expectedVersion': expectedVersion},
+    );
+    if (order.id != id || order.version < expectedVersion) {
+      throw const FormatException('Invalid remove promotion response');
     }
     return order;
   }

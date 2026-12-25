@@ -71,7 +71,9 @@ class OrderPriceBreakdown extends StatelessWidget {
       if (order.discountAmount.minorUnits > 0)
         OrderPriceAdjustment(
           id: 'discount',
-          label: l10n.orderDiscountLabel,
+          label: order.appliedPromotion != null
+              ? l10n.orderPromotionDiscountLabel(order.appliedPromotion!.code)
+              : l10n.orderDiscountLabel,
           amountText: '-${fmt(order.discountAmount.minorUnits)}',
           tone: AppTone.success,
         ),

@@ -29,6 +29,7 @@ import 'package:pos_saas_app/features/qr_order/presentation/controllers/qr_event
 import '../../helpers/auth_fakes.dart';
 import '../../helpers/order_realtime_fakes.dart';
 import '../../helpers/realtime_fakes.dart';
+import '../inventory/inventory_fakes.dart' show FakeBalances;
 import '../kitchen/kitchen_fakes.dart';
 import '../menu/menu_fakes.dart';
 import '../qr_order/qr_fakes.dart';
@@ -94,13 +95,17 @@ class _Rig {
         orderRepositoryProvider.overrideWithValue(orders),
         qrRequestRepositoryProvider.overrideWithValue(qr),
         kitchenRepositoryProvider.overrideWithValue(kitchen),
+        inventoryBalanceRepositoryProvider.overrideWithValue(balances),
       ],
     );
     mount = container.listen(realtimeBootstrapProvider, (_, _) {});
     auth.login(_credentials);
   }
   final factory = FakeRealtimeFactory(), sessionEvents = SessionEvents();
-  final orders = FakeOrders(), qr = FakeQrRequests(), kitchen = FakeKitchen();
+  final orders = FakeOrders(),
+      qr = FakeQrRequests(),
+      kitchen = FakeKitchen(),
+      balances = FakeBalances();
   late final FakeAuthRepository authRepo;
   late final FakeEntitlementRepository entitlement;
   late final AuthController auth;
@@ -601,6 +606,99 @@ void main() {
         r.auth.logout();
         clock.elapse(Duration.zero);
         expect(r.factory.last.closed, true);
+        r.dispose();
+        clock.elapse(Duration.zero);
+        expect(clock.pendingTimers, isEmpty);
+      });
+    },
+  );
+  test(
+    'disconnecting via background, settings toggle or logout does not rebuild channel providers twice in one frame',
+    () {
+      fakeAsync((clock) {
+        final r = _Rig();
+        final qrConnected = r.container.listen(
+          realtimeChannelConnectedProvider('qr-order-requests'),
+          (_, _) {},
+        );
+        final ordersConnected = r.container.listen(
+          realtimeChannelConnectedProvider('orders'),
+          (_, _) {},
+        );
+        final lowStock = r.container.listen(
+          inventoryLowStockCountProvider,
+          (_, _) {},
+        );
+        clock.elapse(Duration.zero);
+        r.factory.last.connected();
+        clock.elapse(Duration.zero);
+        expect(
+          r.container.read(
+            realtimeChannelConnectedProvider('qr-order-requests'),
+          ),
+          isTrue,
+        );
+
+        // Backgrounding while connected updates both channel providers and binding.
+        r.container.read(realtimeForegroundProvider.notifier).state = false;
+        clock.elapse(Duration.zero);
+        expect(
+          r.container.read(
+            realtimeChannelConnectedProvider('qr-order-requests'),
+          ),
+          isFalse,
+        );
+
+        // Returning to foreground and reconnecting.
+        r.container.read(realtimeForegroundProvider.notifier).state = true;
+        clock.elapse(Duration.zero);
+        r.factory.last.connected();
+        clock.elapse(Duration.zero);
+        expect(
+          r.container.read(
+            realtimeChannelConnectedProvider('qr-order-requests'),
+          ),
+          isTrue,
+        );
+
+        // Disabling realtime while connected.
+        r.container.read(realtimeSettingsProvider).setEnabled(false);
+        clock.elapse(Duration.zero);
+        expect(
+          r.container.read(
+            realtimeChannelConnectedProvider('qr-order-requests'),
+          ),
+          isFalse,
+        );
+
+        // Re-enabling, reconnecting, then logging out and logging back in.
+        r.container.read(realtimeSettingsProvider).setEnabled(true);
+        clock.elapse(Duration.zero);
+        r.factory.last.connected();
+        clock.elapse(Duration.zero);
+        r.auth.logout();
+        clock.elapse(Duration.zero);
+        expect(
+          r.container.read(
+            realtimeChannelConnectedProvider('qr-order-requests'),
+          ),
+          isFalse,
+        );
+
+        r.auth.login(_credentials);
+        clock.elapse(Duration.zero);
+        r.factory.last.connected();
+        clock.elapse(Duration.zero);
+        expect(
+          r.container.read(
+            realtimeChannelConnectedProvider('qr-order-requests'),
+          ),
+          isTrue,
+        );
+
+        lowStock.close();
+        ordersConnected.close();
+        qrConnected.close();
         r.dispose();
         clock.elapse(Duration.zero);
         expect(clock.pendingTimers, isEmpty);
